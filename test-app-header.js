@@ -631,12 +631,26 @@ test('THE COLUMN IS GROUPED, AND EVERY ROW IS UNDER A HEADING', () => {
    * NO MANAGE ROW, for the reason Local Automation has none: these are
    * Cloudflare sites and they are listed in My Cloudflare Websites with
    * the rest. One list, one place to look. */
+  /* AND A SIXTH WEBSITES ROW ON 20 NOVEMBER — Build 13 Local Websites, the
+   * second batch door. Edwin was offered ONE screen that takes either file,
+   * since the CSV already carries a trade and a city per row, and chose
+   * *"separate buttons"*.
+   *
+   * IT SITS BESIDE ITS SIBLING RATHER THAN AT THE END OF THE GROUP, which
+   * is a departure from "the newest goes last" and is written down rather
+   * than done quietly. The two batch rows are one job at two sizes; a
+   * build row wedged between them would read as three unrelated doors.
+   * The ordering note above is about where a NEW KIND of row goes — it was
+   * never a rule about splitting a pair. */
+  /* THE TWO GITHUB ROWS LEFT ON 28 NOVEMBER — Edwin: "I would like to use
+   * those domains with cloudflare and not show the github option in the
+   * sidebar." Hidden, not deleted: both routes still answer. */
   assert.deepStrictEqual(map, {
-    'Websites': ['/', '/github-sites', '/cloudflare-sites/new', '/local-automation',
-      '/batch-sites'],
+    'Websites': ['/', '/cloudflare-sites/new', '/local-automation',
+      '/batch-sites', '/batch-13-sites'],
     'Blogs':    ['/blog-sites', '/static-blogs'],
     'Tools':    ['/keyword-research'],
-    'Manage':   ['/blog-report', '/my-sites', '/cloudflare-sites', '/dashboard'],
+    'Manage':   ['/blog-report', '/cloudflare-sites', '/dashboard'],
   });
 });
 
@@ -662,14 +676,16 @@ test('EVERY BUILD ROW OPENS A WIZARD AND EVERY LIST HAS A MANAGE ROW', () => {
   const building = map['Websites'] || [];
   const managing = map['Manage'] || [];
 
-  for (const list of ['/cloudflare-sites', '/my-sites']) {
+  /* GITHUB IS NOT IN EITHER LIST ANY MORE. The pairing rule is about the
+   * hosts the sidebar OFFERS; a host with no rows has no pair to keep. */
+  for (const list of ['/cloudflare-sites']) {
     assert.ok(!building.includes(list),
       `${list} is a list of published websites and it is under "Websites"`);
     assert.ok(managing.includes(list),
       `${list} is not under "Manage", so the list it shows has no row of its own`);
   }
 
-  for (const wizard of ['/github-sites', '/cloudflare-sites/new']) {
+  for (const wizard of ['/cloudflare-sites/new']) {
     assert.ok(building.includes(wizard),
       `${wizard} opens a wizard and is not under "Websites"`);
   }
@@ -916,53 +932,69 @@ test('and the headings are the four we meant, in order', () => {
     ['Websites', 'Blogs', 'Tools', 'Manage']);
 });
 
-test('GITHUB HAS A ROW, AND IT NAMES THE HOST', () => {
-  /* ADDED 16 NOVEMBER. Until then the one host with no row was the one
-   * whose builder was a CARD — "Local Website Options", second of four on
-   * step 1, with the word GitHub nowhere on the screen. Cloudflare had two
-   * named rows and WordPress one.
+test('GITHUB IS NOT IN THE SIDEBAR, AND BOTH ROWS ARE GONE', () => {
+  /* 28 November, Edwin: "I would like to use those domains with cloudflare
+   * and not show the github option in the sidebar."
    *
-   *     FINDING IT REQUIRED KNOWING WHICH CAPTION MEANT IT. That is not a
-   *     discoverability problem about a screen; it is a whole host.
+   * THIS TEST USED TO ASSERT THE OPPOSITE, and the reason it did is worth
+   * keeping: until 16 November the one host with no row was the one whose
+   * builder was a CARD, and finding it required knowing which caption
+   * meant it. That was a real fault then. It is not one now, because the
+   * host is not being offered at all.
    *
-   * The row sits beside Cloudflare Websites because the heading above both
-   * already says what is being built, so each row is free to name only
-   * where it lands. */
-  const html = withoutComments(appSidebar('/'));
-
-  assert.ok(html.includes('href="/github-sites"'), 'there is no GitHub row');
-  assert.ok(html.includes(NAV_GH_SITES), `the sidebar does not say "${NAV_GH_SITES}"`);
-});
-
-test('and it marks itself when you are on it', () => {
-  /* The row is the only thing on the page that says which of the three
-   * website builders you are in — the wizard itself looks the same. */
-  const html = withoutComments(appSidebar('/github-sites'));
-
-  assert.ok(/href="\/github-sites"[^>]*app-sidebar-link-active/.test(html)
-         || /app-sidebar-link-active[^>]*href="\/github-sites"/.test(html),
-    'the GitHub row does not mark itself on its own page');
-
-  assert.ok(!/href="\/"[^>]*app-sidebar-link-active/.test(html),
-    'Websites is marked as current while you are on /github-sites');
-});
-
-test('MY WEBSITES IS IN THE COLUMN AND NOT IN THE HEADER', () => {
-  /* BOTH HALVES, because the move is the request. Edwin, 16 November, asked
-   * for /my-sites to leave the account dropdown when it joined the sidebar:
-   * every other tool lives in exactly one place, and two entry points for
-   * one screen is two things to keep in step.
+   * BOTH ROWS, AND THAT IS THE HALF A ONE-LINE CHANGE MISSES. "Build
+   * GitHub Websites" was under Websites and "My GitHub Websites" under
+   * Manage. Removing only the build row leaves a list of GitHub sites
+   * with no way to make one — a door to half a product.
    *
-   * Asserting only its arrival would pass with it in both. */
+   *     HIDING A PRODUCT MEANS HIDING EVERY ROW THAT NAMES IT,
+   *     NOT THE ROW THAT STARTS IT. */
   const side = withoutComments(appSidebar('/'));
+
+  assert.ok(!side.includes('href="/github-sites"'), 'the build row is still there');
+  assert.ok(!side.includes('href="/my-sites"'), 'the list row is still there');
+
+  assert.ok(!side.includes(NAV_GH_SITES), `the sidebar still says "${NAV_GH_SITES}"`);
+  assert.ok(!side.includes(TOOL_MY_SITES), `the sidebar still says "${TOOL_MY_SITES}"`);
+
+  /* AND NOT THE WORD, ANYWHERE. A row renamed rather than removed would
+   * pass every assertion above. */
+  assert.ok(!/GitHub/i.test(side), 'something in the sidebar still says GitHub');
+});
+
+test('AND IT IS HIDDEN, NOT DELETED — the pages still answer', () => {
+  /* THE DISTINCTION EDWIN CHOSE, and the one this has to hold onto.
+   *
+   * Domains are served by GitHub Pages today, and utils/github/ is what
+   * fixes one when it breaks — setupDomain.js exists because doing those
+   * three steps by hand took 7-y.xyz down on 29 October. A sidebar change
+   * that quietly became a delete would take the repair tools with it.
+   *
+   * SO THE MODULES ARE ASSERTED PRESENT. If a later tidy-up removes them,
+   * this fails and says why rather than being discovered the day a live
+   * site needs its custom domain set again. */
+  /* ASKED OF THE DISK, NOT OF require(). The first version of this called
+   * require() and failed on a dependency of a dependency that happened not
+   * to be present — reporting "setupDomain is gone" about a file sitting
+   * right there.
+   *
+   *     A PRESENCE CHECK THAT EXECUTES THE THING IT IS CHECKING
+   *     FAILS FOR REASONS THAT ARE NOT ABSENCE. */
+  for (const file of ['setupDomain.js', 'publishSite.js', 'app.js', 'commit.js']) {
+    assert.ok(fs.existsSync(path.join(__dirname, 'utils', 'github', file)),
+      `utils/github/${file} is gone, so hiding the sidebar row became a delete`);
+  }
+});
+
+test('AND THE HEADER DROPDOWN DID NOT PICK IT BACK UP', () => {
+  /* Edwin asked on 16 November for /my-sites to leave the account
+   * dropdown when it joined the sidebar: every other tool lives in
+   * exactly one place. Now that it has left the sidebar too, the
+   * dropdown is the obvious place for it to reappear. */
   const head = withoutComments(appHeader(CSRF));
 
-  assert.ok(side.includes('href="/my-sites"'),
-    'My Websites is not in the sidebar');
-  assert.ok(side.includes(TOOL_MY_SITES),
-    `the sidebar does not say "${TOOL_MY_SITES}"`);
-  assert.ok(!head.includes('/my-sites'),
-    'My Websites is in the header dropdown as well, so it is in two places');
+  assert.ok(!head.includes('/my-sites'), 'My Websites came back in the header dropdown');
+  assert.ok(!head.includes('/github-sites'), 'the GitHub builder is in the header dropdown');
 });
 
 test('AND IT SITS AFTER KEYWORD RESEARCH, WHERE EDWIN ASKED FOR IT', () => {

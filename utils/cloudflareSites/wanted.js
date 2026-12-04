@@ -102,7 +102,17 @@ function wantedAddress(body) {
     return Array.isArray(v) ? String(v[0] || '').trim() : String(v || '').trim();
   };
 
-  return { name: read('name'), prefix: read('prefix'), domain: read('domain') };
+  /* `apex` TRAVELS WITH THE REST — 3 December. checkWant() reads it to
+   * mean "the domain itself, no word in front". Read through the same
+   * accessor as the others so it works in both posted shapes, and left as
+   * the raw string: checkWant does the truthiness, because a checkbox
+   * posts "1" and a JSON client may post true. */
+  return {
+    name: read('name'),
+    prefix: read('prefix'),
+    domain: read('domain'),
+    apex: read('apex'),
+  };
 }
 
 /**

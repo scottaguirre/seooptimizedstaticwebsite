@@ -265,11 +265,35 @@ function site() {
 
 /* A DRAWN LOGO, NOT AN UPLOAD. Dark ink on transparency is the case Anvil's
  * plate exists for and the case Quarry decided it does not need, so the
- * preview has to carry one that actually has that problem. */
+ * preview has to carry one that actually has that problem.
+ *
+ * ⚠ THE INK IS THE STRUCTURE'S OWN, AND IT USED TO BE QUARRY'S FOR ALL OF
+ * THEM — 20 November, found while looking at Pennant's crest.
+ *
+ * This string was written when every registered structure had a light bar,
+ * so #1c1e1a was simply "dark" and read correctly on all of them. Five
+ * structures now put the logo on a dark surface — Forge, Lantern, Meridian,
+ * Kiln and Pennant — and on those five the preview was drawing near-black
+ * letters on navy, at about 1.2:1. Invisible.
+ *
+ *     THE REAL WORDMARK WAS NEVER WRONG. wordmarkLogo.js reads
+ *     STRUCTURE_INK and draws Pennant's letters in #f2f6fc. ONLY THE
+ *     INSTRUMENT WAS LYING, which is the worse of the two: a header
+ *     fault on a dark structure would have looked exactly like this,
+ *     and I would have believed it.
+ *
+ * So it asks the same table the build asks. The placeholder stays crude on
+ * purpose — the real one sets the actual name in a real font — but it is
+ * now crude in the right colour.
+ */
+const { paletteFor } = require('../utils/wordmarkLogo');
+
+const LOGO_INK = paletteFor({ structure: STRUCTURE }).ink;
+
 const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="80" viewBox="0 0 300 80">
-  <rect x="2" y="2" width="296" height="76" fill="none" stroke="#1c1e1a" stroke-width="3"/>
-  <text x="22" y="36" font-family="system-ui,sans-serif" font-size="19" font-weight="800" fill="#1c1e1a">EXAMPLE</text>
-  <text x="22" y="60" font-family="system-ui,sans-serif" font-size="13" letter-spacing="3" fill="#1c1e1a">PLUMBING CO.</text>
+  <rect x="2" y="2" width="296" height="76" fill="none" stroke="${LOGO_INK}" stroke-width="3"/>
+  <text x="22" y="36" font-family="system-ui,sans-serif" font-size="19" font-weight="800" fill="${LOGO_INK}">EXAMPLE</text>
+  <text x="22" y="60" font-family="system-ui,sans-serif" font-size="13" letter-spacing="3" fill="${LOGO_INK}">PLUMBING CO.</text>
 </svg>`;
 
 /* The browser half of the reload. Kept here rather than in a file so the

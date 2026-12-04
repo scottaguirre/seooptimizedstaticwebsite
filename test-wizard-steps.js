@@ -1044,8 +1044,51 @@ test('THE CLOUDFLARE PICKER PRINTS THE REGISTRAR BESIDE THE DOMAIN', () => {
   const build = cloudflareOptions();
   const html = build([{ domain: '1b-0.com', registrar: 'GoDaddy' }]);
 
-  assert.match(html, />1b-0\.com — GoDaddy</,
+  assert.match(html, />1\. 1b-0\.com — GoDaddy</,
     'the dropdown still shows the bare domain with no registrar');
+});
+
+test('AND IT NUMBERS THEM, BECAUSE THERE ARE THIRTEEN', () => {
+  /* Edwin, 4 December. The pool went from seven to thirteen when the GitHub
+   * domains moved across, and the job in front of him is one apex site on
+   * each. A list you have to count is a list you lose your place in.
+   *
+   * POSITIONAL, NOT AN IDENTITY. The list is sorted, so adding a domain
+   * renumbers everything after it. Nothing may store or match on these. */
+  const build = cloudflareOptions();
+  const html = build([
+    { domain: '1-1b.com', registrar: 'GoDaddy' },
+    { domain: '1-1o.com', registrar: 'Network Solutions' },
+    { domain: '1b-0.com', registrar: 'GoDaddy' },
+  ]);
+
+  assert.match(html, />1\. 1-1b\.com/, 'the first row is not numbered 1');
+  assert.match(html, />2\. 1-1o\.com/, 'the numbering does not advance');
+  assert.match(html, />3\. 1b-0\.com/);
+
+  /* NOT ZERO-BASED, which is the one mistake that reads as a bug on sight. */
+  assert.ok(!/>0\. /.test(html), 'the list starts at 0');
+});
+
+test('AND THE NUMBER NEVER REACHES THE VALUE', () => {
+  /* THE SAME TRAP AS THE REGISTRAR, and the reason that one is written down
+   * at length on the code. `global[cloudflare][domain]` is read straight
+   * back as a HOSTNAME — the zone lookup and the DNS record are both built
+   * from it. A value of "1. 1b-0.com" fails at the zone lookup complaining
+   * about a domain the customer never typed.
+   *
+   *     A LABEL IS FOR READING. A VALUE IS FOR SENDING. */
+  const build = cloudflareOptions();
+  const html = build([
+    { domain: '1-1b.com', registrar: 'GoDaddy' },
+    { domain: '1b-0.com', registrar: '' },
+  ]);
+
+  assert.match(html, /value="1-1b\.com"/, 'the first value is not the bare domain');
+  assert.match(html, /value="1b-0\.com"/, 'the second value is not the bare domain');
+
+  assert.ok(!/value="[^"]*\d+\.\s/.test(html),
+    'the list number has leaked into the option value, which is the hostname');
 });
 
 test('AND THE VALUE STAYS THE BARE DOMAIN', () => {
@@ -1074,12 +1117,12 @@ test('AND A ROW WITH NO REGISTRAR IS UNCHANGED', () => {
 
   assert.strictEqual(
     build([{ domain: '1-1o.com', registrar: '' }]),
-    '<option value="1-1o.com">1-1o.com</option>',
+    '<option value="1-1o.com">1. 1-1o.com</option>',
     'a row with no registrar no longer renders as the domain alone');
 
   assert.strictEqual(
     build([{ domain: '1-1o.com' }]),
-    '<option value="1-1o.com">1-1o.com</option>',
+    '<option value="1-1o.com">1. 1-1o.com</option>',
     'a row whose registrar key is missing renders a dash or an undefined');
 });
 
@@ -2352,7 +2395,12 @@ test('THE ADDRESS CARD CARRIES ITS OWN COLOUR', () => {
         class: (attrs && attrs.class) || '',
         innerHTML: '',
         appendChild: () => {},
-        querySelector: () => ({ innerHTML: '' }),
+        /* A NODE WITH LISTENERS ON IT, since 3 December: the apex tick is a
+         * checkbox the function binds `change` to, and a stub answering with
+         * a bare `{ innerHTML }` throws "addEventListener is not a function"
+         * — which is how this test found out the function's reach had
+         * changed a second time. */
+        querySelector: () => ({ innerHTML: '', addEventListener: () => {} }),
       };
       made.push(node);
 
@@ -2361,6 +2409,12 @@ test('THE ADDRESS CARD CARRIES ITS OWN COLOUR', () => {
     escapeHtml: (v) => String(v == null ? '' : v),
     state: { mainFormSnapshot: { 'global[businessName]': 'Leander Chiropractor' } },
     fetch: () => ({ then: () => ({ then: () => ({ catch: () => {} }) }) }),
+
+    /* A SIBLING FUNCTION, SO IT IS INJECTED. extract() lifts one function
+     * out of the file; anything it calls that lives beside it is simply not
+     * there. syncApexTick's own behaviour is asserted in its own tests
+     * below rather than through this one. */
+    syncApexTick: () => {},
   });
 
   /* THE PARENT ANSWERS querySelector NOW. Since 18 November the card lives
@@ -2380,6 +2434,205 @@ test('THE ADDRESS CARD CARRIES ITS OWN COLOUR', () => {
    * something. A card with text-white and no heading would pass. */
   assert.match(card.innerHTML, /<h4[^>]*>\s*Where it goes/,
     'the heading this is about is no longer in the card');
+});
+
+/* -------------------------------------------------------------------------
+ * The apex tick on "Where it goes" — 3 December
+ *
+ * Four pool domains were serving a registrar's parking page on the domain
+ * itself while real sites sat on subdomains beneath them. /cloudflare-sites
+ * learned to publish a site to the apex; this is the same option on the door
+ * that builds and publishes in one go.
+ *
+ *     TWO DOORS WITH TWO DIFFERENT ANSWERS ABOUT WHERE A SITE CAN LIVE
+ *     IS WHAT utils/cloudflareSites/wanted.js EXISTS TO PREVENT.
+ *
+ * The server half is in test-cloudflare-sites.js, including the one that
+ * matters most: `"0"` is a non-empty string, so the first version of the
+ * route read `apex=0` as yes.
+ * ---------------------------------------------------------------------- */
+
+/** The card's markup, built by the real function against stubs. */
+function cloudflareCard(snapshot = { 'global[businessName]': 'Leander Chiropractor' }) {
+  const made = [];
+
+  const fn = extract('renderCloudflareFields', {
+    el: (tag, attrs) => {
+      const node = {
+        tag,
+        class: (attrs && attrs.class) || '',
+        innerHTML: '',
+        appendChild: () => {},
+        querySelector: () => ({ innerHTML: '', addEventListener: () => {} }),
+      };
+      made.push(node);
+
+      return node;
+    },
+    escapeHtml: (v) => String(v == null ? '' : v),
+    state: { mainFormSnapshot: snapshot },
+    fetch: () => ({ then: () => ({ then: () => ({ catch: () => {} }) }) }),
+    syncApexTick: () => {},
+  });
+
+  fn({ appendChild: () => {}, querySelector: () => null });
+
+  assert.ok(made[0], 'renderCloudflareFields created no card');
+
+  return made[0].innerHTML;
+}
+
+test('THE WIZARD OFFERS THE APEX, UNDER THE SUBDOMAIN BOX', () => {
+  const html = cloudflareCard();
+
+  assert.match(html, /name="global\[cloudflare\]\[apex\]"/,
+    'the wizard has no apex field, so a site built here can only go on a subdomain');
+
+  assert.match(html, /type="checkbox"[^>]*id="cfApex"|id="cfApex"[^>]*type="checkbox"/,
+    'the apex field is not a checkbox');
+
+  /* THE NAME IS THE CONTRACT. wantedAddress() reads `cloudflare.apex`
+   * through the same accessor as the other three, in both body shapes. A
+   * field spelled anything else is read as absent and the build goes to a
+   * subdomain, silently — which is the failure mode wanted.js's own header
+   * describes: the build succeeds, goes nowhere near the address asked for,
+   * and says nothing. */
+  assert.ok(!/name="apex"/.test(html),
+    'the apex box uses the publish screen\'s flat field name, which this door does not read');
+});
+
+test('AND IT POSTS "1", WHICH IS A VALUE THE SERVER CALLS YES', () => {
+  /* An unticked checkbox posts nothing at all, so the absent case needs no
+   * value. The ticked one has to be a spelling wantsApex() accepts —
+   * utils/dnsLabel.js keeps an allow-list, and a box posting "on" or "true"
+   * would also pass, but the markup should say what it means. */
+  const html = cloudflareCard();
+  const box = html.match(/<input[^>]*id="cfApex"[^>]*>/);
+
+  assert.ok(box, 'the apex checkbox is not in the card');
+  assert.match(box[0], /value="1"/, 'the apex box posts something other than "1"');
+});
+
+test('AND THE SUBDOMAIN BOX STOPS BEING required, BECAUSE OF THE TICK', () => {
+  /* BOTH HALVES OR NEITHER. `required` on this markup does nothing by
+   * itself — Continue is a plain button and the form is not natively
+   * submitted until the review step — but leaving it on would be a lie the
+   * next reader believes, and the day somebody wires up native validation
+   * it becomes a box that cannot be left empty under a tick that says to
+   * leave it empty. */
+  const html = cloudflareCard();
+
+  const prefix = html.match(/<input[^>]*id="cfPrefix"[^>]*>/);
+  assert.ok(prefix, 'the subdomain input is not in the card');
+  assert.ok(!/\brequired\b/.test(prefix[0]),
+    'the subdomain box is still required, so the apex tick contradicts it');
+
+  /* AND THE OTHER TWO ARE STILL REQUIRED, so this is not a test that passes
+   * because the card stopped requiring anything. */
+  assert.match(html.match(/<input[^>]*id="cfName"[^>]*>/)[0], /\brequired\b/);
+  assert.match(html.match(/<select[^>]*id="cfDomain"[^>]*>/)[0], /\brequired\b/);
+});
+
+test('AND THE CONTINUE CHECK DROPS THE SUBDOMAIN WHILE THE TICK IS ON', () => {
+  /* THE HALF THAT ACTUALLY ENFORCES IT. The step's own validator refuses any
+   * listed field whose value is empty — it does not consult `required`, and
+   * `checkValidity()` passes for a disabled control anyway. So a list that
+   * still named the subdomain would make the tick unusable: Continue would
+   * refuse the step and point at a box the customer deliberately switched
+   * off.
+   *
+   * ASSERTED ON THE SOURCE, because the list is built inside a click handler
+   * forty lines into a step this suite cannot render. */
+  /* ANCHORED ON THE LIST ITSELF, not on `'cloudflare' === LOCKED_TARGET` —
+   * that string appears earlier in the file, where the card is rendered, and
+   * a slice taken from the first match reads four hundred characters of the
+   * wrong function and fails describing a line that is fine. */
+  const at = RAW.indexOf("['global[cloudflare][name]'");
+
+  assert.notStrictEqual(at, -1, 'the Cloudflare branch of the required list has moved');
+
+  const block = RAW.slice(at - 200, at + 300);
+
+  assert.match(block, /'cloudflare' === LOCKED_TARGET/,
+    'the required list no longer branches on the Cloudflare destination');
+
+  assert.match(block, /apexTicked\(container\)/,
+    'the required list no longer asks whether the apex is ticked');
+
+  assert.match(block, /apexTicked\(container\)\s*\?\s*\[\]\s*:\s*\['global\[cloudflare\]\[prefix\]'\]/,
+    'the subdomain is not the field being dropped when the apex is ticked');
+
+  /* AND THE NAME AND DOMAIN ARE STILL CHECKED UNCONDITIONALLY. An apex site
+   * with no name is refused by checkWant() as `badName` — after the step,
+   * which is the round-trip this list exists to save. */
+  assert.match(block, /'global\[cloudflare\]\[name\]'/);
+  assert.match(block, /'global\[cloudflare\]\[domain\]'/);
+});
+
+test('apexTicked() READS THE BOX, AND AN ABSENT CARD IS NOT A TICK', () => {
+  /* EVERY OTHER MODE RENDERS NO CARD AT ALL, so this runs against a page
+   * with no #cfApex on it far more often than not. Answering anything but
+   * false there would put every build in every other mode on an apex. */
+  const apexTicked = extract('apexTicked');
+
+  assert.strictEqual(apexTicked({ querySelector: () => ({ checked: true }) }), true);
+  assert.strictEqual(apexTicked({ querySelector: () => ({ checked: false }) }), false);
+  assert.strictEqual(apexTicked({ querySelector: () => null }), false,
+    'a page with no apex box was read as a ticked one');
+  assert.strictEqual(apexTicked(null), false);
+  assert.strictEqual(apexTicked(undefined), false);
+});
+
+test('syncApexTick() DISABLES THE SUBDOMAIN BOX, AND GIVES IT BACK', () => {
+  const syncApexTick = extract('syncApexTick');
+
+  const prefixBox = {
+    disabled: false,
+    value: 'leander-chiropractor',
+    style: {},
+    classList: { remove() { this.removed = true; } },
+  };
+
+  const root = (checked) => ({
+    querySelector: (sel) => ('#cfApex' === sel ? { checked } : prefixBox),
+  });
+
+  syncApexTick(root(true));
+  assert.strictEqual(prefixBox.disabled, true, 'the subdomain box stayed live under a ticked apex');
+
+  /* THE TYPED WORD IS KEPT. Disabled, not cleared — somebody who ticks the
+   * box to see what it does has not lost what they typed. */
+  assert.strictEqual(prefixBox.value, 'leander-chiropractor',
+    'ticking the apex threw away the subdomain the customer had typed');
+
+  /* AND A BOX MARKED INVALID BY Continue IS LET OFF, because the rule it was
+   * failing has stopped applying. */
+  assert.strictEqual(prefixBox.classList.removed, true,
+    'the red border stays on a box the tick has switched off');
+
+  syncApexTick(root(false));
+  assert.strictEqual(prefixBox.disabled, false, 'unticking did not give the subdomain box back');
+  assert.strictEqual(prefixBox.value, 'leander-chiropractor');
+});
+
+test('AND IT IS CALLED AGAIN AFTER THE DRAFT IS RESTORED', () => {
+  /* THE BUG THIS PINS. restoreFormValues() sets `checked` straight on the
+   * element, and assigning a property fires no `change` event — so a
+   * returning customer's ticked box would come back with the Subdomain box
+   * live beside it. Ticked and editable at once is the one state the two
+   * functions exist to make impossible.
+   *
+   * AFTER, NOT BEFORE: called first, it would read the box as the markup
+   * left it and the restore would then undo the answer. */
+  const restoreAt = RAW.indexOf('restoreFormValues(form, state.mainFormSnapshot)');
+  const syncAt = RAW.indexOf('syncApexTick(container)');
+
+  assert.notStrictEqual(restoreAt, -1, 'the details step no longer restores the snapshot');
+  assert.notStrictEqual(syncAt, -1,
+    'nothing re-syncs the apex tick after a draft is restored');
+
+  assert.ok(syncAt > restoreAt,
+    'the apex tick is synced before the snapshot is restored, so the restore wins');
 });
 
 test('A DRAFT THAT PUBLISHES ITSELF IS REFUSED ON A PAGE THAT PUBLISHES ELSEWHERE', () => {
@@ -2569,8 +2822,23 @@ async function render(routePath) {
     assert.strictEqual(status, 200);
     assert.ok(/<meta name="site-mode" content="localoptions">/.test(html),
       'the page does not tell the wizard which mode it is for');
-    assert.ok(/href="\/github-sites"[^>]*app-sidebar-link-active/.test(html),
-      'the GitHub row is not marked as the current page');
+
+    /* THE SIDEBAR ASSERTION WENT ON 28 NOVEMBER, with the row.
+     *
+     * It read `href="/github-sites"[^>]*app-sidebar-link-active` — the row
+     * marking itself on its own page. Edwin asked for the GitHub option to
+     * leave the sidebar, so there is no row to mark, and the assertion
+     * failed on the next deploy.
+     *
+     *     THE TEST FAILING IS THE CHANGE WORKING. What it was guarding —
+     *     that this URL still SERVES the locked wizard — is the half that
+     *     still matters, because hiding was explicitly not deleting.
+     *
+     * So the route check stays and is now the whole point of this test:
+     * the door is unlisted, and it still opens. If a later tidy-up removes
+     * the route, this fails and says so. */
+    assert.ok(!/href="\/github-sites"[^>]*app-sidebar-link-active/.test(html),
+      'the GitHub row is back in the sidebar');
   });
 
   await asyncTest('/cloudflare-sites/new SERVES THE WIZARD WITH A DESTINATION', async () => {

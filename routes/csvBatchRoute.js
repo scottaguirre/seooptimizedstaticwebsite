@@ -60,6 +60,68 @@ const router = express.Router();
  */
 const DESIGN_MODE = 'cloudflaresites';
 
+/* -------------------------------------------------------------------------
+ * The doors
+ * ---------------------------------------------------------------------- */
+
+/**
+ * The batch screens, which are one screen mounted twice.
+ *
+ * EDWIN ASKED FOR A SECOND BUTTON — 20 November: *"another button on the
+ * sidebar that says Build 13 local websites… the same csv uploading
+ * capability as the one with the 7 sites but each site will be of a
+ * different trade but all in the same city."*
+ *
+ * AND THE CSV ALREADY DOES BOTH. `trade` and `city` are COLUMNS — his seven
+ * were all air-conditioning because that is how he filled the file in, not
+ * because the format required it. So "thirteen trades, one city" and "seven
+ * businesses, seven towns" are the same parser reading two files.
+ *
+ *     THE DIFFERENCE BETWEEN THE TWO DOORS IS A NUMBER AND A NAME.
+ *     EVERYTHING ELSE IS THE SAME CODE, MOUNTED TWICE.
+ *
+ * WHY A TABLE AND NOT A SECOND FILE. A copied route is two parsers, two
+ * templates, two preview endpoints and two test suites, agreeing right up
+ * until somebody fixes one of them — which is the shape of every bug this
+ * codebase has written a comment about. The screens must not be able to
+ * drift, so there is only one of them.
+ *
+ * `sites` IS A REAL CAP, NOT A LABEL. The seven-site door refuses an eighth
+ * row rather than quietly building it, because a door that says seven and
+ * builds nine is lying to somebody about what their credits are for.
+ */
+const DOORS = [
+  {
+    key: 'seven',
+    path: '/batch-sites',
+    sites: 7,
+    title: 'Build a batch of websites',
+    lead: 'One row per website. Everything else is the same for all of them: '
+      + 'open 24 hours, a drawn logo, one city each and no service areas.',
+    file: 'website-batch-template.csv',
+  },
+  {
+    key: 'thirteen',
+    path: '/batch-13-sites',
+    sites: 13,
+    title: 'Build 13 local websites',
+    lead: 'One row per website — a different trade on each row, and the town '
+      + 'repeated down the city column. Everything else is the same for all '
+      + 'of them: open 24 hours, a drawn logo and no service areas.',
+    file: 'website-batch-13-template.csv',
+  },
+];
+
+/** This door's preview endpoint. Derived, so a path and its API cannot drift. */
+function apiOf(door) {
+  return `/api${door.path}/preview`;
+}
+
+/** This door's template. Same rule. */
+function templateOf(door) {
+  return `${door.path}/template.csv`;
+}
+
 function esc(value) {
   return String(value == null ? '' : value)
     .replace(/&/g, '&amp;')
@@ -157,26 +219,30 @@ async function poolFor() {
  * The screen
  * ---------------------------------------------------------------------- */
 
-router.get('/batch-sites', requireAuth, async (req, res) => {
+for (const door of DOORS) {
+
+router.get(door.path, requireAuth, async (req, res) => {
   try {
     const { domains, designs } = await poolFor();
 
     /* HOW MANY THIS CAN ACTUALLY BUILD, said before a file is chosen.
      * The pairing runs out at whichever list is shorter, and finding that
      * out from a row-by-row refusal on the eighth line is a worse way to
-     * learn you have six domains. */
-    const capacity = Math.min(domains.length, designs.length, MAX_ROWS);
+     * learn you have six domains.
+     *
+     * `door.sites` IS IN THE MINIMUM, so the seven-site door says seven
+     * even on a day there are twenty domains and twenty layouts. A door
+     * named for a number that builds a different one is the sort of thing
+     * nobody reports and everybody works around. */
+    const capacity = Math.min(domains.length, designs.length, MAX_ROWS, door.sites);
 
     const cost = checkCredits(req.user, {}, { siteMode: MODES.LOCAL_OPTIONS });
 
     send(res, page({
-      title: 'Build a batch of websites',
+      title: door.title,
       body: `
-        <h1 class="h2 mb-1">Build a batch of websites</h1>
-        <p class="lead text-white-50">
-          One row per website. Everything else is the same for all of them:
-          open 24 hours, a drawn logo, one city each and no service areas.
-        </p>
+        <h1 class="h2 mb-1">${esc(door.title)}</h1>
+        <p class="lead text-white-50">${esc(door.lead)}</p>
 
         ${capacity ? '' : `
         <div class="alert alert-warning">
@@ -217,7 +283,7 @@ router.get('/batch-sites', requireAuth, async (req, res) => {
             <p class="small text-white-50 mb-1">One row looks like this:</p>
             <pre class="small mb-3 p-3 rounded" style="background:rgba(255,255,255,.07)"><code class="text-white-50">air-conditioning,"Austin, TX",78729,Cold Air Austin,9601 Amberglen Blvd,(737) 239-8011,you@example.com</code></pre>
 
-            <a class="btn btn-sm btn-outline-light" href="/batch-sites/template.csv" download>
+            <a class="btn btn-sm btn-outline-light" href="${templateOf(door)}" download>
               Download the template
             </a>
           </div>
@@ -359,7 +425,7 @@ router.get('/batch-sites', requireAuth, async (req, res) => {
               var reader = new FileReader();
 
               reader.onload = function () {
-                fetch('/api/batch-sites/preview', {
+                fetch('${apiOf(door)}', {
                   method: 'POST',
                   headers: {
                     'Content-Type': 'application/json',
@@ -455,7 +521,7 @@ router.get('/batch-sites', requireAuth, async (req, res) => {
  * "Cold Air Austin" on the first domain in the pool. The screen shows one
  * on the page instead, where it cannot be uploaded by accident.
  */
-router.get('/batch-sites/template.csv', requireAuth, (req, res) => {
+router.get(templateOf(door), requireAuth, (req, res) => {
   /* A BOM, DELIBERATELY, AND THIS IS THE ONE PLACE IT HELPS. Excel on
    * Windows reads a CSV without one as the system codepage, so an accented
    * town name comes back mangled in the very file we handed over. The
@@ -463,7 +529,7 @@ router.get('/batch-sites/template.csv', requireAuth, (req, res) => {
   const body = `\uFEFF${HEADINGS.join(',')}\n`;
 
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', 'attachment; filename="website-batch-template.csv"');
+  res.setHeader('Content-Disposition', `attachment; filename="${door.file}"`);
 
   res.send(body);
 });
@@ -482,7 +548,7 @@ router.get('/batch-sites/template.csv', requireAuth, (req, res) => {
  * and upload it again; a preview that cost anything, or left a row behind,
  * would make that an expensive way to find a typo.
  */
-router.post('/api/batch-sites/preview', requireAuth,
+router.post(apiOf(door), requireAuth,
   express.json({ limit: '256kb' }), async (req, res) => {
     try {
       const csv = String((req.body && req.body.csv) || '');
@@ -497,7 +563,7 @@ router.post('/api/batch-sites/preview', requireAuth,
       }
 
       const { domains, designs, labels } = await poolFor();
-      const { rows, errors } = expand({ csv, domains, designs });
+      const { rows, errors } = expand({ csv, domains, designs, limit: door.sites });
 
       /* THE READABLE NAME, ATTACHED HERE RATHER THAN KNOWN BY csvBatch.js.
        * That module pairs ids with rows and has no business knowing what a
@@ -510,6 +576,7 @@ router.post('/api/batch-sites/preview', requireAuth,
 
       log.info('csvBatch.previewed', {
         requestId: req.id,
+        door: door.key,
         rows: rows.length,
         errors: errors.length,
         needed,
@@ -534,6 +601,11 @@ router.post('/api/batch-sites/preview', requireAuth,
     }
   });
 
+}
+
 module.exports = router;
 module.exports.DESIGN_MODE = DESIGN_MODE;
 module.exports.poolFor = poolFor;
+module.exports.DOORS = DOORS;
+module.exports.apiOf = apiOf;
+module.exports.templateOf = templateOf;

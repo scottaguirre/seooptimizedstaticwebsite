@@ -245,7 +245,7 @@ test('A STYLESHEET NEVER ARRIVES WITHOUT ITS OWN MARKUP', () => {
   }
 
   assert.deepStrictEqual(structureKeys(),
-    ['ledger', 'beacon', 'anvil', 'quarry', 'harbor', 'atlas', 'orchard']);
+    ['ledger', 'beacon', 'anvil', 'quarry', 'harbor', 'atlas', 'orchard', 'forge', 'lantern', 'meridian', 'kiln', 'pennant', 'cascade', 'compass', 'lattice', 'tideline', 'granary', 'ember', 'thicket', 'spindle']);
 });
 
 test('AND A TYPO FALLS BACK TO ALL FIVE HALVES OF ONE', () => {
@@ -570,8 +570,26 @@ test('THE SENTENCE ABOVE THE SERVICES IS WRITTEN FOR A CUSTOMER', () => {
    * page of their own" — with "this should be for a customer." */
   assert.ok(!/have a page of their own/i.test(HOME), 'the lede talks to the owner');
   assert.ok(!/All six/i.test(HOME), 'the lede counts the pages at the reader');
-  assert.ok(HOME.includes('what moves the price'),
-    'the lede says nothing about what is on the pages');
+  /* IT USED TO ASSERT `includes('what moves the price')` — 27 November.
+   *
+   * Three suites did, and all three therefore REQUIRED a clause about
+   * money above the services of every site built in this structure. Lemon
+   * law's own rules say never state a fee, a percentage, a rate or that
+   * anything is free; a test demanding one is a rule pointed the other
+   * way, and the test won, because the lede is hard-coded and no ban in
+   * the prompt can reach a string the model is never shown.
+   *
+   *     A TEST THAT QUOTES THE COPY TESTS THE COPY.
+   *
+   * THE INTENT SURVIVES AND IS WHAT IS CHECKED NOW: the line tells the
+   * reader what they will find, is this structure's own rather than a
+   * sentence fourteen of them shared, and says nothing about money. */
+  const { defaultServicesLede } = require('./utils/localOptions/render/harbor/pages');
+  const lede = defaultServicesLede();
+
+  assert.ok(HOME.includes(lede), 'the lede is not this structure\'s own');
+  assert.ok(/involves/i.test(lede), 'the lede says nothing about what is on the pages');
+  assert.ok(!/\b(price|cost|costs|fee|rate)\b/i.test(lede), 'the lede talks about money');
 });
 
 test('and it counts the services from the constant, never in typed prose', () => {
@@ -1034,7 +1052,7 @@ test('AND IT IS OFFERED BESIDE QUARRY AND ATLAS, ON THE CLOUDFLARE DOOR ONLY', (
   /* ALL SEVEN AT THAT DOOR SINCE 18 NOVEMBER — Ledger, Beacon and Anvil
    * are offered there too. Harbor itself is still Cloudflare-only. */
   assert.deepStrictEqual(designsFor(CF_MODE).map(d => d.id),
-    ['1', '2', '3', '4', '5', '6', '7']);
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20']);
   assert.deepStrictEqual(designsFor('localoptions').map(d => d.id), ['1', '2', '3']);
 });
 
@@ -1057,44 +1075,79 @@ test('every design names a structure that exists, with its own photographs', () 
 test('AND A TRADE WITHOUT set-5 FALLS BACK RATHER THAN PUBLISHING FOUR GAPS', () => {
   /* Design 5 hard-names set-5, and the dropdown is the same for every
    * trade while the folders are not. available() in generate.js has
-   * refused a set the chosen trade does not have since 30 October, written
-   * for "Design 2 chosen alongside roofing".
+   * refused a set the chosen trade does not have since 30 October,
+   * written for "Design 2 chosen alongside roofing".
    *
-   * ⚠ THIS TEST NAMED plumbing FOR AN HOUR AND THEN TOLD ME SO. It asserted
-   * that no trade had a set-5 yet; Edwin added plumbing's the same
-   * afternoon and it failed with "plumbing has a set-5 now, so this test is
-   * about the wrong thing".
+   * ⚠ THIS TEST HAS NOW DIED TWICE OF THE SAME CAUSE, AND BOTH TIMES IT
+   * SAID SO RATHER THAN PASSING AGAINST A WORLD IT NO LONGER DESCRIBED.
    *
-   *     A TEST PINNED TO A FACT THAT IS ABOUT TO CHANGE SHOULD SAY WHAT
-   *     WOULD MAKE IT WRONG. That one did, so it reported instead of
-   *     quietly passing against a world it no longer described.
+   *   1. It asserted no trade had a set-5. Edwin added plumbing's that
+   *      afternoon: "plumbing has a set-5 now, so this test is about the
+   *      wrong thing."
+   *   2. It was rewritten to name a trade that HAD one and a trade that
+   *      did not — lemon-law. On 22 November tools/trade-images.js
+   *      filled every trade to seven complete sets, so lemon-law had a
+   *      set-5 too, and there was no longer ANY trade on disk without
+   *      one. Not a fault in the code: the images folder had simply
+   *      caught up.
    *
-   * It now takes a trade that HAS a set-5 and one that does not, so neither
-   * half can rot: filling the second trade's set-5 fails the first
-   * assertion, which is the same warning one step later. */
+   *     A TEST THAT NEEDS A GAP IN THE DATA BREAKS WHEN SOMEBODY DOES
+   *     THE WORK. The guard being tested has nothing to do with which
+   *     folders happen to exist today.
+   *
+   * So it no longer reads the images tree at all. It builds two trades in
+   * a temporary directory — one with the set, one without — and asks the
+   * real completeSets() about them. That cannot rot, however many sets
+   * get photographed. */
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+
   const { completeSets } = require('./utils/localOptions/render/heroes');
-  const src = require('fs').readFileSync('./utils/localOptions/generate.js', 'utf8');
+  const src = fs.readFileSync('./utils/localOptions/generate.js', 'utf8');
 
   const want = designFor('5').imageSet;
 
-  assert.ok(completeSets('plumbing').includes(want),
-    `plumbing has no ${want}, so the Design 5 path cannot be exercised at all`);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'harbor-sets-'));
+  const make = (trade, set) => {
+    const dir = path.join(root, trade, set);
 
-  assert.ok(!completeSets('lemon-law').includes(want),
-    `lemon-law has a ${want} now — point this at a trade that does not`);
+    fs.mkdirSync(dir, { recursive: true });
 
-  assert.match(src, /function available\(trade, set, root\)/,
-    'the set-availability guard is gone');
-  assert.match(src, /set: available\(trade, imageSet, imagesRoot\)/,
-    'the build no longer passes the requested set through the guard');
+    const alt = { cover: 1 };
 
-  /* AND THE GUARD'S ANSWER, not just its presence: the trade with the set
-   * keeps it, the trade without falls back to the automatic pick. */
-  const available = (trade, set) => (completeSets(trade).includes(set) ? set : '');
+    for (let n = 1; n <= 4; n += 1) {
+      fs.writeFileSync(path.join(dir, `hero-${n}.webp`), 'x');
+      alt[String(n)] = `a photograph, number ${n}`;
+    }
 
-  assert.strictEqual(available('plumbing', want), want);
-  assert.strictEqual(available('lemon-law', want), '',
-    'a trade without the named set would publish four broken images');
+    fs.writeFileSync(path.join(dir, 'alt.json'), JSON.stringify(alt));
+  };
+
+  make('has-it', want);
+  make('lacks-it', 'set-1');
+
+  try {
+    assert.ok(completeSets('has-it', root).includes(want),
+      `the fixture trade has no ${want}, so nothing is being exercised`);
+    assert.ok(!completeSets('lacks-it', root).includes(want),
+      'the fixture is wrong: both trades have the set');
+
+    assert.match(src, /function available\(trade, set, root\)/,
+      'the set-availability guard is gone');
+    assert.match(src, /set: available\(trade, imageSet, imagesRoot\)/,
+      'the build no longer passes the requested set through the guard');
+
+    /* AND THE GUARD'S ANSWER, not just its presence: the trade with the
+     * set keeps it, the trade without falls back to the automatic pick. */
+    const available = (trade, set) => (completeSets(trade, root).includes(set) ? set : '');
+
+    assert.strictEqual(available('has-it', want), want);
+    assert.strictEqual(available('lacks-it', want), '',
+      'a trade without the named set would publish four broken images');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 /* ---------------------------------------------------------------------- */

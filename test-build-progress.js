@@ -717,6 +717,183 @@ test('and every kind has a generator registered for it', function () {
   }
 });
 
+// ---------------------------------------------------------------------------
+section('What could not be made, and why');
+// ---------------------------------------------------------------------------
+
+/* ⚠ THE SENTENCE THIS SECTION EXISTS TO STOP — 20 November.
+ *
+ * A batch of seven websites finished and the page said:
+ *
+ *     1 page(s) could not be generated:
+ *     pt-air-conditioning-austin.2-r2.com. The rest of your site is ready.
+ *
+ * It was a WEBSITE, not a page. There were SEVEN of them, not one site.
+ * And the REASON — stored in the same row by batchGenerator.js, as
+ * `{ page, reason }` — was never printed, so the only way to learn why was
+ * an hour of reading the server log.
+ *
+ * LIFTED OUT AND RUN, like the detail line above, because it lives inside a
+ * template literal and a regex over the source would happily match the
+ * comment explaining it.
+ */
+const skipFrom = routeSrc.indexOf('if (job.skipped && job.skipped.length) {');
+
+assert.ok(skipFrom > -1, 'the skipped-rows block has moved or been renamed');
+
+const skipTo = (() => {
+  let depth = 0;
+  for (let i = routeSrc.indexOf('{', skipFrom); i < routeSrc.length; i += 1) {
+    if ('{' === routeSrc[i]) depth += 1;
+    if ('}' === routeSrc[i]) { depth -= 1; if (0 === depth) return i + 1; }
+  }
+  return -1;
+})();
+
+assert.ok(skipTo > skipFrom, 'the skipped-rows block does not close');
+
+/* A DOM small enough to be obviously correct, and TEXT-ONLY on purpose: a
+ * reason is whatever Cloudflare or a builder said, and a fake that accepted
+ * markup would be blessing the one thing the route avoids. */
+const skipText = (job) => {
+  const node = (tag) => ({
+    tag,
+    className: '',
+    textContent: '',
+    kids: [],
+    appendChild(child) { this.kids.push(child); return child; },
+    classList: { remove() {}, add() {} },
+  });
+
+  const document = {
+    createElement: node,
+    createTextNode: (t) => Object.assign(node('#text'), { textContent: String(t) }),
+  };
+
+  const skipBox = node('div');
+
+  /* `total` IS SUPPLIED, NOT REDECLARED, because the block reads the one
+   * destructured from job.progress further up the page — and the first
+   * version of this block declared its own, which is a SyntaxError that
+   * takes the ENTIRE page script down. The "valid JavaScript" test below
+   * caught it; this signature is what keeps the two honest about the
+   * dependency rather than hiding it behind a local. */
+  new Function('job', 'document', 'skipBox', 'total', routeSrc.slice(skipFrom, skipTo))(
+    job, document, skipBox, (job.progress || {}).total || 0);
+
+  const flatten = (n) => n.textContent + n.kids.map(flatten).join(' ');
+
+  return flatten(skipBox).trim();
+};
+
+/** The batch Edwin actually ran. */
+const batchJob = (reason) => ({
+  kind: 'sitebatch',
+  progress: { done: 7, total: 7 },
+  skipped: [{ page: 'pt-air-conditioning-austin.2-r2.com', reason }],
+});
+
+test('a batch counts WEBSITES, not pages', function () {
+  const said = skipText(batchJob('Something went wrong.'));
+
+  assert.ok(!/page/i.test(said), `a whole website was called a page: ${said}`);
+  assert.match(said, /1 of 7 websites could not be published/);
+});
+
+test('and it says how many DID go live', function () {
+  /* "The rest of your site is ready" about seven separate websites is not a
+   * number anybody can act on. Six are live, and they are the reason the
+   * owner is on this page at all. */
+  assert.match(skipText(batchJob('x')), /The other 6 are live\./);
+});
+
+test('and the reason is printed, because the row already holds it', function () {
+  /* ⚠ THE WHOLE POINT. The failure said `code: "raced"` in a log nobody was
+   * reading; the page had the string in hand and dropped it. */
+  const said = skipText(batchJob('That address is already taken.'));
+
+  assert.match(said, /pt-air-conditioning-austin\.2-r2\.com/);
+  assert.match(said, /That address is already taken\./);
+});
+
+test('and a row with no reason still names what failed', function () {
+  /* A missing reason is not a crash, and not a dash with nothing after it.
+   * Rows written before the reason existed have none. */
+  for (const missing of [undefined, '', '   ']) {
+    const said = skipText(batchJob(missing));
+
+    assert.match(said, /pt-air-conditioning-austin\.2-r2\.com/);
+    assert.ok(!/[—-]\s*$/.test(said), `a dangling dash was printed for ${JSON.stringify(missing)}`);
+  }
+});
+
+test('a single site still counts pages, and no longer says "page(s)"', function () {
+  /* The other kinds did not stop existing. "page(s)" is the shape a sentence
+   * takes when nobody decided how many there were. */
+  const one = skipText({
+    kind: 'site',
+    progress: { done: 11, total: 11 },
+    skipped: [{ page: 'water-heater-repair', reason: 'The model returned nothing usable.' }],
+  });
+
+  assert.ok(!/page\(s\)/.test(one), `the sentence still hedges its plural: ${one}`);
+  assert.match(one, /1 page could not be generated/);
+  assert.match(one, /The other 10 are ready\./);
+  assert.match(one, /The model returned nothing usable\./);
+});
+
+test('and two of them are pages, plural', function () {
+  const two = skipText({
+    kind: 'site',
+    progress: { done: 11, total: 11 },
+    skipped: [{ page: 'a', reason: 'x' }, { page: 'b', reason: 'y' }],
+  });
+
+  assert.match(two, /2 pages could not be generated/);
+  assert.match(two, /The other 9 are ready\./);
+});
+
+test('and a job with no total does not invent one', function () {
+  /* progress.total is 0 on a job that failed before it counted anything.
+   * "The other -1 are live" is the kind of sentence that gets screenshotted. */
+  const said = skipText({
+    kind: 'sitebatch',
+    progress: { done: 0, total: 0 },
+    skipped: [{ page: 'one.example.com', reason: 'x' }],
+  });
+
+  assert.ok(!/other 0|other -/.test(said), `a nonsense count was printed: ${said}`);
+  assert.match(said, /1 of 1 websites could not be published\./);
+});
+
+test('and every skipped row is listed, not only the first', function () {
+  const said = skipText({
+    kind: 'sitebatch',
+    progress: { done: 7, total: 7 },
+    skipped: [
+      { page: 'a.example.com', reason: 'first reason' },
+      { page: 'b.example.com', reason: 'second reason' },
+      { page: 'c.example.com', reason: 'third reason' },
+    ],
+  });
+
+  for (const each of ['a.example.com', 'b.example.com', 'c.example.com',
+    'first reason', 'second reason', 'third reason']) {
+    assert.ok(said.includes(each), `${each} is missing from: ${said}`);
+  }
+});
+
+test('and the reason reaches the page as text, never as markup', function () {
+  /* ⚠ A REASON IS WHATEVER CLOUDFLARE OR A BUILDER SAID. The failure box two
+   * blocks up already carries this rule: "A link rather than innerHTML, so
+   * the error text above stays text." */
+  const block = routeSrc.slice(skipFrom, skipTo);
+
+  assert.ok(!/innerHTML/.test(block), 'a reason is written into the page as markup');
+  assert.match(block, /createTextNode|textContent/,
+    'the block no longer builds its text through the DOM');
+});
+
 test('and a re-render shows no progress bar, because it can count nothing', function () {
   /* A re-render writes its pages from a stored recipe in one pass. A bar
    * claiming a total it cannot measure stalls at a number and looks stuck,

@@ -390,10 +390,23 @@
   const BATCH_KEY = 'wizardBatch.v1';
 
   /* THE SAME CAP THE SERVER ENFORCES, named here so the wizard can refuse
-   * before somebody fills in the eleventh site rather than after. The server
-   * is the one that decides — see MAX_SITES in routes/generateBatchRoute.js
-   * — and a hand-crafted POST is still refused there. */
-  const MAX_BATCH = 10;
+   * before somebody fills in the fourteenth site rather than after. The
+   * server is the one that decides — see MAX_SITES in
+   * routes/generateBatchRoute.js — and a hand-crafted POST is still refused
+   * there.
+   *
+   * RAISED TO THIRTEEN ON 20 NOVEMBER with the server's, for the
+   * thirteen-trade door. THERE ARE THREE COPIES OF THIS NUMBER — here,
+   * MAX_SITES in the route, and MAX_ROWS in utils/localOptions/csvBatch.js
+   * — and I raised the other two and forgot this one. test-site-batch.js
+   * pins this literal to MAX_SITES and failed on the sweep, which is the
+   * only reason the wizard is not still refusing an eleventh site on a
+   * server that accepts thirteen.
+   *
+   *     A NUMBER COPIED INTO THREE FILES IS A NUMBER THAT WILL BE
+   *     CHANGED IN TWO. The tests that pin them to each other are
+   *     load-bearing; do not relax one into a literal. */
+  const MAX_BATCH = 13;
 
   /**
    * Which batch button started the submit that is happening right now.
@@ -2733,6 +2746,13 @@
     // Restore any previously typed main-form values
     restoreFormValues(form, state.mainFormSnapshot);
 
+    /* AND THE APEX TICK IS A CHECKBOX, SO RESTORING IT CHANGES NOTHING ELSE.
+     * restoreFormValues sets `checked` directly, which fires no `change`, so
+     * the Subdomain box beside it would come back live under a ticked box.
+     * No-ops on every mode but the Cloudflare one, where the card is not
+     * rendered at all. */
+    syncApexTick(container);
+
     // Hours hookup (from hoursOfOperation.js)
     if (window.attachHours) window.attachHours();
 
@@ -2867,8 +2887,17 @@
          * because Continue is a plain button and the form is never natively
          * submitted until the review step. The customer would walk to the
          * end and be refused there, having answered everything. */
+        /* AND THE SUBDOMAIN DROPS OFF THE LIST WHEN THE APEX IS TICKED — 3
+         * December. The box is disabled and empty by then, and this check
+         * refuses an empty value whatever `checkValidity()` says about a
+         * disabled control, so leaving it listed would make the tick
+         * un-usable: Continue would refuse the step and point at a box the
+         * customer has deliberately switched off.
+         *
+         * READ HERE, NOT AT RENDER. This list is rebuilt on every press. */
         ...('cloudflare' === LOCKED_TARGET
-          ? ['global[cloudflare][name]', 'global[cloudflare][prefix]',
+          ? ['global[cloudflare][name]',
+            ...(apexTicked(container) ? [] : ['global[cloudflare][prefix]']),
             'global[cloudflare][domain]']
           : []),
 
@@ -4641,6 +4670,49 @@
    * restoreFormValues() counts as touched too, or the trip back from the
    * review step would wipe what they had chosen.
    */
+  /**
+   * Whether "Where it goes" is asking for the domain itself.
+   *
+   * READ OFF THE BOX AT THE MOMENT IT IS ASKED, never cached. The step is
+   * torn down and rebuilt every time the customer walks back to it, so a
+   * captured reference is a reference to a card that is no longer on the
+   * page — and the answer would be the one from two passes ago.
+   */
+  function apexTicked(root) {
+    const box = root && root.querySelector('#cfApex');
+
+    return Boolean(box && box.checked);
+  }
+
+  /**
+   * Put the Subdomain box into the state the tick implies.
+   *
+   * DISABLED RATHER THAN HIDDEN. The word stays visible and comes back when
+   * the box is unticked, so a customer who ticks it to see what it does has
+   * not lost what they typed — and a disabled control is the standard way a
+   * page says "this does not apply right now".
+   *
+   * CALLED AGAIN AFTER restoreFormValues(). That function sets `checked`
+   * straight on the element, which fires no `change` event, so a returning
+   * customer's ticked box would be restored with the Subdomain box still
+   * live beside it — the one state this function exists to make impossible.
+   */
+  function syncApexTick(root) {
+    const box = root && root.querySelector('#cfApex');
+    const prefixBox = root && root.querySelector('#cfPrefix');
+
+    if (!box || !prefixBox) return;
+
+    prefixBox.disabled = box.checked;
+    prefixBox.style.opacity = box.checked ? '0.5' : '';
+
+    /* A BOX THAT NO LONGER APPLIES CANNOT STAY RED. Continue marks the
+     * field invalid, the customer ticks the apex box instead of filling it
+     * in, and the red border would sit there describing a rule that has
+     * stopped applying. */
+    if (box.checked) prefixBox.classList.remove('is-invalid');
+  }
+
   function renderCloudflareFields(parent) {
     const slug = (v) => String(v || '')
       .toLowerCase()
@@ -4686,7 +4758,14 @@
         <div class="col-md-4">
           <label class="form-label" for="cfPrefix">Subdomain</label>
           <input class="form-control" id="cfPrefix" name="global[cloudflare][prefix]"
-                 maxlength="63" required value="${escapeHtml(slug(typedName))}">
+                 maxlength="63" value="${escapeHtml(slug(typedName))}">
+          <div class="form-check mt-1">
+            <input class="form-check-input" type="checkbox" id="cfApex"
+                   name="global[cloudflare][apex]" value="1">
+            <label class="form-check-label text-white-50 small" for="cfApex">
+              Put it on the domain itself
+            </label>
+          </div>
         </div>
 
         <div class="col-md-4">
@@ -4699,6 +4778,9 @@
 
       <div class="form-text text-white-50 mt-2">
         One word in front of the domain — letters, numbers and hyphens.
+        Tick the box to use the domain on its own, with no word in front
+        — one site per domain can have that, and the subdomains carry on
+        beside it.
       </div>
     `;
 
@@ -4707,6 +4789,25 @@
     const select = card.querySelector('#cfDomain');
     const nameBox = card.querySelector('#cfName');
     const prefixBox = card.querySelector('#cfPrefix');
+
+    /* THE APEX TICK — 3 December.
+     *
+     * Four pool domains were serving a registrar's parking page on the
+     * domain itself while real sites sat on subdomains beneath them. The
+     * publish screen learned to put a site on the apex; this is the same
+     * option on the door that builds and publishes in one go, because two
+     * doors with two different answers about where a site can live is the
+     * thing utils/cloudflareSites/wanted.js exists to prevent.
+     *
+     * `required` CAME OFF THE SUBDOMAIN BOX, and the Continue check below
+     * drops it from its list while the tick is on. Both halves are needed:
+     * the markup attribute does nothing here — Continue is a plain button
+     * and the form is never natively submitted until the review step — but
+     * leaving it on would be a lie the next reader believes. */
+    const apexBox = card.querySelector('#cfApex');
+
+    apexBox.addEventListener('change', () => syncApexTick(card));
+    syncApexTick(card);
 
     /* THE NAME AND THE SUBDOMAIN FOLLOW THE BUSINESS NAME UNTIL THEY ARE
      * TOUCHED. `input` fires on typing and on paste but not on a value set
@@ -4805,12 +4906,23 @@
          * Hence two separate escapeHtml() calls over two separate strings,
          * rather than one `describe(d)` used for both. The same reason
          * `chosen` below still compares against the bare domain. */
+        /* AND NUMBERED — Edwin, 4 December. Thirteen domains, and the job
+         * is one apex site on each; a list you have to count is a list you
+         * lose your place in.
+         *
+         * THE NUMBER GOES WHERE THE REGISTRAR GOES — in the label, never in
+         * the value, for the reason spelled out above. `1. 1b-0.com` is not
+         * a hostname either.
+         *
+         * NOT ESCAPED, because it is a number this code produced, not text
+         * anybody typed. escapeHtml() is for the two values that came out
+         * of the database. */
         select.innerHTML = '<option value="">Choose a domain…</option>'
           + domains
-            .map((d) => {
+            .map((d, i) => {
               const label = d.registrar ? `${d.domain} — ${d.registrar}` : d.domain;
 
-              return `<option value="${escapeHtml(d.domain)}">${escapeHtml(label)}</option>`;
+              return `<option value="${escapeHtml(d.domain)}">${i + 1}. ${escapeHtml(label)}</option>`;
             })
             .join('');
 

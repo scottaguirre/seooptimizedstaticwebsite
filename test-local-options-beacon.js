@@ -19,6 +19,7 @@ const assert = require('assert');
 const { renderSite } = require('./utils/localOptions/render/renderSite');
 const { structureFor, structureKeys } = require('./utils/localOptions/render/structures');
 const { STRUCTURES } = require('./utils/localOptions/render/theme');
+const { inWords, SERVICE_COUNT } = require('./utils/localOptions/render/shape');
 const { DESIGNS, designFor, buildOptionsFor } = require('./utils/localOptions/designs');
 
 const ledgerPrompt = require('./utils/localOptions/prompt');
@@ -294,16 +295,62 @@ test('THE SENTENCE ABOVE THE TILES IS WRITTEN FOR A CUSTOMER', () => {
    * AND THE COUNT STILL COMES FROM THE CONSTANT. This very sentence said
    * three while the cap said two for part of 30 October, because it was
    * typed out six lines from the number that decides it. */
-  for (const files of [beacon, ledger]) {
+  /* ASKED OF THE MODULE, NOT OF A QUOTED SENTENCE — 27 November. This read
+   * `/called out for most/` and so pinned the WORDING of the default, which
+   * is how a line nobody wanted survived in fourteen structures: changing
+   * it failed a test, and the test gave no reason beyond the words.
+   *
+   *     A TEST THAT QUOTES THE COPY TESTS THE COPY.
+   *     WHAT IS WANTED HERE IS THAT THE LEDE IS THE STRUCTURE'S OWN. */
+  for (const [key, files] of [['beacon', beacon], ['ledger', ledger]]) {
     const text = files['index.html'].replace(/\s+/g, ' ');
+    const { defaultServicesLede } = require(
+      'beacon' === key
+        ? './utils/localOptions/render/beacon/pages'
+        : './utils/localOptions/render/pages');
 
-    assert.ok(/called out for most/.test(text), 'the lede was not rewritten');
+    assert.ok(text.includes(defaultServicesLede()), `${key} is not printing its own lede`);
     assert.ok(/\bsix\b/.test(text), 'the lede lost the service count');
 
     assert.ok(!/linked here/.test(text), 'the lede still explains the linking');
     assert.ok(!/menu above/.test(text), 'the lede still gives navigation directions');
     assert.ok(!/first (two|three)/.test(text), 'the lede still names the cap');
   }
+});
+
+test('AND IT IS WRITTEN FOR A CUSTOMER OF ANY TRADE, NOT A DISPATCHED ONE', () => {
+  /* 27 November, from a lemon-law home page reading "The six jobs this
+   * trade is called out for most". FOURTEEN STRUCTURES PRINTED THAT EXACT
+   * SENTENCE: the business in the third person, dispatch language a law
+   * firm is not covered by, and one sentence on fourteen layouts built to
+   * differ.
+   *
+   * SIX OTHERS ENDED ON WHAT CHANGES THE PRICE, which lemon law's own bans
+   * forbid — and no ban could reach it, because a hard-coded string is
+   * never shown to the model. That is the fault this guards: not the
+   * wording, but copy living outside the rules.
+   *
+   * ACROSS EVERY STRUCTURE, because the fault was never in one of them. */
+  const seen = new Map();
+
+  for (const key of Object.keys(STRUCTURES)) {
+    const { defaultServicesLede } = require(
+      `./utils/localOptions/render/${'ledger' === key ? '' : `${key}/`}pages`);
+
+    const lede = defaultServicesLede();
+
+    assert.ok(!/this trade/i.test(lede), `${key} calls the business "this trade"`);
+    assert.ok(!/called out/i.test(lede), `${key} still uses dispatch language`);
+    assert.ok(!/\b(price|cost|costs|fee|rate)\b/i.test(lede), `${key} mentions money`);
+    assert.ok(!/\b(page|site|menu)\b/i.test(lede), `${key} talks about the website`);
+
+    assert.ok(lede.includes(inWords(SERVICE_COUNT)), `${key} lost the service count`);
+
+    assert.ok(!seen.has(lede), `${key} and ${seen.get(lede)} print the same sentence`);
+    seen.set(lede, key);
+  }
+
+  assert.strictEqual(seen.size, Object.keys(STRUCTURES).length);
 });
 
 test('AND THE OWNER CAN REPLACE IT, OR TAKE IT AWAY', () => {
@@ -624,6 +671,185 @@ test('AND ITS WORD BUDGET, WHICH THE FIRST VERSION LEFT BEHIND', () => {
   assert.ok(l.system.includes('20-30 words'));
 });
 
+/* ------------------------------------------------- the name, street, phone */
+
+const NAP = {
+  name: 'Lemon Law Firm Dallas',
+  trade: 'lemon-law',
+  city: 'Dallas',
+  state: 'TX',
+  street: '1350 Manufacturing St',
+  phone: '(469) 502-5464',
+};
+
+test('THE HOME PAGE IS GIVEN THE PHONE NUMBER, WHICH IT NEVER WAS', () => {
+  /* servicePagePrompt() has passed PHONE since it was written. This block
+   * was a copy of that one with the line missing, and nothing noticed
+   * because nothing asked the home page to use it — until Edwin did, 27
+   * November. A rule naming a fact the prompt does not carry is a rule the
+   * model can only satisfy by inventing the fact. */
+  const { user } = ledgerPrompt.homePagePrompt({ business: NAP });
+
+  assert.ok(user.includes('PHONE: (469) 502-5464'), 'the phone never reached the prompt');
+  assert.ok(user.includes('ADDRESS: 1350 Manufacturing St'));
+  assert.ok(user.includes('BUSINESS: Lemon Law Firm Dallas'));
+});
+
+test('AND THE FIRST PARAGRAPH IS TOLD TO OPEN WITH ALL THREE', () => {
+  const { system } = ledgerPrompt.homePagePrompt({ business: NAP });
+
+  assert.ok(/FIRST PARAGRAPH SAYS WHO AND WHERE/.test(system));
+
+  /* QUOTED, so the model reproduces them rather than paraphrasing. Safe
+   * here and nowhere else: this is a RULES line, outside the braces of the
+   * JSON template that placeRule() may not quote into. */
+  assert.ok(system.includes('"Lemon Law Firm Dallas"'));
+  assert.ok(system.includes('"1350 Manufacturing St"'));
+  assert.ok(system.includes('"(469) 502-5464"'));
+  assert.ok(system.includes('in Dallas, TX'));
+});
+
+test('AND IT IS A RULE, SO EVERY VOICE HAS IT — not Ledger alone', () => {
+  /* The lesson the services line taught, applied before it could be
+   * relearned: an instruction that applies to every voice is a RULE and
+   * belongs in the shared block. Put in a voice, nineteen others go
+   * without it and the pages look right until they are read. */
+  for (const [name, mod] of [['ledger', ledgerPrompt], ['beacon', beaconPrompt]]) {
+    const { system } = mod.homePagePrompt({ business: NAP });
+
+    assert.ok(/FIRST PARAGRAPH SAYS WHO AND WHERE/.test(system), `${name} is missing the rule`);
+  }
+});
+
+test('AND IT WIDENS ONLY THAT PARAGRAPH, BY THE VOICE\'S OWN BUDGET', () => {
+  /* The opening sentence is in ADDITION to the paragraph's subject, so it
+   * costs words. A budget that did not say so would have the model trade
+   * one for the other silently — the NAP arrives and the voice's subject
+   * quietly shrinks to fit, which reads as the voice being wrong.
+   *
+   * AND IT IS NOT A CHANGE TO "words each": that number is the voice's and
+   * the test above pins it. Ledger 60 + 30, Beacon 40 + 30. */
+  const l = ledgerPrompt.homePagePrompt({ business: NAP }).system;
+  const b = beaconPrompt.homePagePrompt({ business: NAP }).system;
+
+  assert.ok(l.includes('may run to 90 words'), 'Ledger did not widen from 60');
+  assert.ok(b.includes('may run to 70 words'), 'Beacon did not widen from 40');
+
+  assert.ok(l.includes('35-60 words each'), 'the three-paragraph budget moved');
+  assert.ok(b.includes('25-40 words each'), 'the three-paragraph budget moved');
+});
+
+test('AND A BUSINESS WITH NO STREET IS NOT TOLD TO NAME ONE', () => {
+  /* The one way to make a model invent an address is to demand one it was
+   * never given — on a page whose whole purpose is being findable. Each
+   * fact appears in the rule only when it exists, and the rule disappears
+   * when none do. */
+  const { system } = ledgerPrompt.homePagePrompt({
+    business: { name: 'X', city: 'Austin', state: 'TX' },
+  });
+
+  assert.ok(/FIRST PARAGRAPH SAYS WHO AND WHERE/.test(system), 'the name alone still earns the rule');
+  assert.ok(!/the street it works out of/.test(system));
+  assert.ok(!/its phone number/.test(system));
+
+  const bare = ledgerPrompt.homePagePrompt({ business: {} }).system;
+
+  assert.ok(!/FIRST PARAGRAPH SAYS WHO AND WHERE/.test(bare), 'a business with no facts got the rule anyway');
+});
+
+test('AND THE SENTENCE AFTER THE FACTS IS MADE TO SAY WHAT IT IS ABOUT', () => {
+  /* 28 November, from a built Cleveland page:
+   *
+   *     Cleveland Lemon Law Lawyer is a lemon law firm in Cleveland, OH,
+   *     working from 1867 Prospect Ave E; call (216) 525-1491. You may
+   *     wait, send repair orders, and hear little between updates.
+   *
+   * The brief was about the months of a CLAIM. Second in line, after a
+   * sentence naming the firm, it reads as a warning that the FIRM is slow
+   * and does not call back — on the firm's own front page.
+   *
+   * THE NAP RULE CAUSED IT, so the handover belongs to the NAP rule and
+   * not to twenty voices: every voice's paragraph one is now second. */
+  const { system } = ledgerPrompt.homePagePrompt({ business: NAP });
+
+  assert.ok(/MUST SAY WHAT IT IS ABOUT/.test(system));
+  assert.ok(/read as describing this business/.test(system));
+
+  /* THE EXAMPLE IS IN THE PROMPT ON PURPOSE. A rule that states the
+   * failure it prevents is one the model can check its own draft against;
+   * the abstract half of this rule shipped first and this is the half
+   * that names what went wrong. */
+  assert.ok(system.includes('You may wait'), 'the worked example was dropped');
+});
+
+test('AND NO VOICE ASKS PARAGRAPH ONE FOR WHAT THE NAP SENTENCE NOW GIVES', () => {
+  /* 28 November. Ledger's paragraph one read "Where you work out of and
+   * which towns you cover." Once the NAP rule put the name, the street and
+   * the phone number at the FRONT of that same paragraph, the brief was
+   * asking for the fact the sentence directly in front of it had just
+   * given — thirty-five words to restate an address.
+   *
+   *     A RULE THAT MOVES A FACT TO THE FRONT TAKES THAT FACT AWAY FROM
+   *     WHATEVER USED TO CARRY IT.
+   *
+   * ACROSS EVERY VOICE AND EVERY TRADE, because the collision is with the
+   * shared rule and any brief could drift into it. The address is now the
+   * opening sentence's job in all twenty. */
+  const asksForThePlace = /\b(works? out of|based (in|at)|where (you|the firm|we) (are|work))\b/i;
+
+  /* NAMED FROM THE MODULE, AND EVERY ONE COUNTED.
+   *
+   * The first version of this read `mod.VOICE || mod.LEDGER_VOICE` and
+   * skipped anything it did not find. It passed — having checked Ledger
+   * and silently walked past the other nineteen, which export HOME_JOBS.
+   *
+   *     A LOOP THAT `continue`s ON A MISSING FIELD REPORTS A CLEAN SWEEP
+   *     OF THE ONE STRUCTURE IT COULD READ.
+   *
+   * So a structure that offers neither is a FAILURE here, not a skip, and
+   * the count is asserted at the end against the number of structures. */
+  let checked = 0;
+
+  for (const key of Object.keys(STRUCTURES)) {
+    const mod = structureFor(key).prompt;
+    const briefs = mod.HOME_JOBS || (mod.LEDGER_VOICE || {}).homeJobs;
+
+    assert.ok(Array.isArray(briefs) && briefs[0],
+      `${key} exposes no paragraph briefs, so this test cannot see it`);
+
+    assert.ok(!asksForThePlace.test(briefs[0]),
+      `${key} still asks paragraph one for the address: ${briefs[0].slice(0, 70)}`);
+
+    checked += 1;
+  }
+
+  assert.strictEqual(checked, Object.keys(STRUCTURES).length);
+
+  /* AND THE PER-TRADE OVERRIDES, which is where the second copy of it
+   * was: lemon law had its own wording of the same brief, and a check on
+   * the voices alone would have passed while that one shipped. */
+  for (const trade of ['plumbing', 'lemon-law', 'roofing', 'dentist', 'web-design']) {
+    const jobs = (ledgerPrompt.industryFor(trade).homeJobs) || {};
+
+    for (const [voiceKey, briefs] of Object.entries(jobs)) {
+      if (!Array.isArray(briefs) || !briefs[0]) continue;
+
+      assert.ok(!asksForThePlace.test(briefs[0]),
+        `${trade}/${voiceKey} still asks paragraph one for the address`);
+    }
+  }
+});
+
+test('AND THE THREE FACTS ARE ASKED FOR ONCE, NOT ON EVERY PARAGRAPH', () => {
+  /* A number repeated in all three paragraphs is what the rule reads like
+   * without this line, and the page already carries the NAP strip, the map
+   * and the footer. Said once in prose is the ask; said three times is
+   * the thing somebody notices and calls spam. */
+  const { system } = ledgerPrompt.homePagePrompt({ business: NAP });
+
+  assert.ok(/Do not repeat the name, the street or the number anywhere else/.test(system));
+});
+
 test('AND THE STRUCTURE CARRIES ITS OWN PROMPTS, so a typo cannot split them', () => {
   /* An unknown key falls back to Ledger for markup, stylesheet AND prompts
    * at once — rather than writing Beacon-length copy into Ledger's layout. */
@@ -650,7 +876,7 @@ test('every structure with a stylesheet has markup and prompts to go with it', (
    * 17 November, and this line was the only thing in this suite that had to
    * change for either — which is the seam working. */
   assert.deepStrictEqual(structureKeys(),
-    ['ledger', 'beacon', 'anvil', 'quarry', 'harbor', 'atlas', 'orchard']);
+    ['ledger', 'beacon', 'anvil', 'quarry', 'harbor', 'atlas', 'orchard', 'forge', 'lantern', 'meridian', 'kiln', 'pennant', 'cascade', 'compass', 'lattice', 'tideline', 'granary', 'ember', 'thicket', 'spindle']);
 });
 
 test('THE THREE HOME PARAGRAPHS ARE ABOUT DIFFERENT THINGS, NOT REWORDED', () => {

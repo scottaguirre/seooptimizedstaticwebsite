@@ -214,6 +214,175 @@ const DESIGNS = [
     note: 'Soft green cards that lean left and right down the page, '
       + 'services as a numbered grid, opening hours as chips.',
   },
+
+  /* FORGE — the fifth of the five, finally, and the first of the thirteen
+   * Edwin asked for on 20 November: *"I need 13 more html structure
+   * different from the one we currently have."*
+   *
+   * Everything the Quarry row above says applies: the id keeps counting
+   * through both modes, and set-8 exists for no trade yet, which
+   * available() in generate.js already handles by falling back to the
+   * automatic pick.
+   *
+   * THE NOTE SAYS WHAT A PERSON WOULD SEE. The first draft read "each
+   * section is a full-bleed band with a cycling background tint", which is
+   * true and tells a buyer nothing. */
+  {
+    id: '8',
+    modes: [CF_MODE],
+    label: 'Design 8',
+    structure: 'forge',
+    imageSet: 'set-8',
+    note: 'Blocks of colour running the full width of the screen, one per '
+      + 'section, services as a numbered run.',
+  },
+
+  /* LANTERN — the ninth structure, the second of the thirteen.
+   *
+   * Everything the Quarry row above says applies: the id keeps counting
+   * through both modes, and set-9 exists for no trade yet, which
+   * available() in generate.js already handles by falling back to the
+   * automatic pick.
+   *
+   * THE NOTE SAYS WHAT A PERSON WOULD SEE. The first draft read "panels
+   * offset upward with a negative margin over a full-bleed picture", which
+   * is true and tells a buyer nothing. */
+  {
+    id: '9',
+    modes: [CF_MODE],
+    label: 'Design 9',
+    structure: 'lantern',
+    imageSet: 'set-9',
+    note: 'A large photograph at the top with the writing in white panels '
+      + 'stepping down over it, services as a list of thin rows.',
+  },
+
+  /* MERIDIAN — the tenth structure, the third of the thirteen.
+   *
+   * Everything the Quarry row above says applies: the id keeps counting
+   * through both modes, and set-10 exists for no trade yet, which
+   * available() in generate.js already handles by falling back to the
+   * automatic pick. */
+  {
+    id: '10',
+    modes: [CF_MODE],
+    label: 'Design 10',
+    structure: 'meridian',
+    imageSet: 'set-10',
+    note: 'A narrow centred column with the screen left empty either side, '
+      + 'serif type, services as a contents list with dotted leaders.',
+  },
+
+  /* KILN — the eleventh structure, the fourth of the thirteen. */
+  {
+    id: '11',
+    modes: [CF_MODE],
+    label: 'Design 11',
+    structure: 'kiln',
+    imageSet: 'set-11',
+    note: 'Terracotta and mortar, services as blocks laid in rows like '
+      + 'brickwork, each row stepped half a block across.',
+  },
+
+  /* PENNANT — the twelfth structure, the fifth of the thirteen. The note
+   * names the two columns first, because that is the thing somebody
+   * choosing between twelve thumbnails can actually see at a glance, and
+   * nothing else in the list has it. */
+  {
+    id: '12',
+    modes: [CF_MODE],
+    label: 'Design 12',
+    structure: 'pennant',
+    imageSet: 'set-12',
+    note: 'A huge headline masthead across the full width with the reading '
+      + 'in two newspaper columns under it, services as angled tabs.',
+  },
+
+  /* CASCADE — the thirteenth structure, the sixth of the thirteen. The
+   * note names the descent first, because that is the one thing somebody
+   * choosing between thirteen thumbnails can see without reading. */
+  {
+    id: '13',
+    modes: [CF_MODE],
+    label: 'Design 13',
+    structure: 'cascade',
+    imageSet: 'set-13',
+    note: 'Panels on a flight of steps, each starting further in than the '
+      + 'one above and overlapping it, on a teal and stone palette.',
+  },
+
+  /* COMPASS — the fourteenth structure, the seventh of the thirteen. */
+  {
+    id: '14',
+    modes: [CF_MODE],
+    label: 'Design 14',
+    structure: 'compass',
+    imageSet: 'set-14',
+    note: 'Section names set sideways in a narrow margin beside the '
+      + 'reading, services as a glossary, on plum and paper.',
+  },
+
+  /* LATTICE — the fifteenth structure, the eighth of the thirteen. */
+  {
+    id: '15',
+    modes: [CF_MODE],
+    label: 'Design 15',
+    structure: 'lattice',
+    imageSet: 'set-15',
+    note: 'One woven sheet with no gaps: every section a cell divided '
+      + 'from the next by a single hairline, on white and blue.',
+  },
+
+  /* TIDELINE — the sixteenth structure, the ninth of the thirteen. */
+  {
+    id: '16',
+    modes: [CF_MODE],
+    label: 'Design 16',
+    structure: 'tideline',
+    imageSet: 'set-16',
+    note: 'Sections resting on heavy rules with air above them, like tide '
+      + 'marks down the page, on indigo and pale grey.',
+  },
+
+  /* GRANARY — the seventeenth structure, the tenth of the thirteen. */
+  {
+    id: '17',
+    modes: [CF_MODE],
+    label: 'Design 17',
+    structure: 'granary',
+    imageSet: 'set-17',
+    note: 'Everything centred on one axis, with the column widening and '
+      + 'narrowing section by section, on burgundy and stone.',
+  },
+
+  /* EMBER — the eighteenth structure, the eleventh of the thirteen. */
+  {
+    id: '18',
+    modes: [CF_MODE],
+    label: 'Design 18',
+    structure: 'ember',
+    imageSet: 'set-18',
+    note: 'A warm sand page with the writing wrapped around the '
+      + 'photograph rather than under it, and nothing on it filled.',
+  },
+  {
+    id: '19',
+    modes: [CF_MODE],
+    label: 'Design 19',
+    structure: 'thicket',
+    imageSet: 'set-19',
+    note: 'A tall photograph standing the full height of the writing '
+      + 'beside it, on a pale green page with bottle green.',
+  },
+  {
+    id: '20',
+    modes: [CF_MODE],
+    label: 'Design 20',
+    structure: 'spindle',
+    imageSet: 'set-20',
+    note: 'Headings hanging out into the margin down a ragged left '
+      + 'edge, in black and white with no colour anywhere.',
+  },
 ];
 
 /**

@@ -240,6 +240,178 @@ const STRUCTURE_INK = {
    * THE TILE IS ORCHARD'S LEAF GREEN, --oc-leaf, which the call button and
    * the Send button are both filled with. */
   orchard: { ink: '#20291f', tile: '#3d6b3a', halo: false, backdrop: '#ffffff' },
+
+  /* FORGE — 20 November, and the suite is the only reason it is here.
+   *
+   * A STRUCTURE WITH NO ROW FALLS BACK TO #111111, which is not an error
+   * and not a crash: it is a wordmark in the wrong ink on every site that
+   * layout ever builds. test-wordmark-logo.js walks the renderer's own
+   * structure list rather than this table's keys, so adding the eighth
+   * layout turned that test red before anybody looked at a logo.
+   *
+   *     A TABLE KEYED BY SOMETHING THAT GROWS ELSEWHERE NEEDS A TEST
+   *     THAT READS THE OTHER LIST.
+   *
+   * THE BACKDROP IS THE BAR, NOT THE PAGE. Forge's bar is --fg-iron and
+   * the logo sits inside it, which is the same trap Quarry and Orchard
+   * each fell into from opposite directions — mixing the ink against the
+   * page colour and then painting it on something else.
+   *
+   * THE INK IS THE BAR'S OWN LIGHT INK, because the logo is on the dark.
+   * THE TILE IS --fg-ember, which the Send button and the divider bands
+   * are both filled with. */
+  forge: { ink: '#f6f5f2', tile: '#b4471f', halo: false, backdrop: '#24262b' },
+
+  /* LANTERN — the ninth. Its crown is --ln-deep, #10243a, and the logo
+   * sits inside it, so this is the second row to draw light ink on dark.
+   *
+   * ⚠ THE TILE IS THE DEEP BLUE AND NOT THE GOLD, AND A TEST DECIDED
+   * THAT. The obvious choice was --ln-glow, #c98a1e, which is the accent
+   * the divider band is filled with — and the favicon draws WHITE letters
+   * on the tile, which on that gold is 2.3:1. Unreadable at 42 pixels.
+   *
+   *     THE TILE IS NOT "THE BRAND COLOUR". IT IS A SURFACE WITH WHITE
+   *     TEXT ON IT, AND ONLY SOME BRAND COLOURS CAN BE ONE.
+   *
+   * Forge's ember clears it at 4.9:1 and this one does not, which is the
+   * whole difference between the two rows. */
+  lantern: { ink: '#eef4fb', tile: '#10243a', halo: false, backdrop: '#10243a' },
+
+  /* MERIDIAN — the tenth. Its brow is --md-deep, #2b2a27, and the stamp
+   * sits inside it, so this is the third row to draw light ink on dark.
+   * The tile is --md-seal, #7b3f2e, which the Send button and the divider
+   * line are both drawn in — and it carries white at 7.4:1, which is why
+   * it can be the tile where Lantern's gold could not. */
+  meridian: { ink: '#f7f5f0', tile: '#7b3f2e', halo: false, backdrop: '#2b2a27' },
+
+  /* KILN — the eleventh. Its rim is --kl-ash, #3a2f2a, and the seal sits
+   * inside it. The tile is --kl-fired, #9c4722, which the lintel, the Send
+   * button and every block's left edge are drawn in. */
+  kiln: { ink: '#f3ece7', tile: '#9c4722', halo: false, backdrop: '#3a2f2a' },
+
+  /* PENNANT — the twelfth. Its crest is --pn-navy, #152a4a, and the badge
+   * sits inside it, so this is the fourth row to draw light ink on dark.
+   *
+   * THE TILE IS THE FLAG RED, --pn-flag, #c0243a — the colour the divider
+   * band, the Send button and every kicker are drawn in. It carries white
+   * at 5.9:1, which is the only question Lantern's row asks of a tile and
+   * the one its gold failed. A red that LOOKS as loud as that gold is not
+   * as light as it looks: this one is nearly three times the contrast. */
+  pennant: { ink: '#f2f6fc', tile: '#c0243a', halo: false, backdrop: '#152a4a' },
+
+  /* CASCADE — the thirteenth. Its brink is --cd-deep, #14323a, and the
+   * sill sits inside it, so this is the fifth row to draw light ink on
+   * dark.
+   *
+   * THE TILE IS THE TEAL-CYAN, --cd-flow, #0b7a8c — the colour the spine,
+   * every panel's left edge, the verge and the Send button are drawn in.
+   * It carries white at 5.0:1, which is the only question Lantern's row
+   * asks of a tile and the one its gold failed at 2.3:1. */
+  cascade: { ink: '#eaf4f6', tile: '#0b7a8c', halo: false, backdrop: '#14323a' },
+
+  /* COMPASS — the fourteenth. Its rose is --cp-deep, #2a1f33, and the
+   * lodestone sits inside it, so this is the sixth row to draw light ink
+   * on dark.
+   *
+   * THE TILE IS THE PLUM, --cp-plum, #6b2d5c — the colour the gutter
+   * labels, the divider band and the Send button are drawn in. It carries
+   * white at 9.7:1, which is the only question Lantern's row asks of a
+   * tile and the one its gold failed at 2.3:1. Purple is the one colour
+   * family thirteen structures left alone. */
+  compass: { ink: '#f6eef4', tile: '#6b2d5c', halo: false, backdrop: '#2a1f33' },
+
+  /* LATTICE — the fifteenth. Its selvage is --lt-deep, #1b2733, and the
+   * knot sits inside it, so this is the seventh row to draw light ink on
+   * dark.
+   *
+   * THE TILE IS THE MID-BLUE, --lt-blue, #1f5fbf — the colour the weft,
+   * the Send button and every tag are drawn in. It carries white at
+   * 6.1:1, which is the only question Lantern's row asks of a tile and
+   * the one its gold failed at 2.3:1.
+   *
+   * ⚠ IT IS NOT BEACON'S NAVY AND THE NUMBERS SAY SO. Beacon's #1e3a5f
+   * is a dark SURFACE that light ink sits on; this is a bright accent
+   * that white sits on. Two blues, two jobs. */
+  lattice: { ink: '#eef3f8', tile: '#1f5fbf', halo: false, backdrop: '#1b2733' },
+
+  /* TIDELINE — the sixteenth. Its strand is --td-deep, #1f2238, and the
+   * wrack sits inside it, so this is the eighth row to draw light ink on
+   * dark.
+   *
+   * THE TILE IS THE INDIGO, --td-indigo, #3b3f9e — the colour the divider
+   * band, the Send button and every tag are drawn in. It carries white at
+   * 8.8:1, which is the only question Lantern's row asks of a tile and
+   * the one its gold failed at 2.3:1. The blues in the set are Beacon's
+   * dark navy surface and Lattice's bright mid-blue; an indigo is
+   * neither. */
+  tideline: { ink: '#ecedf8', tile: '#3b3f9e', halo: false, backdrop: '#1f2238' },
+
+  /* GRANARY — the seventeenth. Its gate is --gr-deep, #2b2422, and the
+   * sill sits inside it, so this is the ninth row to draw light ink on
+   * dark.
+   *
+   * THE TILE IS THE BURGUNDY, --gr-wine, #6d1f36 — the colour the
+   * yardstick, the Send button and every tag are drawn in. It carries
+   * white at 11:1, the highest in the table, which is the only question
+   * Lantern's row asks of a tile and the one its gold failed at 2.3:1.
+   * The reds in the set are Pennant's bright flag red and Kiln's
+   * terracotta; a dark wine red is neither. */
+  granary: { ink: '#f6efe9', tile: '#6d1f36', halo: false, backdrop: '#2b2422' },
+
+  /* EMBER — the eighteenth, and the only row whose backdrop is the PAGE
+   * itself. Every other row here lands on a bar: a header, a rail, a
+   * crest, a gate. This structure fills nothing, so its header IS the
+   * page, --em-page, #eee0cc, and the letters land on sand.
+   *
+   *     THE BACKDROP IS THE SURFACE THE LETTERS LAND ON, which on
+   *     seventeen structures is a bar and on this one is the sheet.
+   *
+   * ⚠ THIS ROW WAS WRITTEN FOR A DARK PAGE: ink #ece6e1 on #1d1917. The
+   * dark came off this structure on 21 November because Anvil is already
+   * a dark site and two near-black pages out of eighteen is a
+   * resemblance, not a second mechanism. A light wordmark ink left behind
+   * after a repalette is cream letters on cream: 1.1:1, invisible, and
+   * nothing throws.
+   *
+   * THE TILE IS THE BANKED ROSE, --em-rose, #a8325a, which carries white
+   * at 6.4:1. Forge's ember orange is the obvious colour for a structure
+   * called Ember and is exactly why it is not used: two layouts in one
+   * orange would be the pair a customer cannot tell apart. */
+  ember: { ink: '#2a1f1a', tile: '#a8325a', halo: false, backdrop: '#eee0cc' },
+
+  /* THICKET — the nineteenth. Its grove is the bottle green itself,
+   * --tk-deep, #1f5c3d, and the name sits inside it, so this is the
+   * tenth row to draw light ink on dark.
+   *
+   * THE TILE IS THE SAME BOTTLE GREEN AS THE BACKDROP, which no other
+   * row does and which is correct rather than lazy: the tile is the
+   * FAVICON's square, a separate image that never appears on the page,
+   * so the only question it has to answer is whether the initials read
+   * on it. White on this green is 7.9:1 — the question Lantern's row
+   * asks of a tile and the one its gold failed at 2.3:1. On the other
+   * eighteen the header and the accent are different colours and the
+   * two fields differ for that reason, not as a rule.
+   *
+   * ORCHARD IS THE OTHER GREEN IN THE SET and this is not it. Orchard's
+   * is a mid leaf green used on a light panel; a dark bottle green is
+   * neither the same colour nor used the same way. */
+  thicket: { ink: '#ffffff', tile: '#1f5c3d', halo: false, backdrop: '#1f5c3d' },
+
+  /* SPINDLE — the twentieth and last, and the only row in this table
+   * with no colour in it.
+   *
+   *     NINETEEN ROWS NAME AN ACCENT. THIS ONE HAS NONE TO NAME.
+   *
+   * Its distaff is --sp-deep, #1a1a1a, and the name sits inside it, so
+   * the letters are white on near-black at 17.4:1 — the highest in the
+   * table, which is what happens when the question stops being "does
+   * this hue carry text" and becomes "is this black".
+   *
+   * THE TILE IS THE SAME NEAR-BLACK. On a structure with an accent the
+   * favicon square is drawn in it; this one has nothing else to use,
+   * and a grey square would be a colour chosen to look like the absence
+   * of one. */
+  spindle: { ink: '#ffffff', tile: '#1a1a1a', halo: false, backdrop: '#1a1a1a' },
 };
 
 /**
@@ -503,6 +675,73 @@ function planLines(font, name, box) {
  * than on font metrics, which is the difference between a logo that looks
  * centred and one that is merely inside its box.
  */
+/**
+ * The `d` attribute for a path, written here rather than by opentype.js.
+ *
+ * ⚠ opentype.js 2.0.0's toPathData() EMITS "NaN" FOR SOME SIZES — found 29
+ * November, from a square logo reading
+ *
+ *     Tree
+ *     Trimm
+ *     San Antonio
+ *
+ * The word was "Trimming". Every glyph was present, all 234 commands in the
+ * combined path were finite, and the string still came out with one
+ * coordinate as NaN:
+ *
+ *     Q90.43-14.82 NaN-13.99
+ *
+ * SVG says a renderer draws a path UP TO a malformed command and then
+ * stops, so the browser drew "Trimm" and dropped the rest of the word. No
+ * error, no warning, a logo that looks deliberate.
+ *
+ *     A PATH THAT IS WRONG IN THE MIDDLE DOES NOT FAIL. IT ENDS EARLY,
+ *     AND AN EARLY END LOOKS LIKE A SHORTER NAME.
+ *
+ * It is the SERIALISER, not the geometry: toPathData(2), toPathData(3),
+ * toPathData() and {optimize:false} all produce it, while the commands
+ * they are built from are finite. It fires on about 0.02% of (word, size)
+ * pairs — rare enough to have shipped, common enough to hit a real
+ * customer's logo, and it depends on the font size to fourteen decimal
+ * places, so it is not reproducible by rounding.
+ *
+ * So the string is built here. Four command types, finite-checked, and a
+ * throw rather than a substitution: a coordinate replaced by 0 moves a
+ * letter to the left margin, which is harder to notice than a word that
+ * stops.
+ */
+function pathData(path, places = 2) {
+  const num = (v) => {
+    if (!Number.isFinite(v)) {
+      throw new Error(`the logo path has a non-finite coordinate (${v})`);
+    }
+
+    /* Number() DROPS THE TRAILING ZEROS toFixed leaves behind — "12.50"
+     * becomes 12.5 and "12.00" becomes 12 — which is what opentype did
+     * too, and keeps the file the size it was. */
+    return String(Number(v.toFixed(places)));
+  };
+
+  let d = '';
+
+  for (const c of path.commands) {
+    switch (c.type) {
+      case 'M': d += `M${num(c.x)} ${num(c.y)}`; break;
+      case 'L': d += `L${num(c.x)} ${num(c.y)}`; break;
+      case 'C': d += `C${num(c.x1)} ${num(c.y1)} ${num(c.x2)} ${num(c.y2)} ${num(c.x)} ${num(c.y)}`; break;
+      case 'Q': d += `Q${num(c.x1)} ${num(c.y1)} ${num(c.x)} ${num(c.y)}`; break;
+      case 'Z': d += 'Z'; break;
+
+      /* A COMMAND TYPE opentype DOES NOT PRODUCE TODAY. Silently skipping
+       * it would drop part of a letter, which is the bug this function
+       * exists to stop. */
+      default: throw new Error(`unknown path command "${c.type}" in the logo`);
+    }
+  }
+
+  return d;
+}
+
 function linePath(font, line, size) {
   const scale = size / font.unitsPerEm;
   const { glyphs } = measure(font, line);
@@ -522,7 +761,7 @@ function linePath(font, line, size) {
     ? raw
     : { x1: 0, y1: 0, x2: x, y2: 0 };
 
-  return { d: combined.toPathData(2), width: x, bbox };
+  return { d: pathData(combined, 2), width: x, bbox };
 }
 
 /**
@@ -557,8 +796,18 @@ const MARK_LAYOUT = {
    *
    * At 0.66, with the gaps tightened, the letters get 313 units and the
    * same name sets on two. */
-  beside: { mark: 0.66, gap: 0.04, pad: 0.035 },  // of the box HEIGHT / WIDTH
-  above: { mark: 0.46, gap: 0.05, pad: 0.06 },    // of the box HEIGHT
+  /* ⚠ THE GAP WAS HALVED ON 28 NOVEMBER — Edwin, looking at a wide logo:
+   * "reduce the gap between the wording and the scissors by half the
+   * current space." 0.04 -> 0.02 beside, and 0.05 -> 0.025 above so the
+   * two arrangements stay in step.
+   *
+   * AND IT GIVES THE NAME MORE ROOM, NOT LESS. `text.width` is what is
+   * left after the pad, the mark and the gap, so closing the gap hands
+   * those units to the letters — the same lever that took "Hill Country
+   * Roofing" from three lines to two when the mark shrank to 0.66. A
+   * name that already fitted cannot fit worse. */
+  beside: { mark: 0.66, gap: 0.02, pad: 0.035 },  // of the box HEIGHT / WIDTH
+  above: { mark: 0.46, gap: 0.025, pad: 0.06 },   // of the box HEIGHT
 };
 
 /**
@@ -831,6 +1080,8 @@ module.exports = {
   lineCandidates,
   fitSize,
   planLines,
+  pathData,
+  linePath,
   linePath,
   wordmarkSvg,
   faviconSvg,

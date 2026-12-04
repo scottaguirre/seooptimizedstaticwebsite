@@ -36,7 +36,18 @@ const { log } = require('../logger');
  *
  * THE PROMPT BUILDERS, THOUGH, COME FROM THE STRUCTURE. They are chosen per
  * build in writeSite() below, because Beacon writes shorter. */
-const { SECTIONS } = require('./prompt');
+/* industryFor FROM HERE, NOT FROM THE STRUCTURE'S MODULE — 28 November.
+ *
+ * The first draft of the home-page check read `prompts.industryFor(...)`,
+ * on the strength of a comment in prompt.js saying prompt-beacon.js and
+ * prompt-anvil.js re-export it. NEITHER DOES, and nor do the other
+ * seventeen: `prompts` is structureFor(structure).prompt, so that call was
+ * undefined for all nineteen non-Ledger structures and would have thrown on
+ * the seventh call of every build that reached it.
+ *
+ * The profile is the TRADE'S, not the layout's, so there was never a reason
+ * to ask the layout for it. */
+const { SECTIONS, industryFor } = require('./prompt');
 
 const { structureFor } = require('./render/structures');
 const { renderSite } = require('./render/renderSite');
@@ -183,6 +194,126 @@ function checkServicePage(page, name) {
 
     seen.set(key, i + 1);
   });
+}
+
+/* ------------------------------------------------------------ the home page */
+
+/** Every key the renderer will read off the home page. */
+const HOME_KEYS = ['sub', 'title', 'meta', 'aboutHeading', 'about'];
+
+/**
+ * Filler that passes every rule in the prompt and says nothing.
+ *
+ * THE RULES BANNED HYPE AND NEVER BANNED VAGUENESS — 28 November. Edwin
+ * read a built home page and asked whether the prompts produce trash. The
+ * service pages were good. The home page carried
+ *
+ *     If your property is within these areas, we can discuss the plumbing
+ *     work you need and arrange a visit.
+ *
+ * which breaks no rule written anywhere: no price, no promise, no
+ * superlative, no "nestled". It is a conditional followed by two verbs
+ * that commit to nothing, and it shipped.
+ *
+ *     A RULE AGAINST "STATE-OF-THE-ART" DOES NOT CATCH "DISCUSS YOUR
+ *     NEEDS". THE SECOND IS THE ONE THAT FILLS A PAGE.
+ *
+ * ONLY PHRASES THAT CANNOT APPEAR IN GOOD COPY. A list that guesses costs
+ * a retry on a page that was fine, and a gate that refuses good work is
+ * worse than no gate. Each of these is filler in every sentence it can
+ * occur in; anything arguable is left out deliberately.
+ */
+const HOME_FILLER = [
+  'we can discuss',
+  'discuss your',
+  'whatever your',
+  'your needs',
+  'their needs',
+  'here to help',
+  'look no further',
+  'rest assured',
+  'peace of mind',
+  'contact us today',
+  'call us today',
+  'one-stop',
+  'one stop shop',
+  'tailored to',
+  'wide range of',
+  'full range of',
+  'quality service',
+  'we pride ourselves',
+  'state-of-the-art',
+  'trusted partner',
+];
+
+/**
+ * What is wrong with a home page, as a list rather than a throw.
+ *
+ * A LIST, BECAUSE OF WHEN THIS RUNS. The home page is the SEVENTH call.
+ * Six service pages are written and paid for by the time it arrives, so a
+ * checker that throws on a weak sentence turns a nearly finished build
+ * into no build and no refund. The caller retries once with the faults
+ * named and keeps going either way; only a page the renderer cannot use
+ * stops anything.
+ *
+ * THE ABSTRACT NOUNS ARE THE INDUSTRY'S OWN, NOT A LIST WRITTEN HERE.
+ * `notConcrete` already names them per trade, in quotes, and the prompt
+ * already shows the model that sentence — plumbing says "needs",
+ * "solutions", "services" and "communities"; lemon law adds "rights",
+ * "justice" and "representation". Reading them back out of the profile
+ * means the check and the instruction can never drift, and a trade added
+ * tomorrow is covered the day its profile is written.
+ *
+ * @param {object} home   the parsed model answer
+ * @param {object} kind   the industry profile, for notConcrete
+ * @returns {{ fatal: string[], weak: string[] }}
+ */
+function checkHomePage(home = {}, kind = {}) {
+  const fatal = [];
+  const weak = [];
+
+  const missing = HOME_KEYS.filter(key => undefined === home[key]);
+
+  if (missing.length) fatal.push(`the model left out ${missing.join(', ')}`);
+
+  if (!Array.isArray(home.about) || 3 !== home.about.length) {
+    fatal.push(`expected 3 paragraphs, got ${
+      Array.isArray(home.about) ? home.about.length : typeof home.about}`);
+  } else if (home.about.some(p => !String(p || '').trim())) {
+    /* AN EMPTY PARAGRAPH IS FATAL, NOT WEAK. richText() prints nothing for
+     * it, so the page renders 200 with two paragraphs where three were
+     * paid for and nothing anywhere says so. */
+    fatal.push('a paragraph came back empty');
+  }
+
+  if (fatal.length) return { fatal, weak };
+
+  const abstract = [...String(kind.notConcrete || '').matchAll(/"([^"]+)"/g)]
+    .map(m => m[1].toLowerCase())
+    .filter(Boolean);
+
+  const prose = [...home.about, home.sub, home.servicesLede]
+    .map(s => String(s || ''))
+    .filter(Boolean);
+
+  prose.forEach((text, i) => {
+    const where = i < 3 ? `paragraph ${i + 1}` : (3 === i ? 'the sub' : 'the services line');
+    const low = text.toLowerCase();
+
+    for (const phrase of HOME_FILLER) {
+      if (low.includes(phrase)) weak.push(`${where} says "${phrase}"`);
+    }
+
+    for (const word of abstract) {
+      /* WHOLE WORDS. "services" must not fire on "serviced", and the
+       * profile's own sentence is about the noun, not the stem. */
+      if (new RegExp(`\\b${word}\\b`, 'i').test(text)) {
+        weak.push(`${where} leans on "${word}", which this trade's profile calls not concrete`);
+      }
+    }
+  });
+
+  return { fatal, weak };
 }
 
 /**
@@ -516,12 +647,87 @@ async function generateLocalOptionsSite({
 
   const home = prompts.homePagePrompt({ business, services, areas });
 
-  const homeAnswer = await withRetry(
+  let homeAnswer = await withRetry(
     () => ask({ ...home, label: 'home page' }),
     { label: 'local options: home page' }
   );
 
   count(homeAnswer);
+
+  /* ONE MORE CALL WHEN THE PAGE IS WEAK, AND ONLY ONE — 28 November.
+   *
+   * checkHomePage() returns faults rather than throwing because this is
+   * the seventh call: six service pages are written and paid for, and a
+   * checker that throws here turns a nearly finished build into no build.
+   *
+   * SO THE FAULTS ARE BOUGHT OUT, NOT THROWN. The second call is the first
+   * prompt with the faults appended, which is the one thing a retry can do
+   * that the first call could not — the first had no way to know what it
+   * would get wrong, and a retry that changes nothing is a second invoice.
+   *
+   * THE SECOND ANSWER IS KEPT ONLY IF IT IS BETTER. A model asked to fix
+   * three sentences can come back with five faults, and a build that
+   * blindly takes the retry would then publish the worse of two pages it
+   * paid for twice.
+   *
+   * AND A STILL-WEAK PAGE IS PUBLISHED, LOUDLY. Weak is a sentence worth
+   * rewriting, not a broken page, and failing the build over one would
+   * cost the owner six good pages. It goes in the log with the faults
+   * named, where the next build's report can find it.
+   *
+   * FATAL IS DIFFERENT AND STILL THROWS. A page with no `about` renders as
+   * a hero and a heading with no words — a 200 that looks almost right,
+   * which is the shape checkServicePage exists to refuse. */
+  const industry = industryFor(business.trade);
+
+  let faults = checkHomePage(homeAnswer.data, industry);
+
+  if (faults.fatal.length || faults.weak.length) {
+    const told = [...faults.fatal, ...faults.weak];
+
+    const second = await withRetry(
+      () => ask({
+        system: home.system,
+        user: `${home.user}\n\nYOUR LAST ANSWER HAD THESE FAULTS. Write the `
+          + 'page again, fixing every one of them and changing nothing else:\n\n'
+          + told.map(f => `- ${f}`).join('\n'),
+        label: 'home page (again)',
+      }),
+      { label: 'local options: home page retry' }
+    );
+
+    count(second);
+
+    const after = checkHomePage(second.data, industry);
+
+    if (!after.fatal.length
+      && after.weak.length < faults.weak.length + faults.fatal.length) {
+      homeAnswer = second;
+      faults = after;
+    }
+  }
+
+  if (faults.fatal.length) {
+    throw new Error(`home page: ${faults.fatal.join('; ')}`);
+  }
+
+  if (faults.weak.length) {
+    /* log.info, NOT log.warn. THIS LOGGER HAS NO warn() — it offers raw,
+     * error, security, generation, external, info and debug, and the first
+     * draft of this line called a method that is not there. It would have
+     * thrown a TypeError, on the one path that only runs when a page comes
+     * back weak: the build would have died exactly when the page was worth
+     * keeping, and never in testing with a good page.
+     *
+     *     A LOG LINE ON THE FAILURE PATH IS CODE THAT RUNS LEAST
+     *     AND IS TRUSTED MOST. */
+    log.info('localOptions.homeWeak', {
+      requestId,
+      business: business.name,
+      trade: business.trade,
+      faults: faults.weak,
+    });
+  }
 
   if (onPage) await onPage({ kind: 'home', name: 'Home page' });
 
@@ -641,6 +847,9 @@ module.exports = {
   generateLocalOptionsSite,
   askModel,
   checkServicePage,
+  checkHomePage,
+  HOME_KEYS,
+  HOME_FILLER,
   servicesFrom,
   SERVICE_KEYS,
   MODEL,

@@ -205,6 +205,21 @@ NODE_SUITES=( \
   test-local-options-harbor.js \
   test-local-options-atlas.js \
   test-local-options-orchard.js \
+  test-local-options-forge.js \
+  test-local-options-lantern.js \
+  test-local-options-meridian.js \
+  test-local-options-kiln.js \
+  test-local-options-pennant.js \
+  test-local-options-cascade.js \
+  test-local-options-compass.js \
+  test-local-options-lattice.js \
+  test-local-options-tideline.js \
+  test-local-options-openings.js \
+  test-local-options-granary.js \
+  test-local-options-ember.js \
+  test-local-options-thicket.js \
+  test-local-options-spindle.js \
+  test-trade-images.js \
   test-local-options-services.js \
   test-site-batch.js \
   test-local-automation.js \

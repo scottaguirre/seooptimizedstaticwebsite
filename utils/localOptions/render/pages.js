@@ -120,10 +120,23 @@ ${footer({ business: ctx.business, services: ctx.services, areas: ctx.areas, now
  * the cap said two for part of the same day, because it was typed out six
  * lines from the number that decides it.
  */
+/* THE SENTENCE ABOVE THE SERVICES, AND IT IS NOW ONLY A FALLBACK.
+ *
+ * The model writes `servicesLede` from 27 November, so this shows on a
+ * site built before that and on one whose owner cleared the box.
+ *
+ * REWRITTEN THE SAME DAY. Fourteen structures printed one identical
+ * sentence — "The N jobs this trade is called out for most" — which
+ * described the business in the third person, used dispatch language no
+ * law firm, dentist or web designer is covered by, and was the same
+ * sentence on fourteen layouts built to differ. Six others ended on what
+ * changes the price, which lemon law's own rules forbid and which no rule
+ * could reach, because a hard-coded string is never shown to the model.
+ *
+ * THE COUNT COMES FROM THE CONSTANT, never typed out: this very sentence
+ * said three while the cap said two for part of 30 October. */
 function defaultServicesLede() {
-  return `The ${inWords(SERVICE_COUNT)} jobs we are called out for most. `
-    + 'Each has a page of its own, with what the work involves and what '
-    + 'changes the price.';
+  return `The ${inWords(SERVICE_COUNT)} kinds of work we take on most often, and what each one usually involves.`;
 }
 
 function homePage(ctx, copy = {}) {

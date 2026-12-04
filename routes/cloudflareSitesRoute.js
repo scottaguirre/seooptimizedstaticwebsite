@@ -118,7 +118,7 @@ const { accountCapacity } = require('../utils/blog/cloudflare/accounts');
 
 const { getUserDirs } = require('../utils/buildAssets');
 const { siteDomains } = require('../utils/domainPool');
-const { normalisePrefix } = require('../utils/dnsLabel');
+const { normalisePrefix, hostFor, isApex, wantsApex, APEX } = require('../utils/dnsLabel');
 
 const { withAppHeader } = require('../utils/appHeader');
 const { pageTitle, TOOL_MY_CF_SITES } = require('../utils/pageTitle');
@@ -592,8 +592,26 @@ router.get('/cloudflare-sites', requireAuth, async (req, res) => {
       return parts.length ? ` — ${parts.map(esc).join(' · ')}` : '';
     };
 
-    const domainOptions = pool.map(d => `
-      <option value="${esc(d.domain)}">${esc(d.domain)}${describe(d)}</option>`).join('');
+    /* NUMBERED — Edwin, 4 December, looking at a list of thirteen.
+     *
+     * The pool went from seven domains to thirteen when the GitHub ones
+     * moved across, and the job in front of him is "put one apex site on
+     * each of these". A list you have to count is a list you lose your
+     * place in.
+     *
+     * THE NUMBER IS IN THE LABEL AND NEVER IN THE VALUE, for the reason
+     * written against the registrar in public/js/generateDinamycForm.js:
+     * this option's value is read straight back as a HOSTNAME. "1. 1b-0.com"
+     * is not one, and it would fail at the zone lookup complaining about a
+     * domain nobody typed.
+     *
+     *     A LABEL IS FOR READING. A VALUE IS FOR SENDING.
+     *
+     * It is also POSITIONAL, not an identity: the list is sorted, so adding
+     * a domain renumbers the ones after it. Nothing may ever store or match
+     * on these numbers. */
+    const domainOptions = pool.map((d, i) => `
+      <option value="${esc(d.domain)}">${i + 1}. ${esc(d.domain)}${describe(d)}</option>`).join('');
 
     const rows = sites.map((s, i) => {
       /* THE HOSTNAME IS THE ADDRESS; THE pages.dev ONE IS THE FALLBACK.
@@ -756,9 +774,15 @@ router.get('/cloudflare-sites', requireAuth, async (req, res) => {
           </div>
           <div class="col-md-3">
             <label class="form-label" for="prefix">Subdomain</label>
-            <input class="form-control" id="prefix" name="prefix" required maxlength="63"
+            <input class="form-control" id="prefix" name="prefix" maxlength="63"
                    placeholder="hvac" spellcheck="false"
                    autocorrect="off" autocapitalize="off">
+            <div class="form-check mt-1">
+              <input class="form-check-input" type="checkbox" id="apex" name="apex" value="1">
+              <label class="form-check-label text-white-50 small" for="apex">
+                Put it on the domain itself
+              </label>
+            </div>
           </div>
           <div class="col-md-4">
             <label class="form-label" for="domain">Domain</label>
@@ -771,6 +795,9 @@ router.get('/cloudflare-sites', requireAuth, async (req, res) => {
           </div>
           <div class="form-text text-white-50">
             One word in front of the domain — letters, numbers and hyphens.
+            Tick the box to use the domain on its own, with no word in front
+            — <strong>one site per domain can have that</strong>, and the
+            subdomains carry on beside it.
             To change a website later, generate it again and press
             <em>Publish again</em> on its row: it goes out at the same
             address.
@@ -903,7 +930,27 @@ router.get('/cloudflare-sites', requireAuth, async (req, res) => {
  */
 async function checkWant({ userId, want = {} }) {
   const name = String(want.name || '').trim().slice(0, 200);
-  const prefix = normalisePrefix(want.prefix);
+
+  /* APEX IS A PREFIX HERE, NOT THE ABSENCE OF ONE — 3 December.
+   *
+   * normalisePrefix() returns APEX for "@" and '' for anything it refuses,
+   * so this check still catches a missing or malformed prefix. What it no
+   * longer does is refuse the apex along with them, which it did only
+   * because an empty string had to mean both. */
+  /* THE CHECKBOX IS TRANSLATED HERE, NOT AT THE FORM. Doing it in the
+   * route handler would leave the generator's path — which posts no
+   * checkbox — on a different rule, and two entry points with two rules
+   * about one address is what wanted.js was written to stop. A posted
+   * `apex` means the apex whatever is in the text box, so somebody who
+   * typed a word and then ticked the box gets what the box says.
+   *
+   * wantsApex(), NOT `want.apex ?`. The first version of this line was the
+   * plain truthiness test, and `"0"` is a non-empty string — so a body
+   * carrying `apex=0` published to the domain's front door. See the
+   * allow-list and the reason for it in utils/dnsLabel.js. */
+  const prefix = wantsApex(want.apex)
+    ? APEX
+    : normalisePrefix(want.prefix);
 
   if (!name || !prefix) {
     return { ok: false, code: 'badName' };
@@ -928,7 +975,10 @@ async function checkWant({ userId, want = {} }) {
     return { ok: false, code: 'badDomain' };
   }
 
-  const domain = `${prefix}.${pick.domain}`;
+  /* BUILT BY hostFor(), NOT HERE. Three files composed this themselves
+   * and only one of them would have learned about the apex. See the note
+   * in utils/dnsLabel.js. */
+  const domain = hostFor(prefix, pick.domain);
 
   /* ACROSS EVERY ACCOUNT AND ACROSS BOTH PRODUCTS, BY THE WHOLE HOSTNAME.
    *
@@ -1229,10 +1279,12 @@ router.post('/cloudflare-sites', requireAuth, async (req, res) => {
     badName: {
       status: 400,
       title: 'Publish a website',
-      body: `<h1 class="h3">A website needs a name and a subdomain</h1>
+      body: `<h1 class="h3">A website needs a name and an address</h1>
              <p class="lead">
                The subdomain is a single word — letters, numbers and
-               hyphens — in front of the domain you picked.
+               hyphens — in front of the domain you picked. Or tick
+               <em>Put it on the domain itself</em> to use the domain with
+               no word in front.
              </p>
              ${back}`,
     },

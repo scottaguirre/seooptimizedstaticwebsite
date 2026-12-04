@@ -434,7 +434,38 @@ const LEDGER_VOICE = {
     + 'does and the places it does it in',
 
   homeJobs: [
-    'Where you work out of and which towns you cover.',
+    /* RE-AIMED 28 NOVEMBER, AND THE NAP RULE IS WHY.
+     *
+     * This read "Where you work out of and which towns you cover." On 27
+     * November the first paragraph began carrying the name, the street and
+     * the phone number, so the brief now asks for the thing the sentence
+     * DIRECTLY IN FRONT OF IT has just said. The model was being told to
+     * fill thirty-five words with a fact it had already given.
+     *
+     *     A RULE THAT MOVES A FACT TO THE FRONT TAKES THAT FACT AWAY FROM
+     *     WHATEVER USED TO CARRY IT.
+     *
+     * AND IT WAS THE WEAK ONE BEFORE THAT. Edwin read a built page and
+     * asked whether the prompts produce trash: the service pages were
+     * good, and this paragraph produced
+     *
+     *     If your property is within these areas, we can discuss the
+     *     plumbing work you need and arrange a visit.
+     *
+     * Nineteen voices have a paragraph one with something IN it — the
+     * symptoms, the phone call, the vocabulary, the paperwork. Ledger's
+     * was a filing detail, and a subject with no concrete noun available
+     * is a subject the model can only pad. "Discuss" and "arrange" are
+     * what padding looks like.
+     *
+     * THE RANGE IS THE REPLACEMENT, and it suits this voice: a ledger is a
+     * span of entries. It is useful to a reader deciding whether to ring,
+     * it is full of nouns, and no other voice has claimed it. */
+    'The range of the work: the smallest, most ordinary job you take on and '
+    + 'the largest, so somebody can see where theirs falls. Name both '
+    + 'concretely — the fixture, the room, the part, the scale of it. Do '
+    + 'not give a price, a figure, a duration or a measurement in numbers, '
+    + 'and never say that anything is too small or not worth doing.',
 
     'The kinds of work you take on, as a list inside a sentence, and one '
     + 'line on where you repair and where you replace.',
@@ -828,6 +859,43 @@ function homePagePrompt({
   const place = placeOf(business);
   const spelling = spellingFor(business);
 
+  /* THE NAME, THE STREET AND THE NUMBER — EDWIN, 27 NOVEMBER: "All of them
+   * should start with Business name, address and phone number... We are
+   * business type company in location."
+   *
+   * ONLY THE FACTS THAT EXIST. A business with no street would otherwise be
+   * told to open with a street it was never given, which is the one way to
+   * make a model invent an address on a page whose whole job is to be
+   * findable. The list is built from what is there and the rule is dropped
+   * entirely when nothing is.
+   *
+   * QUOTED, AND THAT IS SAFE HERE. placeRule() may not quote, because it
+   * lands inside a JSON string value in the template below and broke the
+   * output once already. This is a RULES line, outside the braces, where a
+   * quoted fact is exactly what stops the model paraphrasing it. */
+  const nap = [
+    business.name ? `the business name, "${business.name}"` : null,
+    business.street ? `the street it works out of, "${business.street}"` : null,
+    business.phone ? `its phone number, "${business.phone}"` : null,
+  ].filter(Boolean);
+
+  /* THE OPENING SENTENCE IS IN ADDITION TO THE PARAGRAPH, NOT INSTEAD OF IT.
+   *
+   * Paragraph one is a DIFFERENT SUBJECT IN EVERY VOICE — Beacon's is the
+   * symptoms that make somebody ring, Anvil's is what happens when they do,
+   * Atlas's is the trade's vocabulary. Those differences are the reason
+   * twenty voices exist, and a NAP rule that displaced them would undo it:
+   * twenty layouts whose first paragraph had become the same paragraph.
+   *
+   * So the sentence goes on the FRONT and the brief keeps the rest — which
+   * costs words, and the budget has to say so or the model trades one for
+   * the other silently.
+   *
+   * NOT A CHANGE TO "words each" IN THE TEMPLATE. That number is the voice's
+   * and two suites pin it. This widens ONE paragraph, in the rule that
+   * caused the widening. */
+  const napWords = home.about[1] + 30;
+
   const system = [
     kind.homeLine,
     '',
@@ -844,6 +912,57 @@ function homePagePrompt({
     + `own page, and ${kind.dontTeach}.`,
     '- Do not mention opening hours or days of the week. The page shows the '
     + 'hours in a table.',
+    ...(nap.length ? [
+      '- THE FIRST PARAGRAPH SAYS WHO AND WHERE BEFORE IT SAYS ANYTHING '
+      + `ELSE. Its opening sentence gives ${nap.join(', ')}`
+      + (place
+        ? `, and says plainly what kind of company this is and that it is in ${place}`
+        : '')
+      + '. WRITE THAT SENTENCE IN YOUR OWN WORDS — it is not a template and '
+      + 'it must not read like a directory entry — but the name, the street '
+      + 'and the number are facts, not phrasing: reproduce each one exactly '
+      + 'as given, never reformatted, abbreviated, expanded or re-spaced. '
+      + 'THEN WRITE THE PARAGRAPH\'S OWN SUBJECT, which the brief below '
+      + 'gives. The opening sentence is in addition to that subject and does '
+      + `not replace it, so this paragraph alone may run to ${napWords} `
+      + 'words. Do not repeat the name, the street or the number anywhere '
+      + 'else in the three paragraphs.',
+
+      /* THE SENTENCE AFTER THE FACTS IS READ AS BEING ABOUT THE BUSINESS
+       * — 28 November, and it cost a built page.
+       *
+       *     Cleveland Lemon Law Lawyer is a lemon law firm in Cleveland,
+       *     OH, working from 1867 Prospect Ave E; call (216) 525-1491.
+       *     You may wait, send repair orders, and hear little between
+       *     updates.
+       *
+       * The brief for that paragraph was about the months of a CLAIM, from
+       * the owner's side. Placed second, after a sentence naming the firm,
+       * it reads as a warning that the FIRM is slow and does not call back
+       * — on the firm's own front page.
+       *
+       * THE RULE ABOVE CAUSED IT. "THEN WRITE THE PARAGRAPH'S OWN SUBJECT"
+       * invites exactly that jump: a factual sentence, then a new subject
+       * with nothing saying it has changed. Before the NAP rule the
+       * paragraph opened on its own subject and had room to establish who
+       * it was about.
+       *
+       *     A RULE THAT MOVES A SENTENCE TO THE FRONT OWNS WHAT THE NEXT
+       *     SENTENCE NOW SITS BEHIND.
+       *
+       * So the handover is stated rather than left to the model, here
+       * rather than in each of twenty voices, because every voice's
+       * paragraph one is now second in line. */
+      '- AND THE SENTENCE AFTER IT MUST SAY WHAT IT IS ABOUT. Whatever '
+      + 'follows that opening sentence is read as describing this business '
+      + 'unless its own subject is named in its first few words. If the '
+      + 'brief below is about what a customer goes through, about the work '
+      + 'itself, or about anything other than this business, SAY SO IN '
+      + 'WORDS as the paragraph turns — never leave the reader to infer it '
+      + 'from a bare second person. A sentence beginning "You may wait" '
+      + 'directly after the name, the street and the number tells the '
+      + 'reader that waiting is what this business is like.',
+    ] : []),
     /* THE CONCRETE-NOUN RULE, WHICH THE HOME PAGE DID NOT HAVE — 30
      * October. The service pages have carried it since the first measured
      * run; this prompt never got it, and the drift it exists to stop turned
@@ -912,6 +1031,47 @@ function homePagePrompt({
     `  "meta":         "${metaJob}.${placeRule(place)}",`,
     `  "aboutHeading": "${headingJob}",`,
 
+    /* THE SENTENCE ABOVE THE SERVICE TILES, WRITTEN RATHER THAN HARD-CODED
+     * — 27 November, from a screenshot of a lemon-law home page reading
+     *
+     *     The six jobs this trade is called out for most, and what each
+     *     one usually involves.
+     *
+     * FOURTEEN OF THE TWENTY STRUCTURES PRINTED THAT EXACT SENTENCE. Three
+     * faults in one line: the page describing itself in the third person
+     * as "this trade"; "called out for", which is dispatch language a law
+     * firm, a dentist and a web designer are not covered by; and fourteen
+     * layouts saying it identically, in the middle of the page the twenty
+     * layouts exist to keep apart.
+     *
+     *     AND THE ONE THAT MATTERS. Six structures' defaults end "...and
+     *     what changes the price". Lemon law's own rules say NEVER state a
+     *     fee, a percentage, a retainer, or that anything is free — and
+     *     those bans govern THE MODEL. A hard-coded string is not shown to
+     *     the model, so it walks past every rule in this file and onto the
+     *     page.
+     *
+     *     COPY THAT THE RULES CANNOT REACH IS COPY THE RULES DO NOT GOVERN.
+     *     THE FIX IS NOT A BETTER STRING. IT IS MOVING THE STRING INSIDE.
+     *
+     * SHARED, NOT A VOICE EXTRA. Every structure draws this line, so by the
+     * rule the services line taught it is a field, not a preference.
+     *
+     * THE DEFAULTS STAY as the fallback for a site built before this and
+     * for an owner who clears the box — renderers read `undefined` as "use
+     * mine" and '' as "no line", and neither meaning changes here.
+     *
+     * NO DOUBLE QUOTES IN THE BRIEF. It is interpolated inside a JSON
+     * string value; the industry suite pins that for every brief in
+     * industries.js and this one is no different. */
+    '  "servicesLede": "one sentence directly above the list of services, '
+    + '15-25 words, for a customer working out which one they need. Say '
+    + 'what kind of work this is in the plain words a customer would use. '
+    + 'Never call the business this trade or refer to it in the third '
+    + 'person. Never mention a price, a fee, a rate or what anything '
+    + 'costs. Never mention the website, the page, the menu, the tiles or '
+    + 'the links.",',
+
     /* THE VOICE'S OWN FIELDS GO BEFORE "about", NOT AFTER IT. Every line
      * here ends in a comma and the last one must not; putting them after
      * would mean either a trailing comma in the example the model copies,
@@ -929,6 +1089,16 @@ function homePagePrompt({
       business.trade ? `TRADE: ${business.trade}` : null,
       place ? `BASED IN: ${place}` : null,
       business.street ? `ADDRESS: ${business.street}` : null,
+
+      /* THE HOME PAGE NEVER HAD THE PHONE NUMBER — 27 November.
+       *
+       * servicePagePrompt() has passed it since it was written; this block
+       * was a copy of that one with the line missing, and nothing noticed
+       * because nothing asked the home page to use it. The rule above asks,
+       * and a rule naming a fact the prompt does not carry is a rule the
+       * model can only satisfy by inventing the fact. */
+      business.phone ? `PHONE: ${business.phone}` : null,
+
       areas.length ? `AREA COVERED: ${areas.join(', ')}` : null,
     ].filter(Boolean).join('\n'),
 

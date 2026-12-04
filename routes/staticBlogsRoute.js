@@ -600,7 +600,7 @@ router.get('/static-blogs', requireAuth, async (req, res) => {
  * reasoning — including why `www` is refused rather than normalised away —
  * went with it. A second copy of a validator is a duplicate that says
  * nothing when it drifts. */
-const { normalisePrefix } = require('../utils/dnsLabel');
+const { normalisePrefix, hostFor } = require('../utils/dnsLabel');
 
 router.post('/static-blogs', requireAuth, async (req, res) => {
   try {
@@ -649,7 +649,10 @@ router.post('/static-blogs', requireAuth, async (req, res) => {
       }));
     }
 
-    const domain = `${prefix}.${pick.domain}`;
+    /* hostFor(), for the reason in utils/dnsLabel.js. Blogs do not offer
+     * the apex — normalisePrefix still refuses anything that is not a
+     * label, and nothing on this screen posts "@". */
+    const domain = hostFor(prefix, pick.domain);
 
     /* ACROSS EVERY ACCOUNT, BY THE WHOLE HOSTNAME — and both halves of that
      * changed on 22 October.

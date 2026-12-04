@@ -267,7 +267,7 @@ test('A STYLESHEET NEVER ARRIVES WITHOUT ITS OWN MARKUP', () => {
   }
 
   assert.deepStrictEqual(structureKeys(),
-    ['ledger', 'beacon', 'anvil', 'quarry', 'harbor', 'atlas', 'orchard']);
+    ['ledger', 'beacon', 'anvil', 'quarry', 'harbor', 'atlas', 'orchard', 'forge', 'lantern', 'meridian', 'kiln', 'pennant', 'cascade', 'compass', 'lattice', 'tideline', 'granary', 'ember', 'thicket', 'spindle']);
 });
 
 test('AND A TYPO IN THE STRUCTURE NAME FALLS BACK TO ALL FOUR HALVES OF ONE', () => {
@@ -944,8 +944,26 @@ test('THE SENTENCE ABOVE THE INDEX IS WRITTEN FOR A CUSTOMER', () => {
    * Beacon's had changed. */
   assert.ok(!/have a page of their own/i.test(HOME), 'the lede talks to the owner');
   assert.ok(!/All six/i.test(HOME), 'the lede counts the pages at the reader');
-  assert.ok(HOME.includes('what moves the price'),
-    'the lede says nothing about what is on the pages');
+  /* IT USED TO ASSERT `includes('what moves the price')` — 27 November.
+   *
+   * Three suites did, and all three therefore REQUIRED a clause about
+   * money above the services of every site built in this structure. Lemon
+   * law's own rules say never state a fee, a percentage, a rate or that
+   * anything is free; a test demanding one is a rule pointed the other
+   * way, and the test won, because the lede is hard-coded and no ban in
+   * the prompt can reach a string the model is never shown.
+   *
+   *     A TEST THAT QUOTES THE COPY TESTS THE COPY.
+   *
+   * THE INTENT SURVIVES AND IS WHAT IS CHECKED NOW: the line tells the
+   * reader what they will find, is this structure's own rather than a
+   * sentence fourteen of them shared, and says nothing about money. */
+  const { defaultServicesLede } = require('./utils/localOptions/render/quarry/pages');
+  const lede = defaultServicesLede();
+
+  assert.ok(HOME.includes(lede), 'the lede is not this structure\'s own');
+  assert.ok(/involves/i.test(lede), 'the lede says nothing about what is on the pages');
+  assert.ok(!/\b(price|cost|costs|fee|rate)\b/i.test(lede), 'the lede talks about money');
 });
 
 test('and it counts the services from the constant, never in typed prose', () => {
@@ -1504,7 +1522,7 @@ test('AND NO WIZARD OFFERS IT, WHICH IS THE WHOLE POINT', () => {
    * be acknowledged here rather than slipping in. It has now reported three
    * times, which is the whole value of writing it out. */
   assert.deepStrictEqual(designsFor(CF_MODE).map(d => d.id),
-    ['1', '2', '3', '4', '5', '6', '7']);
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20']);
 
   /* AND THE SHARED ROWS ARE THE SAME ROWS, not copies of them. A second
    * Ledger row under a new id would pass the list check above and then
@@ -1651,7 +1669,7 @@ test('AND THE IDS COUNT THROUGH BOTH MODES', () => {
    * they have to be unique across the whole file rather than per mode. An id
    * meaning Ledger on one wizard and Quarry on another is a stored source
    * nobody can read back. */
-  assert.deepStrictEqual(DESIGNS.map(d => d.id), ['1', '2', '3', '4', '5', '6', '7']);
+  assert.deepStrictEqual(DESIGNS.map(d => d.id), ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20']);
   assert.strictEqual(new Set(DESIGNS.map(d => d.id)).size, DESIGNS.length);
 });
 

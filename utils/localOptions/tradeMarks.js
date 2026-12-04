@@ -404,27 +404,71 @@ function fencing({ xs = [-24, 0, 24], half = 5.4, top = -32, foot = 30 } = {}) {
   return { paths: [rail(-9), rail(11), ...xs.map(picket)] };
 }
 
-/* TREE REMOVAL — a tree and an axe.
+/* TREE REMOVAL — a tree and a pair of pruners.
  *
- * ⚠ TWO WRONG ANSWERS FIRST, AND BOTH WERE ABOUT THE SECOND OBJECT. A tree
- * alone is landscaping, which is the cell next door. Leaning it over a
- * stump was the first try: a smooth crown on a thin stick, tilted, is a
- * lollipop, and lumping the crown only turned it into broccoli. A stump
- * with growth rings was the second: a mushroom on a plank.
+ * EDWIN, 28 NOVEMBER: "could you add like a scissor pruner next to it."
  *
- *     WHEN THE VERB WILL NOT DRAW, DRAW THE TOOL. "Removal" is an event
- *     and events need a before and an after; an axe needs neither.
+ * ⚠ THE SPLAY IS THE WHOLE TOOL. Closed blades were drawn first, on the
+ * reasoning that a closed pair is the tidier shape and has less thin
+ * material in it. Rendered, a closed pair reads as a key, a spoon or a
+ * thermometer — the V between the open blades is the only thing in the
+ * silhouette that says scissors, and shutting it removes it.
  *
- * THE AXE NEEDS A HEAD. Without the wedge it is a slanted bar, which reads
- * as a fallen log — and a tree beside a log is a tree beside a log. */
+ * ⚠ AND THE LOOPS ARE THE OTHER HALF. Secateurs were drawn too, with no
+ * loops, as a plain cross. A cross is a letter X. The loops are what no
+ * other object in this set has.
+ *
+ *     THE TWO THINGS THAT MAKE A TOOL READABLE ARE OFTEN THE TWO
+ *     A TIDIER DRAWING REMOVES FIRST.
+ *
+ * WHY THIS SECOND OBJECT AND NOT THE SIX BEFORE IT, all of which failed:
+ *
+ *   leaning it over a stump   a lollipop; lumping the crown made broccoli
+ *   a stump with rings        a mushroom on a plank
+ *   axe beside the tree       two thin sticks; the head read as a flag
+ *   axe biting the trunk      the head merged into a balloon
+ *   axe with a wedge head     read as a chair
+ *   chainsaw                  good at 96, a blob with a tail at 16
+ *
+ * Every one of those was a solid mass that had to be read by its outline.
+ * This is the opposite: two rings and a V, which are HOLES and GAPS, and
+ * those survive being shrunk in a way that a wedge does not.
+ *
+ * THE GROUND LINE AGAIN. Without it the two objects float at different
+ * heights, which is exactly what was wrong with the axe. Landscaping next
+ * door stands its grass on the same bar for the same reason.
+ *
+ * THREE GROUPS, NOT ONE PATH LIST, because each blade is a rigid pair of
+ * limb and loop at its own angle and rotating each path alone would need
+ * both to agree about a centre they do not share — the gavel's note.
+ *
+ * Checked at 170, 96 (the real logo size), 48 and 26. */
 function treeremoval() {
+  const limb = 'M-6 -30a6 6 0 0 1 12 0v44a6 6 0 0 1 -12 0Z';
+  const loop = 'M0 11a15 15 0 1 1 0 30a15 15 0 1 1 0 -30Z'
+    + 'M0 17a9 9 0 1 0 0 18a9 9 0 1 0 0 -18Z';
+
   return {
-    paths: [
-      'M-24 -16a13 13 0 1 1 8 -23a14 14 0 0 1 21 10a12 12 0 0 1 -6 23Z',
-      'M-13 -16h10v32h-10Z',
-      // the handle, then the wedge at its head
-      'M14 34L30 2a5.5 5.5 0 0 1 9.6 5L23.6 39Z',
-      'M28 -4l10 -2a13 13 0 0 1 9 13l-9 4Z',
+    /* NO GROUND LINE — Edwin, 28 November: "remove the base".
+     *
+     * It was here because the axe pair floated at different heights and a
+     * shared floor was what fixed that. This pair does not have the same
+     * problem: the tree's crown and the pruners' blades both start near
+     * the top of the box, so they read as a row without a bar under them.
+     *
+     * Landscaping next door keeps its bar, and that is not an
+     * inconsistency — its grass has nothing else to stand on. */
+    paths: [],
+
+    groups: [
+      { transform: 'translate(-18 -2) scale(0.74)',
+        paths: [
+          'M-4 -40a19 19 0 0 1 18 14a15 15 0 0 1 -4 29h-28a16 16 0 0 1 -3 -31a19 19 0 0 1 17 -12Z',
+          'M-6 0h12v30h-12Z',
+        ] },
+
+      { transform: 'translate(25 -10) scale(0.6) rotate(20)', paths: [limb, loop] },
+      { transform: 'translate(25 -10) scale(0.6) rotate(-20)', paths: [limb, loop] },
     ],
   };
 }

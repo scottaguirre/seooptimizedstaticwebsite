@@ -317,7 +317,7 @@ img{max-width:100%;display:block}
 /* the fact strip — Ledger has no second header row at all */
 .beacon-strip{background:var(--bn-deep);color:#e8eef6}
 .beacon-strip__row{display:flex;align-items:center;gap:1rem 1.75rem;flex-wrap:wrap;
-  padding:.7rem 0;font-size:14.5px}
+  padding-top:.7rem;padding-bottom:.7rem;font-size:14.5px}
 .beacon-strip__row p{margin:0}
 .beacon-strip__open{color:#b9c9dd}
 .beacon-ring{margin-left:auto;color:#fff;font-weight:700;text-decoration:none;
@@ -471,7 +471,8 @@ img{max-width:100%;display:block}
 @media (max-width:620px){
   /* THE ROW WRAPS RATHER THAN COLLAPSING INTO A HAMBURGER, because these
      sites ship no JavaScript to open one with. */
-  .beacon-masthead__row{flex-wrap:wrap;min-height:0;padding:.75rem 0 .1rem;gap:.8rem 1.2rem}
+  .beacon-masthead__row{flex-wrap:wrap;min-height:0;padding-top:.75rem;padding-bottom:.1rem;
+    gap:.8rem 1.2rem}
   .beacon-brand__mark{height:60px;max-width:min(268px,54vw)}
   .beacon-menu{order:3;flex-basis:100%;flex-wrap:wrap;gap:.4rem 1.1rem;font-size:14.5px;
     border-top:1px solid var(--bn-line);margin-top:.15rem;padding:.65rem 0}
@@ -748,7 +749,8 @@ img{max-width:100%;display:block}
   /* THE ROW WRAPS RATHER THAN COLLAPSING INTO A HAMBURGER, because these
      sites ship no JavaScript to open one with. The number goes first so it
      is reachable with a thumb before anything else. */
-  .anvil-rail__row{flex-wrap:wrap;min-height:0;padding:.8rem 0 .2rem;gap:.7rem 1.1rem}
+  .anvil-rail__row{flex-wrap:wrap;min-height:0;padding-top:.8rem;padding-bottom:.2rem;
+    gap:.7rem 1.1rem}
   .anvil-brand__mark{height:56px;max-width:min(240px,50vw)}
   .anvil-dial{order:2;margin-left:auto}
   .anvil-nav{order:3;flex-basis:100%;flex-wrap:wrap;gap:.4rem 1.1rem;font-size:14.5px;
@@ -1827,6 +1829,1125 @@ img{max-width:100%;display:block}
 `,
 };
 
+/* FORGE — the eighth structure, and the first whose unit is the BAND.
+ *
+ * Named on 3 November as "the last of the five" and left without a look for
+ * seventeen days. Edwin, 20 November, asking for thirteen more: *"I want
+ * these 13 to be different from the 7 we already have."* So the note below
+ * is the first one Forge has ever had, and it is a shape none of the seven
+ * use.
+ *
+ * WHAT IT IS. Every section is a strip of colour running the full width of
+ * the window, edge to edge, with the text held to a readable measure inside
+ * it. The page reads as a stack of solid blocks rather than as a column on
+ * a background.
+ *
+ * WHY THAT IS NOT ANY OF THE SEVEN. Ledger, Beacon, Anvil and Quarry stack
+ * bands too — but their bands share ONE page colour and are separated by
+ * rules, cards or space. Here the colour IS the separation: three tints
+ * cycle so that no two touching bands are the same, and there is no rule
+ * between them because none is needed.
+ *
+ *     IF A SECTION HAS A BACKGROUND OF ITS OWN, IT DOES NOT NEED AN EDGE
+ *     DRAWN ROUND IT. Orchard leans cards, Atlas rules margins, Harbor
+ *     pins a rail. Forge paints.
+ *
+ * THE SERVICES ARE A NUMBERED STRIP, not tiles and not a grid. Six steps
+ * with the figure set large beside each one, running across the band at
+ * width and down it on a phone. Beacon's tiles and Orchard's numbered grid
+ * are both BOXES IN A GRID; this is a run with the numerals doing the work.
+ *
+ * MOBILE FIRST, like the four before it. A full-bleed band is already
+ * correct at 360px — it is the one structural idea here that needs no
+ * minimum width to make sense — so the media query carries only the strip
+ * going horizontal.
+ *
+ * NO BACKTICKS IN ANY COMMENT INSIDE THIS TEMPLATE LITERAL. One ends the
+ * string early; six times now in this project, twice on 20 November alone.
+ */
+const FORGE = {
+  key: 'forge',
+  label: 'Forge',
+  prefix: 'forge-',
+  css: `:root{
+  --fg-ink:#1b1b1d; --fg-soft:#55565c; --fg-line:#d6d3cd;
+  /* THE THREE BAND COLOURS, AND THE WHOLE STRUCTURE IS THESE. They cycle
+     a, b, c, a, b, c down the page so no two touching bands match. Three
+     rather than two because a two-colour alternation reads as stripes. */
+  --fg-band-a:#f7f5f1; --fg-band-b:#ffffff; --fg-band-c:#ecE7df;
+  --fg-iron:#24262b; --fg-iron-ink:#f6f5f2;
+  --fg-ember:#b4471f; --fg-ember-ink:#fff;
+  --fg-gutter:clamp(1.1rem,5vw,2.6rem);
+  --fg-tall:clamp(2.2rem,6vw,4rem);
+  --fg-hold:62rem;
+  --fg-sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fg-band-a);color:var(--fg-ink);
+  font:17px/1.66 var(--fg-sans);-webkit-font-smoothing:antialiased}
+h1,h2,h3{margin:0;line-height:1.18;letter-spacing:-.015em}
+h1{font-size:clamp(2rem,6vw,3rem);font-weight:800}
+h2{font-size:clamp(1.25rem,3vw,1.7rem);font-weight:800}
+h3{font-size:1.05rem;font-weight:700}
+p{margin:0 0 1rem}
+a{color:var(--fg-ember)}
+img{max-width:100%;display:block}
+.forge-skip{position:absolute;left:-9999px}
+.forge-skip:focus{left:1rem;top:1rem;background:var(--fg-ember);color:var(--fg-ember-ink);
+  padding:.6rem 1rem;z-index:99}
+
+/* THE MEASURE, INSIDE THE COLOUR. The band is the full window; this is the
+   only thing that stops the text being the full window with it. */
+.forge-hold{max-width:var(--fg-hold);margin:0 auto;padding:0 var(--fg-gutter)}
+
+/* --- the bar ---------------------------------------------------------- */
+.forge-bar{background:var(--fg-iron);color:var(--fg-iron-ink)}
+.forge-bar a{color:inherit;text-decoration:none}
+.forge-bar__top{display:flex;align-items:center;justify-content:space-between;
+  gap:1rem;padding-top:.8rem;padding-bottom:.8rem}
+.forge-mark{display:inline-flex;align-items:center;min-width:0}
+.forge-mark__img{max-height:40px;width:auto}
+.forge-mark__name{font-weight:800;letter-spacing:-.02em}
+.forge-dial{display:inline-flex;flex-direction:column;line-height:1.15;
+  font-weight:700;text-align:right;white-space:nowrap}
+.forge-dial span{font-size:.72rem;font-weight:600;opacity:.72;
+  text-transform:uppercase;letter-spacing:.09em}
+.forge-nav{background:#1a1c20}
+.forge-nav ul{display:flex;flex-wrap:wrap;gap:.1rem 1.1rem;margin:0;padding:.55rem 0;
+  list-style:none;font-size:.92rem}
+.forge-nav a{display:inline-block;padding:.2rem 0;opacity:.85}
+.forge-nav a[aria-current=page]{opacity:1;box-shadow:inset 0 -2px 0 var(--fg-ember)}
+
+/* --- the masthead, which is a band of its own ------------------------- */
+.forge-top{background:var(--fg-iron);color:var(--fg-iron-ink);
+  padding:var(--fg-tall) 0}
+.forge-top p{margin:.85rem 0 0;max-width:46rem;opacity:.86;font-size:1.06rem}
+
+/* --- the photograph, edge to edge ------------------------------------- */
+/* margin:0 IS THE WHOLE POINT OF THIS RULE, NOT TIDINESS.
+   A figure carries a default margin of about 1em 40px in every browser, so
+   the one element Forge promises runs to the edge of the window shipped
+   with a white gutter down both sides of it — visible in the first preview
+   and in nothing else on the page, because everything else is a band that
+   paints its own background.
+
+   A STRUCTURE WHOSE IDEA IS FULL BLEED CANNOT HAVE A DEFAULT MARGIN
+   ANYWHERE NEAR ITS PICTURE. */
+.forge-plate{display:block;margin:0}
+.forge-plate img{width:100%;height:clamp(190px,38vw,380px);object-fit:cover}
+
+/* --- the band, which is the structure --------------------------------- */
+.forge-band{padding:var(--fg-tall) 0}
+.forge-band--a{background:var(--fg-band-a)}
+.forge-band--b{background:var(--fg-band-b)}
+.forge-band--c{background:var(--fg-band-c)}
+/* THE DARK ONE IS NOT IN THE CYCLE. It is asked for by name, for the one
+   block a page wants to shout with, and a fourth tint in the rotation
+   would make the page a flag. */
+.forge-band--iron{background:var(--fg-iron);color:var(--fg-iron-ink)}
+.forge-band--iron a{color:#f0a184}
+.forge-band__label{display:block;font-size:.74rem;font-weight:700;
+  text-transform:uppercase;letter-spacing:.14em;color:var(--fg-soft);
+  margin:0 0 .5rem}
+.forge-band--iron .forge-band__label{color:#b9bcc4}
+.forge-band h2{margin:0 0 1rem}
+.forge-lede{font-size:1.14rem;line-height:1.55}
+.forge-said{color:var(--fg-soft);margin:0 0 1.4rem}
+.forge-band--iron .forge-said{color:#c6c8cf}
+
+/* --- the services, as a numbered run ---------------------------------- */
+.forge-steps{counter-reset:fg;list-style:none;margin:0;padding:0;
+  display:grid;gap:1.4rem}
+.forge-steps li{counter-increment:fg;display:grid;
+  grid-template-columns:auto 1fr;gap:0 .95rem;align-items:start}
+.forge-steps li::before{content:counter(fg,decimal-leading-zero);
+  grid-row:1 / span 2;font-size:1.7rem;font-weight:800;line-height:1;
+  color:var(--fg-ember);font-variant-numeric:tabular-nums}
+.forge-steps h3{margin:0}
+.forge-steps p{margin:.3rem 0 0;color:var(--fg-soft);font-size:.96rem}
+.forge-band--iron .forge-steps p{color:#c6c8cf}
+.forge-steps a{text-decoration:none}
+.forge-steps a:hover{text-decoration:underline}
+
+/* --- hours ------------------------------------------------------------ */
+.forge-hours{width:100%;border-collapse:collapse;font-size:.97rem}
+.forge-hours th,.forge-hours td{text-align:left;padding:.42rem 0;
+  border-bottom:1px solid var(--fg-line)}
+.forge-hours th{font-weight:700;width:11rem}
+.forge-band--iron .forge-hours th,.forge-band--iron .forge-hours td{border-color:#3a3d44}
+.forge-note{color:var(--fg-soft);font-size:.92rem}
+
+/* --- onward, the ring ------------------------------------------------- */
+.forge-onward{display:grid;gap:.6rem;margin:0;padding:0;list-style:none}
+.forge-onward a{font-weight:700;text-decoration:none}
+.forge-onward a:hover{text-decoration:underline}
+
+/* --- the divider sentence --------------------------------------------- */
+.forge-break{background:var(--fg-ember);color:var(--fg-ember-ink);
+  padding:1.3rem 0;font-weight:700;font-size:1.05rem}
+.forge-break p{margin:0}
+
+/* --- the map ---------------------------------------------------------- */
+.forge-map{border:0;width:100%;height:clamp(220px,40vw,360px);display:block}
+
+/* --- the form --------------------------------------------------------- */
+.forge-form label{display:block;font-weight:700;font-size:.9rem;margin:.9rem 0 .3rem}
+.forge-form input,.forge-form textarea{width:100%;padding:.62rem .7rem;
+  border:1px solid var(--fg-line);background:#fff;color:var(--fg-ink);
+  font:inherit}
+.forge-form textarea{min-height:8.5rem;resize:vertical}
+.forge-form button{margin-top:1.1rem;padding:.72rem 1.5rem;border:0;
+  background:var(--fg-ember);color:var(--fg-ember-ink);font:inherit;
+  font-weight:800;cursor:pointer}
+.forge-form__note{margin-top:1rem;color:var(--fg-soft);font-size:.93rem}
+
+/* --- the foot --------------------------------------------------------- */
+.forge-foot{background:var(--fg-iron);color:var(--fg-iron-ink);
+  padding:var(--fg-tall) 0 1.6rem}
+.forge-foot a{color:#f0a184}
+.forge-foot__cols{display:grid;gap:1.6rem}
+.forge-foot h3{font-size:.76rem;text-transform:uppercase;letter-spacing:.14em;
+  color:#b9bcc4;margin:0 0 .5rem}
+.forge-foot ul{list-style:none;margin:0;padding:0;display:grid;gap:.32rem;
+  font-size:.95rem}
+/* AN UNSIZED SVG IS AS WIDE AS ITS CONTAINER.
+   Forge's first preview had two social icons the width of the footer column
+   and about eight hundred pixels tall, because foot() emits bare svg
+   elements with a viewBox and nothing here had given them a size. Anvil,
+   Quarry, Harbor and Atlas all carry this rule; the first draft of this
+   file carried the CLASS and not the rule, which renders as a page that
+   looks broken in exactly one place and nowhere else. */
+.forge-marks{display:flex;gap:.7rem;margin:.9rem 0 0}
+.forge-marks svg{width:19px;height:19px;fill:#9fa3ac}
+.forge-marks a:hover svg{fill:var(--fg-ember)}
+.forge-foot__fine{margin-top:1.6rem;padding-top:1rem;border-top:1px solid #3a3d44;
+  color:#9fa3ac;font-size:.86rem}
+
+/* THE ONE THING THAT NEEDS WIDTH.
+   A full-bleed band is already right on a 360px screen, which is why this
+   file has one media query and the four before it have several. The run of
+   services goes horizontal here and nothing else changes. */
+@media (min-width:760px){
+  .forge-steps{grid-template-columns:repeat(3,1fr);gap:2rem 1.8rem}
+  .forge-foot__cols{grid-template-columns:2fr 1fr 1fr}
+  .forge-onward{grid-auto-flow:column;justify-content:start;gap:2rem}
+}
+`,
+};
+
+/* LANTERN — the ninth structure, and the first where the photograph is the
+ * page rather than a band on it.
+ *
+ * WHAT IT IS. The picture runs full-bleed at the top and the text arrives in
+ * panels that OVERLAP it, stepping down over its lower edge. The first panel
+ * sits on the photograph; the ones after it carry on down the page in the
+ * same stepped rhythm.
+ *
+ * WHY THAT IS NOT ANY OF THE EIGHT. Anvil puts a headline OVER a photograph
+ * and stops there; everything below it is an ordinary stack. Quarry and
+ * Forge both put the picture in a full-width row of its own with nothing on
+ * top of it. Here the overlap is the structure: the panels are offset
+ * upwards into what is above them, all the way down.
+ *
+ *     A PAGE WHERE EVERY BLOCK SITS SLIGHTLY OVER THE ONE BEFORE IT.
+ *     Nothing else in the set overlaps anything.
+ *
+ * THE SERVICES ARE THIN BARS, not tiles, not a grid, not a numbered run.
+ * Six full-width rows, each one line high, with a rule between them and the
+ * name and the blurb on the same line at width. Closer to a timetable than
+ * to a set of cards.
+ *
+ * DIFFERENT TAGS, NOT JUST DIFFERENT CLASSES — Edwin, 20 November: *"use
+ * different css classes and vary the tags so when google sees the html it
+ * wont look like they all are a copy of each other."*
+ *
+ * So Lantern uses four elements no other structure uses, and each one is
+ * used because it is RIGHT here rather than for the sake of being different:
+ *
+ *   picture   the photograph is the structure, so it gets the element
+ *             built for art direction rather than a bare img
+ *   article   each panel is a self-contained section of prose
+ *   address   the contact block is a postal address, which is what the
+ *             element is for and what eight structures have spelt as a p
+ *   time      opening hours are times
+ *
+ *     A TAG CHOSEN ONLY TO BE DIFFERENT IS WORSE MARKUP WEARING A
+ *     DISGUISE. These four are the ones this page should have used
+ *     anyway.
+ *
+ * AND THE CLASS VOCABULARY IS ITS OWN, not the same nouns behind a new
+ * prefix. The eight before it all say bar, mark, nav, plate, row, grid,
+ * hours, break, map, form, foot. This one says crown, sign, paths, glass,
+ * pane, bars, watch, flare, plot, ask, base — so two stylesheets side by
+ * side do not read as one file with find-and-replace run over it.
+ *
+ * MOBILE FIRST. On a phone the overlap is small — a panel climbing 40px
+ * into the picture — because a 360px screen has no room to lose. The deeper
+ * step arrives at the width that can hold it.
+ *
+ * NO BACKTICKS IN ANY COMMENT INSIDE THIS TEMPLATE LITERAL. One ends the
+ * string early; seven times in this project now.
+ */
+const LANTERN = {
+  key: 'lantern',
+  label: 'Lantern',
+  prefix: 'lantern-',
+  css: `:root{
+  --ln-ink:#14181d; --ln-dim:#5a6470; --ln-rule:#dde3ea; --ln-page:#eef2f6;
+  --ln-pane:#ffffff;
+  --ln-deep:#10243a; --ln-deep-ink:#eef4fb;
+  --ln-glow:#c98a1e; --ln-glow-ink:#1a1206;
+  --ln-side:clamp(1.1rem,5vw,2.6rem);
+  --ln-air:clamp(1.8rem,5vw,3.2rem);
+  --ln-measure:60rem;
+  /* HOW FAR A PANEL CLIMBS INTO WHAT IS ABOVE IT. The whole structure is
+     this number: at 0 the page is a stack like five of the others, and
+     past about 90px the panel above loses its own bottom edge. */
+  --ln-climb:40px;
+  --ln-type:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ln-page);color:var(--ln-ink);
+  font:17px/1.68 var(--ln-type);-webkit-font-smoothing:antialiased}
+h1,h2,h3{margin:0;line-height:1.2;letter-spacing:-.018em}
+h1{font-size:clamp(1.9rem,5.6vw,2.9rem);font-weight:750}
+h2{font-size:clamp(1.2rem,2.8vw,1.6rem);font-weight:750}
+h3{font-size:1rem;font-weight:700}
+p{margin:0 0 1rem}
+a{color:#8a5d10}
+img{max-width:100%;display:block}
+.lantern-jump{position:absolute;left:-9999px}
+.lantern-jump:focus{left:1rem;top:1rem;background:var(--ln-glow);
+  color:var(--ln-glow-ink);padding:.6rem 1rem;z-index:99}
+
+.lantern-span{max-width:var(--ln-measure);margin:0 auto;padding:0 var(--ln-side)}
+
+/* --- the crown -------------------------------------------------------- */
+.lantern-crown{background:var(--ln-deep);color:var(--ln-deep-ink)}
+.lantern-crown a{color:inherit;text-decoration:none}
+.lantern-crown__line{display:flex;align-items:center;justify-content:space-between;
+  gap:1rem;padding-top:.75rem;padding-bottom:.75rem}
+.lantern-sign{display:inline-flex;align-items:center;min-width:0;font-weight:750}
+.lantern-sign img{max-height:38px;width:auto}
+.lantern-ring{font-weight:700;white-space:nowrap}
+.lantern-ring small{display:block;font-size:.68rem;font-weight:600;opacity:.7;
+  text-transform:uppercase;letter-spacing:.1em}
+.lantern-paths{border-top:1px solid rgba(255,255,255,.14)}
+.lantern-paths ul{display:flex;flex-wrap:wrap;gap:0 1.15rem;margin:0;
+  padding:.5rem 0;list-style:none;font-size:.92rem}
+.lantern-paths a{opacity:.82;padding:.18rem 0;display:inline-block}
+.lantern-paths a[aria-current=page]{opacity:1;box-shadow:inset 0 -2px 0 var(--ln-glow)}
+
+/* --- the glass, which is the photograph and the page ------------------ */
+.lantern-glass{margin:0;position:relative;background:var(--ln-deep)}
+.lantern-glass img{width:100%;height:clamp(240px,52vw,520px);object-fit:cover}
+/* --- the panes, which climb --------------------------------------------
+   EVERY PANE CLIMBS, AND THE FIRST ONE IN <main> DOES NOT.
+   The first draft gave the climb to a .lantern-first class and then wrote
+   .lantern-pane:first-of-type{margin-top:0} for the no-photograph case.
+   :first-of-type is 0,1,1 and .lantern-first is 0,1,0, so the reset won
+   every time and NOTHING ON THE PAGE OVERLAPPED ANYTHING — the whole
+   structure, silently absent, rendering as an ordinary stack.
+
+       A RULE WRITTEN TO HANDLE AN EDGE CASE OUTRANKED THE RULE THAT
+       WAS THE FEATURE.
+
+   Driving it from position instead: a pane climbs unless it is the first
+   thing in main, which is exactly the no-photograph case and needs no
+   class at all.
+
+   NOT ABSOLUTELY POSITIONED: a panel taken out of flow cannot push the
+   page down when its text is long, and the length of the text is the
+   thing that varies most between these sites. */
+.lantern-pane{background:var(--ln-pane);padding:var(--ln-air) var(--ln-side);
+  margin:calc(var(--ln-climb) * -1) 0 0;position:relative;z-index:2;
+  border-top:3px solid var(--ln-glow)}
+main > .lantern-pane:first-child{margin-top:0}
+
+/* THE MEASURE IS AN ELEMENT, NOT A RULE ON THE CHILDREN.
+   The first draft centred the pane's contents with
+   .lantern-pane > *{max-width;margin-left:auto;margin-right:auto} — and
+   .lantern-pane h2{margin:0 0 .9rem} is 0,1,1 against that 0,1,0, so every
+   heading in the structure lost its auto margins and sat hard against the
+   padding while the paragraphs beside it were centred.
+
+       A SHORTHAND margin IS FOUR PROPERTIES, AND ONE OF THEM WAS
+       CARRYING THE LAYOUT.
+
+   An inner element cannot be out-specified by a rule about headings. */
+.lantern-well{max-width:var(--ln-measure);margin:0 auto}
+.lantern-pane--deep{background:var(--ln-deep);color:var(--ln-deep-ink);
+  border-top-color:var(--ln-deep)}
+.lantern-pane--deep a{color:#e8b765}
+.lantern-kicker{display:block;font-size:.72rem;font-weight:700;
+  text-transform:uppercase;letter-spacing:.15em;color:var(--ln-dim);margin:0 0 .45rem}
+.lantern-pane--deep .lantern-kicker{color:#9fb3c8}
+.lantern-pane h2{margin:0 0 .9rem}
+.lantern-open{font-size:1.12rem;line-height:1.58}
+.lantern-aside{color:var(--ln-dim);margin:0 0 1.2rem}
+.lantern-pane--deep .lantern-aside{color:#b5c5d6}
+
+/* --- the services, as thin bars --------------------------------------- */
+.lantern-bars{margin:0;padding:0;list-style:none;border-top:1px solid var(--ln-rule)}
+.lantern-bars li{border-bottom:1px solid var(--ln-rule);padding:.85rem 0}
+.lantern-pane--deep .lantern-bars{border-color:rgba(255,255,255,.18)}
+.lantern-pane--deep .lantern-bars li{border-color:rgba(255,255,255,.18)}
+.lantern-bar__name{font-weight:700}
+.lantern-bar__said{color:var(--ln-dim);font-size:.95rem;margin:.15rem 0 0}
+.lantern-pane--deep .lantern-bar__said{color:#b5c5d6}
+.lantern-bars a{text-decoration:none}
+.lantern-bars a:hover{text-decoration:underline}
+
+/* --- the watch, which is the hours ------------------------------------ */
+.lantern-watch{margin:0;display:grid;gap:.35rem}
+.lantern-watch div{display:flex;justify-content:space-between;gap:1rem;
+  padding:.3rem 0;border-bottom:1px dotted var(--ln-rule)}
+.lantern-watch dt{font-weight:700;margin:0}
+.lantern-watch dd{margin:0;font-variant-numeric:tabular-nums}
+.lantern-aside--note{font-size:.9rem;margin-top:.9rem}
+
+/* --- the flare, which is the divider ---------------------------------- */
+/* THE FLARE CLIMBS TOO, AND THE PANE AFTER IT DOES NOT.
+   With only the panes climbing, the pane following a divider rose 90px
+   UNDER it — and since the divider is about 60px tall, the pane's top
+   edge stuck out above it as a stray strip of colour nobody put there.
+
+       IN A STRUCTURE WHERE EVERYTHING OVERLAPS, THE ONE ELEMENT THAT
+       DOES NOT IS THE ONE THAT LOOKS BROKEN.
+
+   So the divider overlaps the panel above it, like everything else, and
+   the panel below sits flush against it. z-index keeps it on top. */
+.lantern-flare{background:var(--ln-glow);color:var(--ln-glow-ink);
+  padding:1.15rem var(--ln-side);font-weight:700;position:relative;z-index:3;
+  margin:calc(var(--ln-climb) * -1) 0 0}
+.lantern-flare + .lantern-pane{margin-top:0}
+.lantern-flare p{margin:0;max-width:var(--ln-measure);
+  margin-left:auto;margin-right:auto}
+
+/* --- the plot, the ask, the base -------------------------------------- */
+.lantern-plot{border:0;width:100%;height:clamp(220px,42vw,380px);display:block}
+.lantern-post{font-style:normal;line-height:1.6;margin:0 0 1rem}
+.lantern-ask label{display:block;font-weight:700;font-size:.88rem;margin:.9rem 0 .3rem}
+.lantern-ask input,.lantern-ask textarea{width:100%;padding:.6rem .7rem;
+  border:1px solid var(--ln-rule);background:#fff;color:var(--ln-ink);font:inherit}
+.lantern-ask textarea{min-height:8rem;resize:vertical}
+.lantern-ask button{margin-top:1rem;padding:.7rem 1.5rem;border:0;
+  background:var(--ln-deep);color:var(--ln-deep-ink);font:inherit;font-weight:750;
+  cursor:pointer}
+.lantern-base{background:var(--ln-deep);color:var(--ln-deep-ink);
+  padding:var(--ln-air) 0 1.5rem}
+.lantern-base a{color:#e8b765}
+.lantern-base__grid{display:grid;gap:1.5rem}
+.lantern-base h3{font-size:.74rem;text-transform:uppercase;letter-spacing:.14em;
+  color:#9fb3c8;margin:0 0 .5rem}
+.lantern-base ul{list-style:none;margin:0;padding:0;display:grid;gap:.3rem;
+  font-size:.94rem}
+.lantern-marks{display:flex;gap:.7rem;margin:.9rem 0 0}
+.lantern-marks svg{width:19px;height:19px;fill:#9fb3c8}
+.lantern-marks a:hover svg{fill:var(--ln-glow)}
+.lantern-base__foot{margin-top:1.5rem;padding-top:1rem;
+  border-top:1px solid rgba(255,255,255,.16);color:#8da0b4;font-size:.85rem}
+.lantern-onward{display:grid;gap:.5rem;margin:0;padding:0;list-style:none}
+.lantern-onward a{font-weight:700;text-decoration:none}
+.lantern-onward a:hover{text-decoration:underline}
+
+/* THE DEEPER STEP, AND THE BARS GOING TWO-COLUMN.
+   The overlap is the structure, but it needs somewhere to overlap INTO —
+   below this width a panel climbing 90px eats the picture. */
+@media (min-width:820px){
+  :root{--ln-climb:90px}
+  .lantern-bars li{display:grid;grid-template-columns:16rem 1fr;
+    gap:0 1.5rem;align-items:baseline}
+  .lantern-bar__said{margin:0}
+  .lantern-base__grid{grid-template-columns:2fr 1fr 1fr}
+  .lantern-onward{grid-auto-flow:column;justify-content:start;gap:2rem}
+}
+`,
+};
+
+/* MERIDIAN — the tenth structure, and the first that is a column rather
+ * than a page.
+ *
+ * WHAT IT IS. One narrow measure, centred, with wide empty margins either
+ * side of it at any width that can spare them. Headings are centred, the
+ * photograph is INSET INSIDE the column rather than run to any edge, and
+ * the services are an index with dot leaders — a contents page, not a grid.
+ *
+ * WHY THAT IS NOT ANY OF THE NINE. Every one of them fills the window:
+ * Ledger, Beacon, Anvil, Quarry and Forge with full-width bands, Harbor
+ * and Atlas with a column pinned to one side, Orchard with cards that lean
+ * to the edges, Lantern with a photograph that runs to both. This one
+ * deliberately leaves the sides empty and puts everything in the middle.
+ *
+ *     THE EMPTY MARGIN IS THE DESIGN. Nothing else here is willing to
+ *     waste half the screen, and that is exactly why it reads as a
+ *     different kind of site.
+ *
+ * CENTRED, WHICH NONE OF THE NINE ARE. Harbor and Atlas centre nothing;
+ * the rest centre a masthead at most. Here the headings, the dividers and
+ * the index all sit on the centre line, and the body text is the only
+ * thing ranged left — because centred body copy is unreadable past two
+ * lines and this is a layout, not a poster.
+ *
+ * DIFFERENT TAGS, AND EACH FOR A REASON — Edwin, 20 November. Meridian
+ * uses three elements no other structure uses:
+ *
+ *   hgroup   a heading and its subtitle are one unit, which is the whole
+ *            of what the element is for
+ *   hr       the divider is a thematic break, which is what an hr IS;
+ *            nine structures draw one with a div and a background
+ *   small    the colophon's fine print
+ *
+ * AND THE CLASS VOCABULARY IS A PRINTER'S, not the shared one. The nine
+ * before it say bar, mark, nav, plate, row, grid, hours, break, map, form,
+ * foot; Lantern says crown, glass, pane, bars, base. This one says brow,
+ * stamp, ways, leaf, cut, block, index, almanac, chart, note, colophon.
+ *
+ * MOBILE FIRST, AND ON A PHONE IT IS SIMPLY A PAGE. The narrow measure is
+ * already the whole screen at 360px, so nothing has to collapse — the
+ * margins arrive at the width that has width to spare. It is the only
+ * structure here whose media query ADDS emptiness.
+ *
+ * NO BACKTICKS IN ANY COMMENT INSIDE THIS TEMPLATE LITERAL. One ends the
+ * string early; seven times in this project now.
+ */
+const MERIDIAN = {
+  key: 'meridian',
+  label: 'Meridian',
+  prefix: 'meridian-',
+  css: `:root{
+  --md-ink:#1c1b19; --md-faint:#6b6760; --md-hair:#d9d4cb; --md-leaf:#faf8f4;
+  --md-deep:#2b2a27; --md-deep-ink:#f7f5f0;
+  --md-seal:#7b3f2e; --md-seal-ink:#fff;
+  --md-side:clamp(1.15rem,5vw,2rem);
+  --md-drop:clamp(2rem,5vw,3.4rem);
+  /* THE MEASURE, AND THE WHOLE STRUCTURE IS THIS NUMBER. At 70rem this is
+     an ordinary page; at 34rem it is a column with the screen left empty
+     around it, which is the thing a reader notices first. */
+  --md-measure:34rem;
+  --md-serif:ui-serif,Georgia,"Iowan Old Style","Times New Roman",serif;
+  --md-sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--md-leaf);color:var(--md-ink);
+  font:17px/1.7 var(--md-serif);-webkit-font-smoothing:antialiased}
+h1,h2,h3{margin:0;line-height:1.25;font-weight:600;letter-spacing:.002em}
+h1{font-size:clamp(1.7rem,4.6vw,2.3rem)}
+h2{font-size:clamp(1.15rem,2.4vw,1.4rem)}
+h3{font-size:1rem}
+p{margin:0 0 1.05rem}
+a{color:var(--md-seal)}
+img{max-width:100%;display:block}
+.meridian-skip{position:absolute;left:-9999px}
+.meridian-skip:focus{left:1rem;top:1rem;background:var(--md-seal);
+  color:var(--md-seal-ink);padding:.6rem 1rem;z-index:99}
+
+/* THE COLUMN. Everything on the page is inside one of these. */
+.meridian-leaf{max-width:var(--md-measure);margin:0 auto;padding:0 var(--md-side)}
+
+/* --- the brow --------------------------------------------------------- */
+.meridian-brow{background:var(--md-deep);color:var(--md-deep-ink);
+  text-align:center;padding:.9rem 0 .2rem}
+.meridian-brow a{color:inherit;text-decoration:none}
+.meridian-stamp{display:inline-block;font-family:var(--md-sans);font-weight:700;
+  letter-spacing:.02em}
+.meridian-stamp img{max-height:38px;width:auto;margin:0 auto}
+.meridian-line{display:block;font-family:var(--md-sans);font-weight:700;
+  margin-top:.25rem}
+.meridian-line small{display:block;font-size:.66rem;font-weight:600;opacity:.66;
+  text-transform:uppercase;letter-spacing:.12em}
+.meridian-ways ul{display:flex;flex-wrap:wrap;justify-content:center;
+  gap:.1rem .95rem;margin:.65rem 0 0;padding:.55rem 0 0;list-style:none;
+  font-family:var(--md-sans);font-size:.86rem;
+  border-top:1px solid rgba(255,255,255,.16)}
+.meridian-ways a{opacity:.8;display:inline-block;padding:.15rem 0}
+.meridian-ways a[aria-current=page]{opacity:1;text-decoration:underline}
+
+/* --- the masthead ----------------------------------------------------- */
+.meridian-title{text-align:center;padding:var(--md-drop) 0 0}
+.meridian-title hgroup p{font-family:var(--md-sans);color:var(--md-faint);
+  margin:.6rem 0 0;font-size:1rem}
+
+/* --- the cut: the photograph, INSIDE the column ----------------------- */
+.meridian-cut{margin:var(--md-drop) 0 0}
+.meridian-cut img{width:100%;height:auto;aspect-ratio:16/10;object-fit:cover}
+.meridian-cut figcaption{font-family:var(--md-sans);font-size:.78rem;
+  color:var(--md-faint);text-align:center;margin-top:.45rem}
+
+/* --- a block ---------------------------------------------------------- */
+.meridian-block{padding:var(--md-drop) 0 0}
+/* THE HEADING IS A GRANDCHILD, NOT A CHILD.
+   This was a direct-child selector, .meridian-block then a greater-than
+   sign then h2, written before the block grew its
+   .meridian-leaf wrapper — so every section heading on every page silently
+   stopped being centred while the lede under it still was. Nothing threw;
+   the page simply looked half-finished in one direction. */
+.meridian-block .meridian-leaf > h2{text-align:center;margin:0 0 1.1rem}
+.meridian-block--deep{background:var(--md-deep);color:var(--md-deep-ink);
+  margin-top:var(--md-drop);padding-bottom:var(--md-drop)}
+.meridian-block--deep a{color:#d8a08c}
+.meridian-open{font-size:1.08rem}
+.meridian-aside{font-family:var(--md-sans);font-size:.92rem;color:var(--md-faint);
+  text-align:center;margin:0 0 1.3rem}
+.meridian-block--deep .meridian-aside{color:#bdb7ad}
+
+/* --- the index, with dot leaders --------------------------------------
+   THE LEADER IS A BORDER ON A FLEX SPACER, which is the one technique
+   that survives any font and any zoom. A row of typed full stops breaks
+   the moment the name wraps. */
+.meridian-index{list-style:none;margin:0;padding:0;font-family:var(--md-sans)}
+.meridian-index li{margin:0 0 .85rem}
+.meridian-entry{display:flex;align-items:baseline;gap:.45rem}
+.meridian-entry__name{font-weight:650}
+.meridian-entry__lead{flex:1 1 auto;border-bottom:1px dotted var(--md-hair);
+  transform:translateY(-.22em);min-width:1.5rem}
+.meridian-block--deep .meridian-entry__lead{border-color:rgba(255,255,255,.3)}
+/* THE NOTE IS ON ITS OWN LINE, NOT AT THE END OF THE LEADER.
+   The first draft put it to the right of the dots with nowrap and an
+   ellipsis, which is how a contents page sets a page NUMBER — three
+   characters. A service blurb is eight words, so in a 34rem column every
+   one of the six came out cut off mid-sentence with a "...".
+
+       A LEADER POINTS AT SOMETHING SHORT. IF THE THING ON THE RIGHT
+       IS A SENTENCE, THE LEADER IS THE WRONG SHAPE.
+
+   The dots now run to the edge and the note sits under them, which keeps
+   the contents-page look and shows the whole line. */
+.meridian-entry__said{display:block;font-size:.88rem;color:var(--md-faint);
+  margin:.15rem 0 0}
+.meridian-block--deep .meridian-entry__said{color:#bdb7ad}
+.meridian-index a{text-decoration:none}
+.meridian-index a:hover{text-decoration:underline}
+
+/* --- the almanac: the hours ------------------------------------------- */
+.meridian-almanac{width:100%;border-collapse:collapse;font-family:var(--md-sans);
+  font-size:.93rem}
+.meridian-almanac th,.meridian-almanac td{padding:.38rem 0;text-align:left;
+  border-bottom:1px dotted var(--md-hair)}
+.meridian-almanac td{text-align:right;font-variant-numeric:tabular-nums}
+.meridian-almanac th{font-weight:650}
+.meridian-block--deep .meridian-almanac th,
+.meridian-block--deep .meridian-almanac td{border-color:rgba(255,255,255,.3)}
+
+/* --- the rule: an <hr>, which is what a thematic break is -------------- */
+.meridian-rule{border:0;text-align:center;margin:var(--md-drop) 0 0;
+  font-family:var(--md-sans);font-size:.95rem;font-weight:600;
+  color:var(--md-seal);overflow:visible}
+.meridian-rule::before{content:attr(data-line);display:block;
+  max-width:var(--md-measure);margin:0 auto;padding:0 var(--md-side)}
+.meridian-rule::after{content:"";display:block;width:3.5rem;height:1px;
+  background:var(--md-hair);margin:.9rem auto 0}
+
+/* --- the chart, the note, the colophon -------------------------------- */
+.meridian-chart{border:0;width:100%;height:clamp(200px,38vw,300px);display:block;
+  margin-top:1rem}
+.meridian-post{font-style:normal;text-align:center;font-family:var(--md-sans);
+  font-size:.95rem;margin:0}
+.meridian-note label{display:block;font-family:var(--md-sans);font-weight:650;
+  font-size:.86rem;margin:.85rem 0 .3rem}
+.meridian-note input,.meridian-note textarea{width:100%;padding:.58rem .65rem;
+  border:1px solid var(--md-hair);background:#fff;color:var(--md-ink);font:inherit}
+.meridian-note textarea{min-height:7.5rem;resize:vertical}
+.meridian-note button{margin-top:1rem;padding:.65rem 1.6rem;border:0;
+  background:var(--md-seal);color:var(--md-seal-ink);font-family:var(--md-sans);
+  font-size:1rem;font-weight:650;cursor:pointer}
+.meridian-colophon{background:var(--md-deep);color:var(--md-deep-ink);
+  margin-top:var(--md-drop);padding:var(--md-drop) 0 1.4rem;text-align:center;
+  font-family:var(--md-sans)}
+.meridian-colophon a{color:#d8a08c}
+.meridian-colophon h3{font-size:.72rem;text-transform:uppercase;
+  letter-spacing:.14em;color:#a9a39a;margin:1.3rem 0 .5rem}
+.meridian-colophon ul{list-style:none;margin:0;padding:0;display:flex;
+  flex-wrap:wrap;justify-content:center;gap:.3rem .9rem;font-size:.9rem}
+.meridian-marks{display:flex;justify-content:center;gap:.7rem;margin:1rem 0 0}
+.meridian-marks svg{width:19px;height:19px;fill:#a9a39a}
+.meridian-marks a:hover svg{fill:var(--md-seal-ink)}
+.meridian-colophon small{display:block;margin-top:1.4rem;padding-top:1rem;
+  border-top:1px solid rgba(255,255,255,.14);color:#938d84;font-size:.82rem}
+.meridian-onward{list-style:none;margin:0;padding:0;display:grid;gap:.5rem;
+  font-family:var(--md-sans);text-align:center}
+.meridian-onward a{font-weight:650;text-decoration:none}
+.meridian-onward a:hover{text-decoration:underline}
+
+/* THE ONLY MEDIA QUERY IN THE SET THAT ADDS EMPTINESS.
+   Everything above is already correct on a phone, where the measure is the
+   screen. This is where the margins appear. */
+@media (min-width:760px){
+  /* THE MEASURE IS NOT RESTATED HERE, AND IT WAS. This block set
+     --md-measure to 34rem, which is what :root already says — a line that
+     changes nothing, and one a mutation test found by changing the :root
+     value and watching the page stay narrow anyway.
+
+         A DECLARATION THAT RESTATES ITS OWN DEFAULT IS NOT HARMLESS.
+         IT IS A SECOND PLACE TO EDIT AND ONLY ONE OF THEM WILL BE. */
+  .meridian-title{padding-top:calc(var(--md-drop) * 1.4)}
+}
+`,
+};
+
+/* KILN — the eleventh structure, and the first laid in a bond.
+ *
+ * WHAT IT IS. The services are equal blocks in rows, and every row is HALF
+ * A BLOCK OUT OF STEP with the one above it — a stretcher bond, the way a
+ * wall is laid. Nothing on the page lines up vertically except by accident,
+ * which is the whole of the idea.
+ *
+ * WHY THAT IS NOT ANY OF THE TEN. Beacon's tiles, Orchard's numbered grid
+ * and Forge's numbered run are all grids, and a grid's defining property is
+ * that its columns line up. Lantern's bars and Meridian's index are lists
+ * on single lines. A BOND IS A GRID THAT DELIBERATELY DOES NOT ALIGN, which
+ * is the one thing none of them is.
+ *
+ *     THE OFFSET IS THE STRUCTURE. At 0 this is Beacon with square
+ *     corners; at half a block it is a wall.
+ *
+ * THE HOURS ARE A REAL TABLE, WITH A CAPTION, A THEAD AND A COLGROUP.
+ * Ledger, Atlas, Forge and Meridian all set seven days and seven times as
+ * a table and none of them uses any of those three — so this is the one
+ * structure that marks the one piece of tabular data on the site up
+ * properly, rather than as rows in a box.
+ *
+ * TERRACOTTA AND MORTAR, because a bond wants the blocks to read as
+ * objects with gaps between them, and a near-white page makes the gap
+ * disappear. The mortar colour IS the page colour; the gap is the page
+ * showing through.
+ *
+ * MOBILE FIRST. On a phone a bond is one column — there is nothing to
+ * offset against — so the base rules are a stack and the offset arrives at
+ * the width that can hold two blocks side by side. Quarry set that order,
+ * and Harbor, Atlas, Orchard and Lantern all follow it.
+ *
+ * NO BACKTICKS IN ANY COMMENT INSIDE THIS TEMPLATE LITERAL. One ends the
+ * string early; eight times in this project now, twice of them on 20
+ * November.
+ */
+const KILN = {
+  key: 'kiln',
+  label: 'Kiln',
+  prefix: 'kiln-',
+  css: `:root{
+  --kl-ink:#241a16; --kl-dim:#6d5c54; --kl-mortar:#efe9e3; --kl-line:#d8cec5;
+  --kl-block:#fffdfb;
+  --kl-fired:#9c4722; --kl-fired-ink:#fff6f1;
+  --kl-ash:#3a2f2a; --kl-ash-ink:#f3ece7;
+  --kl-side:clamp(1.1rem,5vw,2.4rem);
+  --kl-course:clamp(1.6rem,4vw,2.4rem);
+  --kl-span:66rem;
+  /* HALF A BLOCK. The whole structure is this number: at 0 the wall is a
+     grid, and past 50% the second column leaves the page. */
+  --kl-bond:50%;
+  --kl-type:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--kl-mortar);color:var(--kl-ink);
+  font:17px/1.65 var(--kl-type);-webkit-font-smoothing:antialiased}
+h1,h2,h3{margin:0;line-height:1.2;letter-spacing:-.012em}
+h1{font-size:clamp(1.85rem,5.2vw,2.7rem);font-weight:800}
+h2{font-size:clamp(1.2rem,2.6vw,1.5rem);font-weight:800}
+h3{font-size:1.02rem;font-weight:700}
+p{margin:0 0 1rem}
+a{color:var(--kl-fired)}
+img{max-width:100%;display:block}
+.kiln-hop{position:absolute;left:-9999px}
+.kiln-hop:focus{left:1rem;top:1rem;background:var(--kl-fired);
+  color:var(--kl-fired-ink);padding:.6rem 1rem;z-index:99}
+
+.kiln-court{max-width:var(--kl-span);margin:0 auto;padding:0 var(--kl-side)}
+
+/* --- the rim ---------------------------------------------------------- */
+.kiln-rim{background:var(--kl-ash);color:var(--kl-ash-ink)}
+.kiln-rim a{color:inherit;text-decoration:none}
+.kiln-rim__line{display:flex;align-items:center;justify-content:space-between;
+  gap:1rem;padding-top:.8rem;padding-bottom:.8rem}
+.kiln-seal{display:inline-flex;align-items:center;min-width:0;font-weight:800}
+.kiln-seal img{max-height:40px;width:auto}
+.kiln-ring{font-weight:700;white-space:nowrap;text-align:right}
+.kiln-ring span{display:block;font-size:.69rem;font-weight:600;opacity:.7;
+  text-transform:uppercase;letter-spacing:.1em}
+.kiln-routes{background:#2f2621}
+.kiln-routes ul{display:flex;flex-wrap:wrap;gap:0 1.1rem;margin:0;
+  padding:.55rem 0;list-style:none;font-size:.92rem}
+.kiln-routes a{opacity:.84;display:inline-block;padding:.18rem 0}
+.kiln-routes a[aria-current=page]{opacity:1;box-shadow:inset 0 -2px 0 var(--kl-fired)}
+
+/* --- the masthead ----------------------------------------------------- */
+.kiln-lintel{background:var(--kl-fired);color:var(--kl-fired-ink);
+  padding:var(--kl-course) 0}
+.kiln-lintel p{margin:.8rem 0 0;max-width:44rem;opacity:.92}
+
+/* --- the face: the photograph ----------------------------------------- */
+.kiln-face{margin:0}
+.kiln-face img{width:100%;height:clamp(200px,36vw,360px);object-fit:cover}
+
+/* --- a slab: one section --------------------------------------------- */
+.kiln-slab{padding:var(--kl-course) 0 0}
+.kiln-slab:last-child{padding-bottom:var(--kl-course)}
+.kiln-slab__name{display:block;font-size:.73rem;font-weight:800;
+  text-transform:uppercase;letter-spacing:.15em;color:var(--kl-dim);
+  margin:0 0 .45rem}
+.kiln-slab h2{margin:0 0 1rem}
+.kiln-open{font-size:1.1rem}
+.kiln-said{color:var(--kl-dim);margin:0 0 1.3rem}
+.kiln-slab--ash{background:var(--kl-ash);color:var(--kl-ash-ink);
+  margin-top:var(--kl-course);padding-bottom:var(--kl-course)}
+.kiln-slab--ash a{color:#e9a583}
+.kiln-slab--ash .kiln-slab__name{color:#b6a79f}
+.kiln-slab--ash .kiln-said{color:#c7b9b1}
+
+/* --- the bond: the services ------------------------------------------- */
+.kiln-wall{list-style:none;margin:0;padding:0;display:grid;gap:.6rem}
+.kiln-brick{background:var(--kl-block);color:var(--kl-ink);
+  padding:1.05rem 1.1rem;border-left:4px solid var(--kl-fired)}
+.kiln-brick h3{margin:0 0 .25rem}
+.kiln-brick p{margin:0;color:var(--kl-dim);font-size:.95rem}
+.kiln-brick a{text-decoration:none}
+.kiln-brick a:hover{text-decoration:underline}
+
+/* --- the tally: the hours, as a real table ---------------------------- */
+.kiln-tally{width:100%;border-collapse:collapse;font-size:.96rem;
+  background:var(--kl-block)}
+.kiln-tally caption{text-align:left;font-size:.73rem;font-weight:800;
+  text-transform:uppercase;letter-spacing:.15em;color:var(--kl-dim);
+  padding:0 0 .5rem}
+.kiln-slab--ash .kiln-tally caption{color:#b6a79f}
+.kiln-tally thead th{font-size:.72rem;text-transform:uppercase;
+  letter-spacing:.12em;color:var(--kl-dim);text-align:left;
+  padding:.55rem .9rem;border-bottom:2px solid var(--kl-line)}
+.kiln-tally tbody th,.kiln-tally tbody td{padding:.45rem .9rem;text-align:left;
+  border-bottom:1px solid var(--kl-line)}
+.kiln-tally tbody th{font-weight:700}
+.kiln-tally tbody td{font-variant-numeric:tabular-nums}
+.kiln-note{color:var(--kl-dim);font-size:.9rem;margin:.8rem 0 0}
+.kiln-slab--ash .kiln-note{color:#c7b9b1}
+
+/* --- the scorch: the divider ------------------------------------------ */
+.kiln-scorch{background:var(--kl-ash);color:var(--kl-ash-ink);
+  margin:var(--kl-course) 0 0;padding:1.15rem 0;font-weight:700}
+.kiln-scorch p{margin:0}
+
+/* --- the ground, the order, the hearth -------------------------------- */
+.kiln-ground{border:0;width:100%;height:clamp(210px,38vw,340px);display:block}
+.kiln-post{font-style:normal;margin:0 0 1rem;line-height:1.6}
+.kiln-order label{display:block;font-weight:700;font-size:.89rem;margin:.9rem 0 .3rem}
+.kiln-order input,.kiln-order textarea{width:100%;padding:.6rem .7rem;
+  border:1px solid var(--kl-line);background:var(--kl-block);color:var(--kl-ink);
+  font:inherit}
+.kiln-order textarea{min-height:8rem;resize:vertical}
+.kiln-order button{margin-top:1rem;padding:.7rem 1.6rem;border:0;
+  background:var(--kl-fired);color:var(--kl-fired-ink);font:inherit;
+  font-weight:800;cursor:pointer}
+.kiln-hearth{background:var(--kl-ash);color:var(--kl-ash-ink);
+  margin-top:var(--kl-course);padding:var(--kl-course) 0 1.5rem}
+.kiln-hearth a{color:#e9a583}
+.kiln-hearth__set{display:grid;gap:1.5rem}
+.kiln-hearth h3{font-size:.73rem;text-transform:uppercase;letter-spacing:.15em;
+  color:#b6a79f;margin:0 0 .5rem}
+.kiln-hearth ul{list-style:none;margin:0;padding:0;display:grid;gap:.3rem;
+  font-size:.94rem}
+.kiln-marks{display:flex;gap:.7rem;margin:.9rem 0 0}
+.kiln-marks svg{width:19px;height:19px;fill:#b6a79f}
+.kiln-marks a:hover svg{fill:var(--kl-fired-ink)}
+.kiln-hearth__base{margin-top:1.5rem;padding-top:1rem;
+  border-top:1px solid rgba(255,255,255,.14);color:#a3948c;font-size:.85rem}
+.kiln-onward{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}
+.kiln-onward a{font-weight:700;text-decoration:none}
+.kiln-onward a:hover{text-decoration:underline}
+
+/* THE BOND ITSELF, AND IT IS FIVE COLUMNS FOR A REASON.
+   On a phone the wall is one column and there is nothing to offset
+   against, so this is where the bond appears.
+
+   FIVE TRACKS, BLOCKS SPANNING TWO. A row therefore holds two whole
+   blocks and one track of air, and that single track is the HALF BLOCK.
+   Pushing the third block to track 2 moves it to a new row and lands the
+   air at the start instead of the end:
+
+       row 1   [ block ][ block ]·
+       row 2   ·[ block ][ block ]
+       row 3   [ block ][ block ]·
+
+   which is a stretcher bond, laid the way a wall is.
+
+   THE OBVIOUS VERSION DOES NOT WORK AND IS WORTH RECORDING. Two equal
+   columns with a 50% left margin on alternate rows pushes the right-hand
+   block half a block off the page — so either it overflows, or the wall
+   clips it and the structure eats its own text. The air has to be IN the
+   grid, not past the end of it.
+
+   nth-child(4n+3) is the first block of every second row, written as a
+   formula because six blocks today is not a promise about six for ever. */
+@media (min-width:780px){
+  .kiln-wall{grid-template-columns:repeat(5,1fr);gap:.6rem}
+  .kiln-brick{grid-column:span 2}
+  .kiln-brick:nth-child(4n+3){grid-column:2 / span 2}
+  .kiln-hearth__set{grid-template-columns:2fr 1fr 1fr}
+  .kiln-onward{grid-auto-flow:column;justify-content:start;gap:2rem}
+}
+`,
+};
+
+/* PENNANT — the twelfth structure, and the first that sets its body in two
+ * columns.
+ *
+ * WHAT IT IS. An oversized display masthead across the full width, then the
+ * reading in TWO NARROW COLUMNS beneath it, the way a broadsheet sets a
+ * story under a headline. The services are a strip of angled tabs — flags
+ * on a line, each cut at the same slant.
+ *
+ * WHY THAT IS NOT ANY OF THE ELEVEN. Every one of them sets its prose in a
+ * single column: Harbor and Atlas put a fixed rail BESIDE the reading but
+ * the reading itself is one column; Meridian narrows that column and leaves
+ * the sides empty. This is the only structure where a paragraph can end at
+ * the bottom of the screen and carry on at the top.
+ *
+ *     COLUMNS ARE A READING SHAPE, NOT A PAGE SHAPE, and nothing else
+ *     here has one.
+ *
+ * TWO, NEVER THREE, AND ONLY WHEN THERE IS ROOM. Three columns at this
+ * measure is a newspaper and unreadable on a laptop. Below 900px it is one
+ * column, because a column that cannot hold eight words is a hyphenation
+ * machine.
+ *
+ * `column-fill: balance` IS THE DEFAULT AND IT IS WANTED. An unbalanced
+ * pair — one full column and one with three lines in it — reads as a
+ * mistake rather than as a layout.
+ *
+ * DIFFERENT TAGS, AND EACH FOR A REASON — Edwin, 20 November. Three
+ * elements no other structure uses, and all three earn their place
+ * BECAUSE of the narrow measure:
+ *
+ *   abbr   the opening-hours column is about twelve characters wide, so
+ *          the days are abbreviated with the full word in the title
+ *   wbr    a service name like garbage-disposal-repair has no space in it
+ *          and no break opportunity; in a narrow column it overflows
+ *   tfoot  the note under the hours is a footer row of that table
+ *
+ *     A TAG CHOSEN ONLY TO BE DIFFERENT IS WORSE MARKUP WEARING A
+ *     DISGUISE. These three are solutions to this layout's own problems.
+ *
+ * AND THE CLASS VOCABULARY IS A FLAG-MAKER'S: crest, badge, trail, banner,
+ * sheet, split, tabs, clock, streamer, locale, slip, anchor.
+ *
+ * NO BACKTICKS IN ANY COMMENT INSIDE THIS TEMPLATE LITERAL. One ends the
+ * string early; eight times in this project now.
+ */
+const PENNANT = {
+  key: 'pennant',
+  label: 'Pennant',
+  prefix: 'pennant-',
+  css: `:root{
+  --pn-ink:#15171c; --pn-soft:#5f6570; --pn-rule:#cfd4dc; --pn-page:#fcfcfd;
+  --pn-navy:#152a4a; --pn-navy-ink:#f2f6fc;
+  --pn-flag:#c0243a; --pn-flag-ink:#fff;
+  --pn-side:clamp(1.1rem,5vw,2.4rem);
+  --pn-gap:clamp(1.6rem,4vw,2.6rem);
+  --pn-hold:70rem;
+  /* THE SLANT ON EVERY TAB. The whole services strip is this number: at
+     0 they are rectangles like Beacon's tiles. */
+  --pn-cut:14px;
+  --pn-display:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--pn-page);color:var(--pn-ink);
+  font:16.5px/1.62 var(--pn-display);-webkit-font-smoothing:antialiased}
+h1,h2,h3{margin:0;line-height:1.08;letter-spacing:-.03em}
+/* 9vw DISPLAY TYPE IS THE ONE PLACE A LONG WORD IS CERTAIN TO OVERFLOW.
+   A business name is customer data and can be any single word at all;
+   at 5rem uppercase there is no measure that fits every one of them. */
+h1{font-size:clamp(2.4rem,9vw,5rem);font-weight:850;text-transform:uppercase;
+  overflow-wrap:break-word}
+h2{font-size:clamp(1.15rem,2.4vw,1.45rem);font-weight:800;letter-spacing:-.015em}
+h3{font-size:.98rem;font-weight:800}
+p{margin:0 0 .95rem}
+a{color:var(--pn-flag)}
+img{max-width:100%;display:block}
+.pennant-leap{position:absolute;left:-9999px}
+.pennant-leap:focus{left:1rem;top:1rem;background:var(--pn-flag);
+  color:var(--pn-flag-ink);padding:.6rem 1rem;z-index:99}
+
+.pennant-sheet{max-width:var(--pn-hold);margin:0 auto;padding:0 var(--pn-side)}
+
+/* --- the crest -------------------------------------------------------- */
+.pennant-crest{background:var(--pn-navy);color:var(--pn-navy-ink)}
+.pennant-crest a{color:inherit;text-decoration:none}
+.pennant-crest__line{display:flex;align-items:center;justify-content:space-between;
+  gap:1rem;padding-top:.75rem;padding-bottom:.75rem}
+.pennant-badge{display:inline-flex;align-items:center;min-width:0;font-weight:850;
+  letter-spacing:-.01em}
+.pennant-badge img{max-height:38px;width:auto}
+.pennant-call{font-weight:800;white-space:nowrap;text-align:right}
+.pennant-call span{display:block;font-size:.67rem;font-weight:600;opacity:.72;
+  text-transform:uppercase;letter-spacing:.11em}
+.pennant-trail{border-top:1px solid rgba(255,255,255,.15)}
+.pennant-trail ul{display:flex;flex-wrap:wrap;gap:0 1.05rem;margin:0;
+  padding:.5rem 0;list-style:none;font-size:.88rem}
+.pennant-trail a{opacity:.82;display:inline-block;padding:.16rem 0}
+.pennant-trail a[aria-current=page]{opacity:1;box-shadow:inset 0 -2px 0 var(--pn-flag)}
+
+/* --- the banner: the poster masthead ---------------------------------- */
+.pennant-banner{padding:var(--pn-gap) 0 1.1rem;border-bottom:3px solid var(--pn-ink)}
+.pennant-banner p{font-size:1.02rem;color:var(--pn-soft);margin:.9rem 0 0;
+  max-width:42rem}
+
+/* --- the shot: the photograph ----------------------------------------- */
+.pennant-shot{margin:0}
+.pennant-shot img{width:100%;height:clamp(190px,34vw,340px);object-fit:cover}
+
+/* --- a split: one section, set in columns ----------------------------- */
+.pennant-split{padding:var(--pn-gap) 0 0}
+.pennant-split__kicker{display:block;font-size:.7rem;font-weight:850;
+  text-transform:uppercase;letter-spacing:.17em;color:var(--pn-flag);
+  margin:0 0 .4rem}
+.pennant-split h2{margin:0 0 .9rem}
+.pennant-lead{font-size:1.06rem}
+/* ⚠ THE ONE-COLUMN FLOW NEEDS A MEASURE, AND I NEARLY SHIPPED IT WITHOUT
+   ONE — 20 November, found at 880px, which is the width this structure is
+   least likely to be looked at and most likely to be wrong at.
+
+   The two columns arrive at 900px. Below that the flow is a single column
+   with nothing holding it, so between about 760px and 900px it ran the
+   full sheet: lines of a hundred and ten characters, which is twice a
+   readable measure and the exact fault this layout exists to avoid.
+
+       A BREAKPOINT THAT TURNS A FEATURE ON DOES NOT SET THE RULES FOR
+       THE SIDE IT IS OFF ON. Somebody still has to.
+
+   38rem is the measure, and the media query below lifts it the moment
+   there are two columns to divide instead. */
+.pennant-flow{max-width:38rem}
+/* THE STORY'S OWN SUB-HEADINGS, which live INSIDE the columns — unlike the
+   section heading above, which does not. See prose() in pages.js.
+
+   TWO CLASSES IN THE SELECTOR, NOT ONE, AND THAT IS THE WHOLE POINT. The
+   rule directly above is .pennant-split h2 at (0,1,1), and it sets a
+   SHORTHAND margin — which is four properties, one of them the margin-top
+   this heading needs. .pennant-subhead on its own is (0,1,0) and loses to
+   it silently, leaving every sub-heading jammed against the paragraph
+   before it.
+
+   LANTERN SHIPPED EXACTLY THIS BUG and a screenshot is what found it:
+   .lantern-first at (0,1,0) under :first-of-type at (0,1,1).
+
+   break-after:avoid IS THE ONE DECLARATION THIS HEADING CANNOT DO
+   WITHOUT. A sub-heading at the foot of column one with its paragraph at
+   the top of column two is the single thing a two-column setting must
+   never do. */
+.pennant-flow .pennant-subhead{margin:1.7rem 0 .5rem;break-after:avoid;
+  break-inside:avoid;font-size:1.02rem}
+/* AND NO SINGLE LINE LEFT BEHIND AT A COLUMN BREAK. Two lines minimum at
+   the foot of one column and at the head of the next; one stranded line
+   reads as a mistake here in a way it never does down a single column. */
+.pennant-flow p{orphans:2;widows:2}
+.pennant-aside{color:var(--pn-soft);margin:0 0 1.1rem;max-width:42rem}
+.pennant-split--navy{background:var(--pn-navy);color:var(--pn-navy-ink);
+  margin-top:var(--pn-gap);padding-bottom:var(--pn-gap)}
+.pennant-split--navy a{color:#ff9aa8}
+.pennant-split--navy .pennant-split__kicker{color:#ff9aa8}
+.pennant-split--navy .pennant-aside{color:#b9c4d4}
+
+/* --- the tabs: the services, cut on a slant --------------------------- */
+.pennant-tabs{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}
+.pennant-tab{background:var(--pn-navy);color:var(--pn-navy-ink);
+  padding:.85rem 1.4rem .85rem 1rem;
+  clip-path:polygon(0 0,100% 0,calc(100% - var(--pn-cut)) 100%,0 100%)}
+.pennant-split--navy .pennant-tab{background:#0d1d36}
+/* THE CASE <wbr> CANNOT HELP WITH. It gives a hyphenated name somewhere to
+   break; a single long unhyphenated word has nowhere at all, and in a
+   290-pixel column it walks out of its tab and over the one beside it.
+   The two together are what the narrow measure needs — see breakable() in
+   chrome.js, whose note used to claim the tag was the whole answer. */
+.pennant-tab h3{margin:0;overflow-wrap:break-word}
+.pennant-tab a{color:inherit;text-decoration:none}
+.pennant-tab a:hover{text-decoration:underline}
+.pennant-tab p{margin:.2rem 0 0;font-size:.9rem;color:#b9c4d4}
+
+/* --- the clock: the hours --------------------------------------------- */
+/* ⚠ CAPPED, AND EVERY OTHER STRUCTURE IS RIGHT NOT TO CAP ITS OWN.
+   Eleven layouts set the hours inside a card, a column or a rail that is
+   already narrow, so width:100% means 30-odd rem. Pennant has no card: a
+   non-flow block sits directly on the sheet, which is 70rem.
+
+   width:100% OF 70rem PUT "Mon" AND "7:00 AM" 1100 PIXELS APART, with a
+   hairline between them and nothing else on the line. A table of two
+   columns is unreadable at that span — the eye cannot carry a row across
+   it, which is the whole reason ledgers are ruled.
+
+   FOUND BY MEASURING A TEXT INPUT, not by reading the rule: the same
+   100% in .pennant-slip gave a 1043-pixel-wide Your name field. The two
+   faults are one fault, and this is half of its fix. */
+.pennant-clock{width:100%;max-width:30rem;border-collapse:collapse;font-size:.93rem}
+.pennant-clock th,.pennant-clock td{padding:.34rem 0;text-align:left;
+  border-bottom:1px solid var(--pn-rule)}
+.pennant-clock td{text-align:right;font-variant-numeric:tabular-nums}
+.pennant-clock th{font-weight:800}
+.pennant-clock abbr{text-decoration:none;border:0}
+.pennant-clock tfoot td{text-align:left;border:0;padding-top:.7rem;
+  color:var(--pn-soft);font-size:.86rem}
+.pennant-split--navy .pennant-clock th,
+.pennant-split--navy .pennant-clock td{border-color:rgba(255,255,255,.2)}
+.pennant-split--navy .pennant-clock tfoot td{color:#b9c4d4}
+
+/* --- the streamer: the divider ---------------------------------------- */
+.pennant-streamer{background:var(--pn-flag);color:var(--pn-flag-ink);
+  margin:var(--pn-gap) 0 0;padding:1rem 0;font-weight:800;
+  text-transform:uppercase;letter-spacing:.04em;font-size:.95rem}
+.pennant-streamer p{margin:0}
+
+/* --- the locale, the slip, the anchor --------------------------------- */
+.pennant-locale{border:0;width:100%;height:clamp(200px,36vw,320px);display:block}
+.pennant-post{font-style:normal;margin:0 0 .9rem;line-height:1.55}
+/* THE OTHER HALF OF THE SAME FAULT — see .pennant-clock above. The form
+   is deliberately NOT in the column flow (a column rule through a form
+   puts the Send button in a different column from the field above it),
+   and without the flow nothing was holding it in. A coupon is narrow in
+   every newspaper there has ever been. */
+.pennant-slip{max-width:32rem}
+.pennant-slip label{display:block;font-weight:800;font-size:.85rem;margin:.8rem 0 .25rem}
+.pennant-slip input,.pennant-slip textarea{width:100%;padding:.58rem .65rem;
+  border:1px solid var(--pn-rule);background:#fff;color:var(--pn-ink);font:inherit}
+.pennant-slip textarea{min-height:7.5rem;resize:vertical}
+.pennant-slip button{margin-top:1rem;padding:.68rem 1.6rem;border:0;
+  background:var(--pn-flag);color:var(--pn-flag-ink);font:inherit;font-weight:850;
+  text-transform:uppercase;letter-spacing:.05em;cursor:pointer}
+.pennant-anchor{background:var(--pn-navy);color:var(--pn-navy-ink);
+  margin-top:var(--pn-gap);padding:var(--pn-gap) 0 1.4rem}
+.pennant-anchor a{color:#ff9aa8}
+.pennant-anchor__set{display:grid;gap:1.4rem}
+.pennant-anchor h3{font-size:.7rem;text-transform:uppercase;letter-spacing:.16em;
+  color:#9fb0c6;margin:0 0 .45rem}
+.pennant-anchor ul{list-style:none;margin:0;padding:0;display:grid;gap:.28rem;
+  font-size:.92rem}
+.pennant-marks{display:flex;gap:.7rem;margin:.85rem 0 0}
+.pennant-marks svg{width:19px;height:19px;fill:#9fb0c6}
+.pennant-marks a:hover svg{fill:var(--pn-flag-ink)}
+.pennant-anchor__fine{margin-top:1.4rem;padding-top:.9rem;
+  border-top:1px solid rgba(255,255,255,.15);color:#8da0b8;font-size:.83rem}
+.pennant-onward{list-style:none;margin:0;padding:0;display:grid;gap:.45rem}
+.pennant-onward a{font-weight:800;text-decoration:none}
+.pennant-onward a:hover{text-decoration:underline}
+
+/* THE TWO COLUMNS, AND THEY NEED ROOM TO EXIST.
+   Below this width a column cannot hold eight words and becomes a
+   hyphenation machine, so the base rules are one column and the pair
+   arrives here. That is the order Quarry set and five structures since
+   have followed.
+
+   THE HEADING AND THE KICKER STAY FULL WIDTH. A heading inside the column
+   flow would be stranded at the bottom of column one with its paragraph
+   at the top of column two, which is the one thing a two-column setting
+   must never do. */
+@media (min-width:900px){
+  .pennant-flow{max-width:none;column-count:2;column-gap:var(--pn-gap);
+    column-rule:1px solid var(--pn-rule)}
+  .pennant-split--navy .pennant-flow{column-rule-color:rgba(255,255,255,.2)}
+  .pennant-flow > :first-child{margin-top:0}
+  .pennant-tabs{grid-template-columns:repeat(3,1fr);gap:.55rem}
+  .pennant-anchor__set{grid-template-columns:2fr 1fr 1fr}
+  .pennant-onward{grid-auto-flow:column;justify-content:start;gap:2rem}
+}
+`,
+};
+
 /**
  * The structures, by key.
  *
@@ -1845,11 +2966,2037 @@ img{max-width:100%;display:block}
  * require cycle. structures.js joins the two halves and is the only file
  * that knows about both.
  */
+/* CASCADE — the thirteenth structure, and the first that descends.
+ *
+ * WHAT IT IS. The sections are panels on a flight of steps: each one starts
+ * further from the left than the one above it and is pulled UP so its top
+ * edge overlaps the bottom of the panel before it. A spine runs down the
+ * left of the whole page and the steps hang off it. The services are the
+ * same move again, six of them.
+ *
+ * WHY THAT IS NOT ANY OF THE TWELVE. The shapes are taken and I checked
+ * them rather than assuming:
+ *
+ *   ledger, beacon, anvil, quarry   full-width bands, one under the next
+ *   harbor                          a fixed rail down one side
+ *   atlas                           headings in the left margin, beside
+ *   orchard                         alternating sides, a zigzag
+ *   forge                           bands whose unit is the band
+ *   lantern                         panels stepping down OVER a photograph
+ *   meridian                        a narrow centred column, sides empty
+ *   kiln                            a brickwork bond
+ *   pennant                         a masthead over two columns
+ *
+ * ⚠ LANTERN IS THE CLOSE ONE AND THE DIFFERENCE IS REAL. Lantern's panels
+ * step down over a single photograph that fills the top of the page; the
+ * step is a way of laying text on a picture, and the panels do not overlap
+ * each other. Here there is no photograph underneath, the whole page
+ * descends rather than the first screen, and the panels DO overlap — the
+ * stack reads as cards dealt down and to the right.
+ *
+ *     A SHAPE THAT IS ONLY A SHAPE ON THE FIRST SCREEN IS A HERO
+ *     TREATMENT. THIS ONE IS THE PAGE.
+ *
+ * THE INDENT STOPS AT FOUR STEPS. A step per section with no cap puts the
+ * last section off the right of a 70rem hold, and the obvious fix — making
+ * the step smaller — makes the first four invisible. So the stair climbs
+ * four and then runs straight, which is what a real flight does when it
+ * reaches a landing.
+ *
+ * MOBILE FIRST, AND HERE THAT MEANS THE STAIR IS A DESKTOP IDEA. Below
+ * 860px every panel is flush left and the overlap is gone: an indent of
+ * four steps on a 390px screen is a 90-pixel column of text. The spine
+ * stays, because it is the thing that says these panels belong to one
+ * flight, and it costs two pixels.
+ *
+ * DIFFERENT TAGS, AND ONLY TWO, WHICH IS WHAT THIS LAYOUT ACTUALLY NEEDS —
+ * Edwin, 20 November:
+ *
+ *   fieldset  the contact form is two groups, who you are and what is
+ *             happening, and twelve structures ship it as a flat run of
+ *             labels
+ *   legend    the name of each of those groups, which is what a legend is
+ *             for and what a heading inside a form is not
+ *
+ *     PENNANT CLAIMED THREE AND ONE OF THEM WAS DECORATION. Its <wbr>
+ *     was justified from the SLUG, which the template never prints. Two
+ *     tags that are genuinely the right markup beat three where one is
+ *     an alibi.
+ *
+ * AND THE CLASS VOCABULARY IS A WATERCOURSE'S: brink, spill, step, tread,
+ * riser, flight, landing, pool, basin, sill, runnel, verge.
+ *
+ * THE ACCENT IS A TEAL-CYAN NOBODY ELSE HAS. Ledger's teal is #0f5c5c and
+ * nearly black beside it; this is #0b7a8c, which carries white at 5.0:1
+ * and is therefore allowed to be the wordmark tile — the question Lantern's
+ * gold failed.
+ *
+ * NO BACKTICKS IN ANY COMMENT INSIDE THIS TEMPLATE LITERAL. One ends the
+ * string early; eight times in this project now, twice on 20 November.
+ */
+const CASCADE = {
+  key: 'cascade',
+  label: 'Cascade',
+  prefix: 'cascade-',
+  css: `:root{
+  --cd-ink:#17242a; --cd-soft:#5a6b73; --cd-rule:#d2dadd; --cd-page:#f5f6f5;
+  --cd-card:#ffffff;
+  --cd-deep:#14323a; --cd-deep-ink:#eaf4f6;
+  --cd-flow:#0b7a8c; --cd-flow-ink:#ffffff;
+  --cd-side:clamp(1.1rem,5vw,2.2rem);
+  --cd-gap:clamp(1.5rem,4vw,2.4rem);
+  --cd-hold:68rem;
+  /* ONE STEP. The whole stair is this number: at 0 it is a stack of
+     cards and nothing else in the file has to change. */
+  --cd-step:2.6rem;
+  /* HOW FAR EACH PANEL RIDES UP OVER THE ONE ABOVE IT. The overlap is
+     what makes it a cascade rather than an indented list. */
+  --cd-lap:.9rem;
+  --cd-face:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cd-page);color:var(--cd-ink);
+  font:16.5px/1.65 var(--cd-face);-webkit-font-smoothing:antialiased}
+h1,h2,h3{margin:0;line-height:1.14;letter-spacing:-.02em}
+h1{font-size:clamp(1.9rem,5.2vw,3.1rem);font-weight:800;overflow-wrap:break-word}
+h2{font-size:clamp(1.15rem,2.3vw,1.5rem);font-weight:750}
+h3{font-size:1rem;font-weight:750}
+p{margin:0 0 .9rem}
+a{color:var(--cd-flow)}
+img{max-width:100%;display:block}
+.cascade-skip{position:absolute;left:-9999px}
+.cascade-skip:focus{left:1rem;top:1rem;background:var(--cd-flow);
+  color:var(--cd-flow-ink);padding:.6rem 1rem;z-index:99}
+
+.cascade-hold{max-width:var(--cd-hold);margin:0 auto;padding:0 var(--cd-side)}
+
+/* --- the brink: the header ------------------------------------------- */
+.cascade-brink{background:var(--cd-deep);color:var(--cd-deep-ink)}
+.cascade-brink a{color:inherit;text-decoration:none}
+/* ⚠ padding-top AND padding-bottom, NOT THE SHORTHAND. This element
+   carries two classes: the one that sets the page gutter, and this one.
+   A padding shorthand here resets the horizontal padding to zero and the
+   name and number end up flush against both edges of a phone. Found on
+   21 November on ten of the eighteen at 390px; the eight that were right
+   were right by accident of naming. */
+.cascade-brink__line{display:flex;align-items:center;justify-content:space-between;
+  gap:1rem;padding-top:.8rem;padding-bottom:.8rem}
+.cascade-sill{display:inline-flex;align-items:center;min-width:0;font-weight:800}
+.cascade-sill img{max-height:40px;width:auto}
+.cascade-ring{font-weight:750;white-space:nowrap;text-align:right;line-height:1.25}
+.cascade-ring span{display:block;font-size:.66rem;font-weight:600;opacity:.75;
+  text-transform:uppercase;letter-spacing:.12em}
+.cascade-runnel{border-top:1px solid rgba(255,255,255,.14)}
+.cascade-runnel ul{display:flex;flex-wrap:wrap;gap:0 1.1rem;margin:0;
+  padding:.5rem 0;list-style:none;font-size:.89rem}
+.cascade-runnel a{opacity:.8;display:inline-block;padding:.18rem 0}
+.cascade-runnel a[aria-current=page]{opacity:1;box-shadow:inset 0 -2px 0 var(--cd-flow)}
+
+/* --- the spill: the page heading -------------------------------------- */
+.cascade-spill{padding:var(--cd-gap) 0 1rem}
+.cascade-spill p{font-size:1.05rem;color:var(--cd-soft);margin:.8rem 0 0;
+  max-width:40rem}
+
+/* --- the pool: the photograph ----------------------------------------- */
+.cascade-pool{margin:0}
+.cascade-pool img{width:100%;height:clamp(190px,32vw,330px);object-fit:cover}
+
+/* --- the flight: the stair everything hangs off ----------------------- */
+/* THE SPINE. Drawn once for the whole flight, not per panel, because a
+   line drawn per panel restarts at every gap and reads as a column of
+   dashes rather than one descent.
+
+   ⚠ IT IS ON THE HOLD, NOT ON THE FLIGHT, and it was on the flight until
+   a screenshot was MEASURED. The flight is full-bleed, so left:0 on it put
+   the spine against the window edge — 144 pixels from the first panel on a
+   1280 screen, which is not a thing steps hang off, it is a hairline
+   somebody left at the side of the page.
+
+       LOOKING WOULD NOT HAVE CAUGHT THIS ONE. #d2dadd on #f5f6f5 at the
+       extreme left of a screenshot is invisible either way. What said it
+       was wrong was reading back left:0px and putting it beside the
+       panel's 144.
+
+   The hold carries the side padding, so var(--cd-side) is exactly the
+   panel edge; a shade inside that puts the line in the gutter where the
+   steps can hang off it. */
+.cascade-flight{padding:var(--cd-gap) 0 0}
+.cascade-flight .cascade-hold{position:relative}
+.cascade-flight .cascade-hold::before{content:"";position:absolute;
+  left:calc(var(--cd-side) - .7rem);top:0;bottom:0;
+  width:2px;background:var(--cd-rule)}
+
+/* --- a step: one section --------------------------------------------- */
+.cascade-step{position:relative;background:var(--cd-card);
+  border:1px solid var(--cd-rule);border-left:3px solid var(--cd-flow);
+  padding:1.3rem 1.4rem;margin:0 0 var(--cd-gap)}
+.cascade-tread{display:block;font-size:.69rem;font-weight:800;
+  text-transform:uppercase;letter-spacing:.16em;color:var(--cd-flow);
+  margin:0 0 .35rem}
+.cascade-step h2{margin:0 0 .8rem}
+.cascade-open{font-size:1.05rem}
+.cascade-note{color:var(--cd-soft);margin:0 0 1rem;max-width:40rem}
+/* A PLATE IS A STEP WITH NO PADDING — the photograph fills the panel. */
+.cascade-step--plate{padding:0;overflow:hidden}
+.cascade-step--plate figure{margin:0}
+.cascade-step--deep{background:var(--cd-deep);color:var(--cd-deep-ink);
+  border-color:var(--cd-deep);border-left-color:var(--cd-flow)}
+.cascade-step--deep a{color:#7fd4e2}
+.cascade-step--deep .cascade-tread{color:#7fd4e2}
+.cascade-step--deep .cascade-note{color:#afc6cc}
+
+/* --- the risers: the services, the same move six times ---------------- */
+.cascade-risers{list-style:none;margin:0;padding:0}
+.cascade-riser{background:var(--cd-card);border:1px solid var(--cd-rule);
+  border-left:3px solid var(--cd-flow);padding:.85rem 1rem;margin:0 0 .5rem}
+.cascade-step--deep .cascade-riser{background:#0d2830;border-color:#1d4650}
+.cascade-riser h3{margin:0;overflow-wrap:break-word}
+.cascade-riser a{text-decoration:none}
+.cascade-riser a:hover{text-decoration:underline}
+.cascade-riser p{margin:.2rem 0 0;font-size:.9rem;color:var(--cd-soft)}
+.cascade-step--deep .cascade-riser p{color:#afc6cc}
+
+/* --- the basin: the hours -------------------------------------------- */
+.cascade-basin{width:100%;max-width:30rem;border-collapse:collapse;font-size:.93rem}
+.cascade-basin th,.cascade-basin td{padding:.36rem 0;text-align:left;
+  border-bottom:1px solid var(--cd-rule)}
+.cascade-basin td{text-align:right;font-variant-numeric:tabular-nums}
+.cascade-basin th{font-weight:750}
+.cascade-basin__note{margin:.7rem 0 0;color:var(--cd-soft);font-size:.86rem;
+  max-width:30rem}
+.cascade-step--deep .cascade-basin th,
+.cascade-step--deep .cascade-basin td{border-color:#1d4650}
+.cascade-step--deep .cascade-basin__note{color:#afc6cc}
+
+/* --- the verge: the divider ------------------------------------------ */
+.cascade-verge{background:var(--cd-flow);color:var(--cd-flow-ink);
+  margin:0 0 var(--cd-gap);padding:.85rem 1.1rem;font-weight:750;
+  border-left:3px solid var(--cd-deep)}
+.cascade-verge p{margin:0}
+
+/* --- the landing, the slip, the foot ---------------------------------- */
+.cascade-map{border:0;width:100%;height:clamp(200px,34vw,310px);display:block}
+.cascade-post{font-style:normal;margin:0 0 .9rem;line-height:1.55}
+/* THE TWO TAGS NO OTHER STRUCTURE USES. A fieldset carries a default
+   border, padding and margin that no layout here wants; they are cleared
+   deliberately rather than by accident, and the legend keeps the grouping
+   for anyone not looking at the screen. */
+.cascade-slip fieldset{border:0;margin:0 0 1.1rem;padding:0;min-width:0}
+.cascade-slip legend{padding:0;font-weight:800;font-size:.8rem;
+  text-transform:uppercase;letter-spacing:.12em;color:var(--cd-soft)}
+.cascade-slip{max-width:32rem}
+.cascade-slip label{display:block;font-weight:750;font-size:.85rem;margin:.7rem 0 .25rem}
+.cascade-slip input,.cascade-slip textarea{width:100%;padding:.58rem .65rem;
+  border:1px solid var(--cd-rule);background:#fff;color:var(--cd-ink);font:inherit}
+.cascade-slip textarea{min-height:7.5rem;resize:vertical}
+.cascade-slip button{margin-top:1rem;padding:.68rem 1.6rem;border:0;
+  background:var(--cd-flow);color:var(--cd-flow-ink);font:inherit;font-weight:800;
+  cursor:pointer}
+.cascade-foot{background:var(--cd-deep);color:var(--cd-deep-ink);
+  margin-top:var(--cd-gap);padding:var(--cd-gap) 0 1.3rem}
+.cascade-foot a{color:#7fd4e2}
+.cascade-foot__set{display:grid;gap:1.3rem}
+.cascade-foot h3{font-size:.69rem;text-transform:uppercase;letter-spacing:.15em;
+  color:#8fb0b8;margin:0 0 .45rem}
+.cascade-foot ul{list-style:none;margin:0;padding:0;display:grid;gap:.28rem;
+  font-size:.92rem}
+.cascade-marks{display:flex;gap:.7rem;margin:.85rem 0 0}
+.cascade-marks svg{width:19px;height:19px;fill:#8fb0b8}
+.cascade-marks a:hover svg{fill:var(--cd-deep-ink)}
+.cascade-foot__fine{margin-top:1.3rem;padding-top:.9rem;
+  border-top:1px solid rgba(255,255,255,.14);color:#80a0a8;font-size:.83rem}
+.cascade-onward{list-style:none;margin:0;padding:0;display:grid;gap:.45rem}
+.cascade-onward a{font-weight:750;text-decoration:none}
+.cascade-onward a:hover{text-decoration:underline}
+
+/* THE STAIR ITSELF, AND IT NEEDS ROOM TO BE ONE.
+   Below this width every panel is flush left and there is no overlap: four
+   steps of indent on a 390px screen leaves a 90-pixel column, which is a
+   hyphenation machine rather than a layout. The base rules above are that
+   phone, and the descent arrives here. That is the order Quarry set and
+   every structure since has followed.
+
+   ⚠ nth-of-type, NOT nth-child, AND THAT IS THE WHOLE STAIR.
+
+   The first version counted children, and a verge is a child. So the two
+   landings took places two and four on the flight and the panels counted
+   past them: About sat at 0, Services at 2, Hours at 4 and Address at 4.
+   Three panels, and the flight had already run out of stair — half the
+   treads never used and the cap reached early enough to look like a rule
+   that gave up.
+
+       chrome.js SAID "the steps count past it" AND NOTHING MADE THAT
+       TRUE. A comment describing behaviour the selector does not have
+       is the most expensive kind of wrong, because it stops the next
+       person checking.
+
+   A step is a <section> and a verge is a <div>, so nth-of-type counts the
+   panels and skips the landings — which is what the comment claimed all
+   along, now said by the selector instead.
+
+   THE CAP IS FOUR TREADS. Pages here carry four to six panels; without a
+   cap the last one walks off the hold, and a smaller step to fit them all
+   makes the first four invisible. A real flight reaches a landing.
+
+   AND THE LAP IS A NEGATIVE MARGIN, WHICH THE FIRST VERSION WAS NOT. It
+   said calc(gap - lap), which is a SMALLER GAP: measured at +16px between
+   the last two panels, so nothing overlapped anything and the one word in
+   the structure's name was the one thing it did not do. A transform would
+   be no better — it leaves the space behind it, so the overlap would be a
+   lie told to the eye only.
+
+   THE LAP IS SMALLER THAN THE PANEL'S BOTTOM PADDING, 0.9 against 1.3, so
+   the panel riding up covers white space and never a line of type. */
+@media (min-width:860px){
+  .cascade-step{margin-bottom:0}
+  .cascade-step:nth-of-type(2){margin-left:var(--cd-step)}
+  .cascade-step:nth-of-type(3){margin-left:calc(var(--cd-step) * 2)}
+  .cascade-step:nth-of-type(4){margin-left:calc(var(--cd-step) * 3)}
+  .cascade-step:nth-of-type(n+5){margin-left:calc(var(--cd-step) * 4)}
+  /* THE OVERLAP, and only between two panels. A panel riding up over a
+     thin band of teal would cover most of it. */
+  .cascade-step + .cascade-step{margin-top:calc(var(--cd-lap) * -1);
+    box-shadow:0 -3px 10px rgba(23,36,42,.07)}
+  .cascade-verge{margin:var(--cd-gap) 0;margin-left:calc(var(--cd-step) * 2)}
+  .cascade-risers{display:grid;grid-template-columns:repeat(2,1fr);gap:.55rem}
+  .cascade-foot__set{grid-template-columns:2fr 1fr 1fr}
+  .cascade-onward{grid-auto-flow:column;justify-content:start;gap:2rem}
+}
+`,
+};
+
+/* COMPASS — the fourteenth structure, and the first whose headings are not
+ * horizontal.
+ *
+ * WHAT IT IS. Every section is a two-column grid: a narrow gutter on the
+ * left holding the section's label set VERTICALLY, and the content beside
+ * it with the full measure to itself. No heading sits above anything.
+ *
+ * ⚠ ATLAS IS THE CLOSE ONE AND THE DIFFERENCE IS A MEASUREMENT. Atlas also
+ * puts its headings beside the prose rather than above it — and spends a
+ * whole column of the page on them, so the reading is squeezed into what
+ * is left. This spends 2.6rem. The label still names every section down one
+ * edge, and the prose keeps the width.
+ *
+ *     SAME GOAL, A TENTH OF THE PAGE. That is a different structure, not
+ *     a different palette.
+ *
+ * AND THE OTHER TWELVE ARE NOT THIS EITHER — checked rather than assumed:
+ *
+ *   ledger, beacon, anvil, quarry   full-width bands, heading on top
+ *   harbor                          a fixed rail of contact details
+ *   orchard                         alternating sides, a zigzag
+ *   forge                           bands whose unit is the band
+ *   lantern                         panels stepping over a photograph
+ *   meridian                        a narrow centred column, sides empty
+ *   kiln                            a brickwork bond
+ *   pennant                         a masthead over two columns
+ *   cascade                         a descending stair, panels overlapping
+ *
+ * MOBILE FIRST, AND HERE THAT MEANS THE ROTATION IS THE DESKTOP IDEA. A
+ * 2.6rem gutter on a 390px screen is a seventh of the width spent on a
+ * label, and vertical type in a short column wraps into two vertical lines,
+ * which is unreadable in a way horizontal text never is. So the base rules
+ * put the label flat above its section, as a small kicker, and the gutter
+ * arrives at 820px.
+ *
+ *     THE BASE IS NOT A DEGRADED VERSION. It is the version most people
+ *     will see, and it has to be the one that was designed.
+ *
+ * ONE TAG, AND IT IS <dfn> — Edwin, 20 November, and one honestly earned
+ * beats three where two are decoration.
+ *
+ *   dfn   the services list is a <dl>: each name is the defining instance
+ *         of that term on the page and the line beside it is its
+ *         definition, which is exactly what dfn-inside-dt-with-dd is for
+ *
+ *     PENNANT CLAIMED THREE AND ONE WAS AN ALIBI. Its <wbr> was argued
+ *     from the slug, a field the template never prints. The free tags
+ *     left after thirteen structures are mark, data, dfn, q and
+ *     blockquote — and q and blockquote need a quotation this product
+ *     will not invent, while mark and data have no job on a trade page.
+ *     So Compass claims one and says so, rather than finding a use for
+ *     <mark> and calling it variety.
+ *
+ * AND THE CLASS VOCABULARY IS A CHART-MAKER'S: rose, needle, card, point,
+ * rhumb, waypoint, cardinal, lodestone, swing, fix.
+ *
+ * THE ACCENT IS A PLUM NOBODY ELSE HAS. Thirteen structures have used
+ * teals, navies, greens, ambers, rusts and a flag red; purple is the one
+ * family untouched. #6b2d5c carries white at 9.7:1, so it can be the
+ * wordmark tile without the argument Lantern's gold lost.
+ *
+ * NO BACKTICKS IN ANY COMMENT INSIDE THIS TEMPLATE LITERAL. One ends the
+ * string early; eight times in this project now.
+ */
+const COMPASS = {
+  key: 'compass',
+  label: 'Compass',
+  prefix: 'compass-',
+  css: `:root{
+  --cp-ink:#231f2e; --cp-soft:#645c74; --cp-rule:#ded6dd; --cp-page:#faf7f4;
+  --cp-card:#ffffff;
+  --cp-deep:#2a1f33; --cp-deep-ink:#f6eef4;
+  --cp-plum:#6b2d5c; --cp-plum-ink:#ffffff;
+  --cp-side:clamp(1.1rem,5vw,2.2rem);
+  --cp-gap:clamp(1.6rem,4vw,2.6rem);
+  --cp-hold:66rem;
+  /* THE GUTTER. The whole structure is this number: at 0 the label has
+     nowhere to stand and every section becomes a band. */
+  --cp-gutter:2.6rem;
+  --cp-face:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cp-page);color:var(--cp-ink);
+  font:16.5px/1.66 var(--cp-face);-webkit-font-smoothing:antialiased}
+h1,h2,h3{margin:0;line-height:1.16;letter-spacing:-.02em}
+h1{font-size:clamp(1.9rem,5vw,3rem);font-weight:800;overflow-wrap:break-word}
+h2{font-size:clamp(1.1rem,2.2vw,1.4rem);font-weight:750}
+h3{font-size:1rem;font-weight:750}
+p{margin:0 0 .9rem}
+a{color:var(--cp-plum)}
+img{max-width:100%;display:block}
+.compass-jump{position:absolute;left:-9999px}
+.compass-jump:focus{left:1rem;top:1rem;background:var(--cp-plum);
+  color:var(--cp-plum-ink);padding:.6rem 1rem;z-index:99}
+
+.compass-hold{max-width:var(--cp-hold);margin:0 auto;padding:0 var(--cp-side)}
+
+/* --- the rose: the header -------------------------------------------- */
+.compass-rose{background:var(--cp-deep);color:var(--cp-deep-ink)}
+.compass-rose a{color:inherit;text-decoration:none}
+.compass-rose__line{display:flex;align-items:center;justify-content:space-between;
+  gap:1rem;padding-top:.8rem;padding-bottom:.8rem}
+.compass-lodestone{display:inline-flex;align-items:center;min-width:0;font-weight:800}
+.compass-lodestone img{max-height:40px;width:auto}
+.compass-fix{font-weight:750;white-space:nowrap;text-align:right;line-height:1.25}
+.compass-fix span{display:block;font-size:.66rem;font-weight:600;opacity:.75;
+  text-transform:uppercase;letter-spacing:.12em}
+.compass-rhumb{border-top:1px solid rgba(255,255,255,.14)}
+.compass-rhumb ul{display:flex;flex-wrap:wrap;gap:0 1.1rem;margin:0;
+  padding:.5rem 0;list-style:none;font-size:.89rem}
+.compass-rhumb a{opacity:.8;display:inline-block;padding:.18rem 0}
+.compass-rhumb a[aria-current=page]{opacity:1;box-shadow:inset 0 -2px 0 var(--cp-plum-ink)}
+
+/* --- the swing: the page heading -------------------------------------- */
+.compass-swing{padding:var(--cp-gap) 0 1rem;border-bottom:1px solid var(--cp-rule)}
+.compass-swing p{font-size:1.04rem;color:var(--cp-soft);margin:.8rem 0 0;
+  max-width:40rem}
+
+/* --- the plate: the photograph ---------------------------------------- */
+.compass-plate{margin:0}
+.compass-plate img{width:100%;height:clamp(190px,32vw,330px);object-fit:cover}
+
+/* --- a card: one section, label beside its content -------------------- */
+/* ⚠ THIS IS THE BASE AND IT IS THE PHONE. Label flat, above its section,
+   as a small kicker. The gutter and the rotation arrive at 820px, where
+   there is room for both. A 2.6rem gutter on a 390px screen spends a
+   seventh of the width on a label, and vertical type in a short column
+   wraps into two vertical lines. */
+.compass-card{padding:var(--cp-gap) 0 0}
+.compass-mark{display:block;font-size:.69rem;font-weight:800;
+  text-transform:uppercase;letter-spacing:.16em;color:var(--cp-plum);
+  margin:0 0 .4rem}
+.compass-card h2{margin:0 0 .8rem}
+.compass-first{font-size:1.04rem}
+/* THE MODEL'S OWN SUB-HEADINGS, which stay in the measure as h3s rather
+   than going to the gutter. A label is one or two words by definition,
+   because it has to fit turned on its side; "What the job involves" is a
+   heading and belongs with its text. */
+.compass-part{margin:1.6rem 0 .5rem}
+.compass-aside{color:var(--cp-soft);margin:0 0 1rem;max-width:40rem}
+.compass-card--deep{background:var(--cp-deep);color:var(--cp-deep-ink);
+  margin-top:var(--cp-gap);padding-bottom:var(--cp-gap)}
+.compass-card--deep a{color:#e9b8dc}
+.compass-card--deep .compass-mark{color:#e9b8dc}
+.compass-card--deep .compass-aside{color:#c9bcc9}
+
+/* --- the points: the services, as a definition list ------------------- */
+/* A NAME AND WHAT IT MEANS IS A DEFINITION LIST, and the name is the
+   defining instance of that term on the page, which is what <dfn> is for.
+   The wrapping div is allowed inside a dl and is what lets each pair be
+   one box. */
+.compass-points{margin:0;padding:0;display:grid;gap:.5rem}
+.compass-point{background:var(--cp-card);border:1px solid var(--cp-rule);
+  padding:.85rem 1rem}
+.compass-card--deep .compass-point{background:#372741;border-color:#4a3755}
+.compass-point dt{font-weight:750;overflow-wrap:break-word}
+.compass-point dfn{font-style:normal}
+.compass-point dd{margin:.2rem 0 0;font-size:.9rem;color:var(--cp-soft)}
+.compass-card--deep .compass-point dd{color:#c9bcc9}
+.compass-point a{text-decoration:none}
+.compass-point a:hover{text-decoration:underline}
+
+/* --- the needle: the hours ------------------------------------------- */
+.compass-needle{width:100%;max-width:30rem;border-collapse:collapse;font-size:.93rem}
+.compass-needle th,.compass-needle td{padding:.36rem 0;text-align:left;
+  border-bottom:1px solid var(--cp-rule)}
+.compass-needle td{text-align:right;font-variant-numeric:tabular-nums}
+.compass-needle th{font-weight:750}
+.compass-needle__note{margin:.7rem 0 0;color:var(--cp-soft);font-size:.86rem;
+  max-width:30rem}
+.compass-card--deep .compass-needle th,
+.compass-card--deep .compass-needle td{border-color:#4a3755}
+.compass-card--deep .compass-needle__note{color:#c9bcc9}
+
+/* --- the bearing: the divider ---------------------------------------- */
+.compass-bearing{background:var(--cp-plum);color:var(--cp-plum-ink);
+  margin:var(--cp-gap) 0 0;padding:.9rem 0;font-weight:750}
+.compass-bearing p{margin:0}
+
+/* --- the waypoint, the slip, the foot --------------------------------- */
+.compass-map{border:0;width:100%;height:clamp(200px,34vw,310px);display:block}
+.compass-post{font-style:normal;margin:0 0 .9rem;line-height:1.55}
+.compass-slip{max-width:32rem}
+.compass-slip label{display:block;font-weight:750;font-size:.85rem;margin:.7rem 0 .25rem}
+.compass-slip input,.compass-slip textarea{width:100%;padding:.58rem .65rem;
+  border:1px solid var(--cp-rule);background:#fff;color:var(--cp-ink);font:inherit}
+.compass-slip textarea{min-height:7.5rem;resize:vertical}
+.compass-slip button{margin-top:1rem;padding:.68rem 1.6rem;border:0;
+  background:var(--cp-plum);color:var(--cp-plum-ink);font:inherit;font-weight:800;
+  cursor:pointer}
+.compass-foot{background:var(--cp-deep);color:var(--cp-deep-ink);
+  margin-top:var(--cp-gap);padding:var(--cp-gap) 0 1.3rem}
+.compass-foot a{color:#e9b8dc}
+.compass-foot__set{display:grid;gap:1.3rem}
+.compass-foot h3{font-size:.69rem;text-transform:uppercase;letter-spacing:.15em;
+  color:#b09ab0;margin:0 0 .45rem}
+.compass-foot ul{list-style:none;margin:0;padding:0;display:grid;gap:.28rem;
+  font-size:.92rem}
+.compass-marks{display:flex;gap:.7rem;margin:.85rem 0 0}
+.compass-marks svg{width:19px;height:19px;fill:#b09ab0}
+.compass-marks a:hover svg{fill:var(--cp-deep-ink)}
+.compass-foot__fine{margin-top:1.3rem;padding-top:.9rem;
+  border-top:1px solid rgba(255,255,255,.14);color:#9c889c;font-size:.83rem}
+.compass-onward{list-style:none;margin:0;padding:0;display:grid;gap:.45rem}
+.compass-onward a{font-weight:750;text-decoration:none}
+.compass-onward a:hover{text-decoration:underline}
+
+/* THE GUTTER, WHICH IS THE WHOLE STRUCTURE, AND IT NEEDS ROOM TO EXIST.
+
+   writing-mode TURNS THE LABEL AND rotate(180deg) MAKES IT READ UPWARD.
+   vertical-rl alone runs the text downward, which is the Japanese
+   convention and reads as upside down in a Latin script; the pair is the
+   standard way to set a vertical label in English and the rotation is not
+   optional decoration.
+
+   ⚠ THE RULE IS NOT ON THE LABEL, AND THE FIRST VERSION PUT IT THERE.
+
+   That version set align-self:stretch and height:100% on the rotated
+   label and said in this comment that the gutter was as tall as the
+   section it labels. Measured: a 49-pixel label beside a 283-pixel
+   section. AN EXPLICIT HEIGHT TURNS STRETCH OFF — stretch only applies
+   while the cross size is auto — and the 100% then resolved against a row
+   the content had already sized, so it came back as the label's own
+   height and the rule stopped after a centimetre.
+
+       A COMMENT DESCRIBING BEHAVIOUR THE CSS DOES NOT HAVE IS THE MOST
+       EXPENSIVE KIND OF WRONG. Cascade's nth-child note was the same
+       mistake three hours earlier.
+
+   So the rule is drawn by a pseudo-element on the hold, absolutely
+   positioned from top to bottom — which needs no alignment to agree with
+   it — and the label is left to sit at the top of the gutter at its own
+   size.
+
+   AND IT IS ON THE HOLD, NOT ON THE CARD. A border on the card would run
+   the full height including its bottom margin, so consecutive sections
+   would be joined by one unbroken line and the gutter would stop marking
+   anything. */
+@media (min-width:820px){
+  /* ⚠ THE GRID IS ON THE HOLD, NOT ON THE CARD, and the first version had
+     it on the card. A card's only child is its hold — the thing that
+     centres the content at 66rem and carries the side padding — so a grid
+     on the card had exactly one item in it and the gutter never existed.
+     The deep variant's background stays on the card, because that is the
+     one part that has to be full bleed. */
+  .compass-card .compass-hold{display:grid;
+    grid-template-columns:var(--cp-gutter) 1fr;
+    column-gap:1.4rem;align-items:start}
+  .compass-card .compass-hold > *{grid-column:2}
+  .compass-card .compass-hold{position:relative}
+  .compass-card .compass-hold::before{content:"";position:absolute;
+    left:calc(var(--cp-side) + var(--cp-gutter) - 1px);top:0;bottom:0;
+    width:1px;background:var(--cp-rule)}
+  .compass-card--deep .compass-hold::before{background:#4a3755}
+  .compass-card .compass-hold > .compass-mark{grid-column:1;grid-row:1 / -1;
+    align-self:start;
+    writing-mode:vertical-rl;transform:rotate(180deg);
+    margin:0;padding:0;text-align:right}
+  /* ⚠ THE DIVIDER LINES UP WITH THE READING, NOT WITH THE GUTTER. The
+     bearing is outside the grid on purpose — it is a line across the
+     chart rather than a section of it — but its text was landing at 147
+     while every heading on the page started at 211, which reads as a
+     band that missed rather than as a decision. */
+  .compass-bearing .compass-hold{padding-left:calc(var(--cp-side)
+    + var(--cp-gutter) + 1.4rem)}
+  .compass-points{grid-template-columns:repeat(2,1fr);gap:.55rem}
+  .compass-foot__set{grid-template-columns:2fr 1fr 1fr}
+  .compass-onward{grid-auto-flow:column;justify-content:start;gap:2rem}
+}
+`,
+};
+
+/* LATTICE — the fifteenth structure, and the first with no gaps in it.
+ *
+ * WHAT IT IS. The page is one woven sheet. Every section is a cell in a
+ * modular grid, cells butt against each other, and the only thing between
+ * them is a hairline they share. Some cells take the full width, some sit
+ * two to a row — so the page reads as a weave rather than a stack.
+ *
+ * ⚠ THE PROPERTY THAT MAKES IT A FIFTEENTH LAYOUT IS THE ABSENCE OF
+ * SOMETHING. Fourteen structures separate their blocks with space: bands
+ * with padding between them, cards with margins, tiles with a gap, panels
+ * that overlap a gap. Every one of them, however it arranges the blocks,
+ * puts air between them.
+ *
+ *     THIS ONE PUTS A LINE. The rules are the gaps, and the page is a
+ *     drawn grid rather than a column of objects on a background.
+ *
+ * AND THE OTHER FOURTEEN ARE NOT THIS — checked rather than assumed:
+ *
+ *   ledger, beacon, anvil, quarry   bands with air between them
+ *   harbor                          a fixed rail beside the reading
+ *   atlas                           headings in a full left column
+ *   orchard                         alternating sides, a zigzag
+ *   forge                           bands whose unit is the band
+ *   lantern                         panels stepping over a photograph
+ *   meridian                        a narrow centred column, sides empty
+ *   kiln                            a bond: blocks with mortar between
+ *   pennant                         a masthead over two columns
+ *   cascade                         a stair of overlapping panels
+ *   compass                         sideways labels in a narrow gutter
+ *
+ * KILN IS THE CLOSE ONE AND THE DIFFERENCE IS THE MORTAR. Its blocks are
+ * laid in rows with a gap between them, which is what a bond looks like.
+ * Here there is no gap at all: the cells touch, and a single hairline
+ * belongs to both of them.
+ *
+ * HOW THE RULES ARE DRAWN, AND WHY IT IS NOT border-collapse. That only
+ * exists for tables. In a grid, two neighbouring cells each drawing a
+ * border give a two-pixel line where they meet and a one-pixel line at the
+ * edge — a lattice with thick seams and thin edges, which looks like a
+ * rendering fault rather than a design.
+ *
+ *     EVERY CELL DRAWS ITS TOP AND ITS LEFT. The sheet draws its own
+ *     right and bottom. Each line then belongs to exactly one element
+ *     and every line in the page is the same weight.
+ *
+ * MOBILE FIRST, AND THE WEAVE IS THE DESKTOP IDEA. Two cells to a row on a
+ * 390px screen is two columns of about 170px, which is eight words a line.
+ * Below 800px every cell is full width and the lattice is a ladder — still
+ * gapless, still hairlines, one column.
+ *
+ * NO NEW TAG, AND THAT IS SAID OUT LOUD. After fourteen structures the
+ * unused elements are mark, data, q and blockquote; q and blockquote need
+ * a quotation this product will not invent, and mark and data have no job
+ * on a trade page. What this structure claims instead is a markup
+ * PROPERTY: every cell is a labelled region, which is a solution to its
+ * own problem rather than a tag gone looking for one — in a gapless grid
+ * the boundaries are drawn, so without a name each region is invisible to
+ * anybody not looking at the screen.
+ *
+ * AND THE CLASS VOCABULARY IS A WEAVER'S: sheet, weave, warp, weft, cell,
+ * mesh, selvage, shuttle, batten, thread.
+ *
+ * THE ACCENT IS A CLEAR MID-BLUE, #1f5fbf, which carries white at 6.1:1.
+ * Beacon's navy is a dark SURFACE at #1e3a5f; this is a bright accent, and
+ * the two are no more the same colour than Forge's ember and Kiln's
+ * terracotta are.
+ *
+ * NO BACKTICKS IN ANY COMMENT INSIDE THIS TEMPLATE LITERAL. One ends the
+ * string early; eight times in this project now.
+ */
+const LATTICE = {
+  key: 'lattice',
+  label: 'Lattice',
+  prefix: 'lattice-',
+  css: `:root{
+  --lt-ink:#1a1d21; --lt-soft:#5d646d; --lt-rule:#d4d8dd; --lt-page:#f7f8f9;
+  --lt-cell:#ffffff;
+  --lt-deep:#1b2733; --lt-deep-ink:#eef3f8;
+  --lt-blue:#1f5fbf; --lt-blue-ink:#ffffff;
+  --lt-side:clamp(1.1rem,5vw,2.2rem);
+  --lt-pad:clamp(1.1rem,3vw,1.7rem);
+  --lt-hold:68rem;
+  --lt-face:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--lt-page);color:var(--lt-ink);
+  font:16.5px/1.65 var(--lt-face);-webkit-font-smoothing:antialiased}
+h1,h2,h3{margin:0;line-height:1.16;letter-spacing:-.02em}
+h1{font-size:clamp(1.85rem,4.8vw,2.9rem);font-weight:800;overflow-wrap:break-word}
+h2{font-size:clamp(1.1rem,2.2vw,1.38rem);font-weight:750}
+h3{font-size:.98rem;font-weight:750}
+p{margin:0 0 .85rem}
+a{color:var(--lt-blue)}
+img{max-width:100%;display:block}
+.lattice-skip{position:absolute;left:-9999px}
+.lattice-skip:focus{left:1rem;top:1rem;background:var(--lt-blue);
+  color:var(--lt-blue-ink);padding:.6rem 1rem;z-index:99}
+
+.lattice-hold{max-width:var(--lt-hold);margin:0 auto;padding:0 var(--lt-side)}
+
+/* --- the selvage: the header ----------------------------------------- */
+.lattice-selvage{background:var(--lt-deep);color:var(--lt-deep-ink)}
+.lattice-selvage a{color:inherit;text-decoration:none}
+.lattice-selvage__line{display:flex;align-items:center;justify-content:space-between;
+  gap:1rem;padding-top:.8rem;padding-bottom:.8rem}
+.lattice-knot{display:inline-flex;align-items:center;min-width:0;font-weight:800}
+.lattice-knot img{max-height:40px;width:auto}
+.lattice-shuttle{font-weight:750;white-space:nowrap;text-align:right;line-height:1.25}
+.lattice-shuttle span{display:block;font-size:.66rem;font-weight:600;opacity:.75;
+  text-transform:uppercase;letter-spacing:.12em}
+.lattice-thread{border-top:1px solid rgba(255,255,255,.14)}
+.lattice-thread ul{display:flex;flex-wrap:wrap;gap:0 1.1rem;margin:0;
+  padding:.5rem 0;list-style:none;font-size:.89rem}
+.lattice-thread a{opacity:.8;display:inline-block;padding:.18rem 0}
+.lattice-thread a[aria-current=page]{opacity:1;box-shadow:inset 0 -2px 0 #7fb0f5}
+
+/* --- the batten: the page heading ------------------------------------ */
+.lattice-batten{padding:var(--lt-pad) 0 1rem}
+.lattice-batten p{font-size:1.04rem;color:var(--lt-soft);margin:.8rem 0 0;
+  max-width:40rem}
+
+/* --- the warp: the photograph ---------------------------------------- */
+.lattice-warp{margin:0}
+.lattice-warp img{width:100%;height:clamp(190px,32vw,330px);object-fit:cover}
+
+/* --- the sheet: the woven grid everything sits in --------------------- */
+/* ⚠ THE SHEET DRAWS THE RIGHT AND THE BOTTOM, EVERY CELL DRAWS THE TOP
+   AND THE LEFT. That split is the whole trick and it is not arbitrary: if
+   both neighbours drew a border, every internal line would be two pixels
+   and every edge line one, which reads as a rendering fault. This way each
+   line in the page belongs to exactly one element and they are all the
+   same weight. */
+.lattice-sheet{background:var(--lt-cell);
+  border-right:1px solid var(--lt-rule);border-bottom:1px solid var(--lt-rule);
+  display:grid;grid-template-columns:1fr}
+.lattice-cell{border-top:1px solid var(--lt-rule);
+  border-left:1px solid var(--lt-rule);padding:var(--lt-pad);min-width:0}
+/* A PLATE IS A CELL WITH NO PADDING — the photograph fills its square of
+   the weave to the hairlines. The image is told to cover the cell's whole
+   height so a short picture beside a tall heading does not leave a white
+   band under itself. */
+.lattice-cell--plate{padding:0;display:flex}
+.lattice-cell--plate figure{margin:0;width:100%}
+.lattice-cell--plate img{width:100%;height:100%;min-height:200px;object-fit:cover}
+.lattice-cell--deep{background:var(--lt-deep);color:var(--lt-deep-ink);
+  border-color:#33414f}
+.lattice-cell--deep a{color:#9cc4f7}
+.lattice-cell--deep .lattice-mesh li{border-color:#33414f}
+.lattice-cell h2{margin:0 0 .75rem}
+.lattice-tag{display:block;font-size:.68rem;font-weight:800;
+  text-transform:uppercase;letter-spacing:.15em;color:var(--lt-blue);
+  margin:0 0 .3rem}
+.lattice-cell--deep .lattice-tag{color:#9cc4f7}
+.lattice-open{font-size:1.04rem}
+.lattice-note{color:var(--lt-soft);margin:0 0 .9rem;max-width:40rem}
+.lattice-cell--deep .lattice-note{color:#aebdcc}
+/* THE MODEL'S OWN SUB-HEADINGS, which stay in the cell with their text. */
+.lattice-part{margin:1.5rem 0 .45rem}
+
+/* --- the mesh: the services, cells inside a cell ---------------------- */
+/* THE SAME MOVE ONE LEVEL DOWN. The services are a lattice of their own,
+   drawn the same way: each item its top and left, the list its right and
+   bottom. A structure whose one idea appears once is a decoration on a
+   stack of bands. */
+.lattice-mesh{list-style:none;margin:0;padding:0;display:grid;
+  grid-template-columns:1fr;
+  border-right:1px solid var(--lt-rule);border-bottom:1px solid var(--lt-rule)}
+.lattice-mesh li{border-top:1px solid var(--lt-rule);
+  border-left:1px solid var(--lt-rule);padding:.8rem .9rem;min-width:0}
+.lattice-mesh h3{margin:0;overflow-wrap:break-word}
+.lattice-mesh a{text-decoration:none}
+.lattice-mesh a:hover{text-decoration:underline}
+.lattice-mesh p{margin:.2rem 0 0;font-size:.89rem;color:var(--lt-soft)}
+.lattice-cell--deep .lattice-mesh{border-color:#33414f}
+.lattice-cell--deep .lattice-mesh p{color:#aebdcc}
+
+/* --- the hours, the map, the form, the foot --------------------------- */
+.lattice-hours{width:100%;max-width:30rem;border-collapse:collapse;font-size:.92rem}
+.lattice-hours th,.lattice-hours td{padding:.34rem 0;text-align:left;
+  border-bottom:1px solid var(--lt-rule)}
+.lattice-hours td{text-align:right;font-variant-numeric:tabular-nums}
+.lattice-hours th{font-weight:750}
+.lattice-hours__note{margin:.7rem 0 0;color:var(--lt-soft);font-size:.85rem;
+  max-width:30rem}
+.lattice-map{border:0;width:100%;height:clamp(200px,30vw,280px);display:block}
+.lattice-post{font-style:normal;margin:0 0 .85rem;line-height:1.55}
+.lattice-form{max-width:32rem}
+.lattice-form label{display:block;font-weight:750;font-size:.85rem;margin:.7rem 0 .25rem}
+.lattice-form input,.lattice-form textarea{width:100%;padding:.56rem .65rem;
+  border:1px solid var(--lt-rule);background:#fff;color:var(--lt-ink);font:inherit}
+.lattice-form textarea{min-height:7.5rem;resize:vertical}
+.lattice-form button{margin-top:1rem;padding:.66rem 1.6rem;border:0;
+  background:var(--lt-blue);color:var(--lt-blue-ink);font:inherit;font-weight:800;
+  cursor:pointer}
+.lattice-foot{background:var(--lt-deep);color:var(--lt-deep-ink);
+  margin-top:var(--lt-pad);padding:var(--lt-pad) 0 1.3rem}
+.lattice-foot a{color:#9cc4f7}
+.lattice-foot__set{display:grid;gap:1.3rem}
+.lattice-foot h3{font-size:.68rem;text-transform:uppercase;letter-spacing:.15em;
+  color:#93a6b8;margin:0 0 .45rem}
+.lattice-foot ul{list-style:none;margin:0;padding:0;display:grid;gap:.28rem;
+  font-size:.92rem}
+.lattice-marks{display:flex;gap:.7rem;margin:.85rem 0 0}
+.lattice-marks svg{width:19px;height:19px;fill:#93a6b8}
+.lattice-marks a:hover svg{fill:var(--lt-deep-ink)}
+.lattice-foot__fine{margin-top:1.3rem;padding-top:.9rem;
+  border-top:1px solid rgba(255,255,255,.14);color:#8698aa;font-size:.83rem}
+.lattice-onward{list-style:none;margin:0;padding:0;display:grid;gap:.45rem}
+.lattice-onward a{font-weight:750;text-decoration:none}
+.lattice-onward a:hover{text-decoration:underline}
+
+/* --- the weft: the divider ------------------------------------------- */
+/* A CELL LIKE ANY OTHER, in the blue, spanning the full width. It is part
+   of the weave rather than a band laid across it, because a full-bleed
+   band would be the one thing on this page with no line round it. */
+.lattice-weft{border-top:1px solid var(--lt-rule);
+  border-left:1px solid var(--lt-rule);
+  background:var(--lt-blue);color:var(--lt-blue-ink);
+  padding:.85rem var(--lt-pad);font-weight:750}
+.lattice-weft p{margin:0}
+
+/* THE WEAVE, AND IT NEEDS ROOM TO BE ONE.
+   Two cells to a row on a 390px screen is two columns of about 170px,
+   which is eight words a line. Below this width every cell is full width
+   and the lattice is a ladder — still gapless, still hairlines, one
+   column. That is the order Quarry set and nine structures since have
+   followed.
+
+   THE SPANS ARE WHAT MAKE IT A WEAVE RATHER THAN A TABLE. Prose takes the
+   whole width because a column of 33rem is a measure and half of one is a
+   newspaper; the short cells pair up. */
+@media (min-width:800px){
+  .lattice-sheet{grid-template-columns:1fr 1fr}
+  .lattice-cell--wide,.lattice-weft{grid-column:1 / -1}
+  .lattice-mesh{grid-template-columns:1fr 1fr}
+  .lattice-foot__set{grid-template-columns:2fr 1fr 1fr}
+  .lattice-onward{grid-auto-flow:column;justify-content:start;gap:2rem}
+}
+`,
+};
+
+/* TIDELINE — the sixteenth structure, and the first whose content hangs
+ * from the bottom.
+ *
+ * WHAT IT IS. Every section is a block with room above it and a heavy rule
+ * across the foot of it, and the content sits ON that rule rather than
+ * starting at the top of the block. The page is a series of tide marks:
+ * air, then a line with writing resting on it, then air again.
+ *
+ * ⚠ THE PROPERTY THAT MAKES IT A SIXTEENTH LAYOUT IS WHICH EDGE THE TEXT
+ * IS ATTACHED TO. Fifteen structures are top-aligned, every one of them,
+ * however the blocks are arranged: a band fills downward, a card fills
+ * downward, a cell fills downward, a step fills downward. Short sections
+ * leave their space at the BOTTOM.
+ *
+ *     HERE THEY LEAVE IT AT THE TOP. A section with two lines in it sits
+ *     on the rule with a hand's width of nothing above, which is what a
+ *     tide mark looks like and what nothing else here does.
+ *
+ * AND THE OTHER FIFTEEN ARE NOT THIS — checked rather than assumed:
+ *
+ *   ledger, beacon, anvil, quarry   bands, filled from the top
+ *   harbor                          a fixed rail beside the reading
+ *   atlas                           headings in a full left column
+ *   orchard                         alternating sides, a zigzag
+ *   forge                           bands whose unit is the band
+ *   lantern                         panels stepping over a photograph
+ *   meridian                        a narrow centred column
+ *   kiln                            a bond, blocks with mortar between
+ *   pennant                         a masthead over two columns
+ *   cascade                         a stair of overlapping panels
+ *   compass                         sideways labels in a narrow gutter
+ *   lattice                         a gapless drawn grid
+ *
+ * THE MIN-HEIGHT IS WHAT MAKES THE AIR, AND IT IS MODEST ON PURPOSE. Tall
+ * enough that a short section is visibly held down, small enough that a
+ * long one simply grows past it and the rule still lands under the last
+ * line. A full viewport height per section would be a slide deck.
+ *
+ * MOBILE FIRST, AND THE BOTTOM ALIGNMENT SURVIVES IT. The min-height
+ * shrinks and the rule thins, but the content still sits on the line —
+ * this is the one property that is not a wide-screen idea, because it
+ * costs nothing on a phone and it is the whole structure.
+ *
+ * NO NEW TAG. After fifteen structures the unused elements are mark, data,
+ * q and blockquote; q and blockquote need a quotation this product will
+ * not invent, and mark and data have no job on a trade page. Pennant
+ * claimed three and one was an alibi. This one varies the ARRANGEMENT and
+ * says so, which is the honest reading of the instruction.
+ *
+ * AND THE CLASS VOCABULARY IS A SHORE'S: shore, mark, reach, catch, drift,
+ * swell, slack, ebb, strand, wrack.
+ *
+ * THE ACCENT IS AN INDIGO, #3b3f9e, which carries white at 8.8:1 and which
+ * no other structure has: the blues in the set are Beacon's dark navy
+ * surface and Lattice's bright mid-blue, and this is neither.
+ *
+ * NO BACKTICKS IN ANY COMMENT INSIDE THIS TEMPLATE LITERAL. One ends the
+ * string early; eight times in this project now.
+ */
+const TIDELINE = {
+  key: 'tideline',
+  label: 'Tideline',
+  prefix: 'tideline-',
+  css: `:root{
+  --td-ink:#1b1d26; --td-soft:#5c6070; --td-rule:#d5d7e2; --td-page:#f6f6fa;
+  --td-deep:#1f2238; --td-deep-ink:#ecedf8;
+  --td-indigo:#3b3f9e; --td-indigo-ink:#ffffff;
+  --td-side:clamp(1.1rem,5vw,2.2rem);
+  --td-hold:66rem;
+  /* HOW MUCH AIR A SHORT SECTION IS HELD DOWN BY. At 0 the whole
+     structure is a stack of bands. */
+  --td-reach:9rem;
+  /* THE TIDE MARK ITSELF. */
+  --td-mark:3px;
+  --td-face:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--td-page);color:var(--td-ink);
+  font:16.5px/1.64 var(--td-face);-webkit-font-smoothing:antialiased}
+h1,h2,h3{margin:0;line-height:1.15;letter-spacing:-.02em}
+h1{font-size:clamp(1.9rem,5vw,3rem);font-weight:800;overflow-wrap:break-word}
+h2{font-size:clamp(1.1rem,2.2vw,1.4rem);font-weight:750}
+h3{font-size:.98rem;font-weight:750}
+p{margin:0 0 .85rem}
+a{color:var(--td-indigo)}
+img{max-width:100%;display:block}
+.tideline-skip{position:absolute;left:-9999px}
+.tideline-skip:focus{left:1rem;top:1rem;background:var(--td-indigo);
+  color:var(--td-indigo-ink);padding:.6rem 1rem;z-index:99}
+
+.tideline-hold{max-width:var(--td-hold);margin:0 auto;padding:0 var(--td-side)}
+/* ⚠ width:100% IS NOT REDUNDANT HERE, AND THE PAGE WAS RAGGED WITHOUT IT.
+   The swell and every mark are flex columns, and the hold is their single
+   item. AN AUTO MARGIN ON THE CROSS AXIS CANCELS STRETCH: a flex item
+   with margin:0 auto is sized to fit its content and centred, so instead
+   of one column down the page the holds came out 1056, 994, 512 and 397
+   pixels wide, each centred on its own section. Four different left
+   edges, which is what the screenshot showed and what no amount of
+   looking would have explained.
+
+       THE RULE THAT CENTRES A BLOCK IS THE RULE THAT STOPS A FLEX
+       ITEM FILLING ITS LINE.
+
+   width:100% gives the auto margins no free space to absorb, so the hold
+   is full width, max-width caps it, and the margins centre it exactly as
+   they do everywhere else. */
+.tideline-swell > .tideline-hold,
+.tideline-mark > .tideline-hold{width:100%}
+
+/* --- the strand: the header ------------------------------------------ */
+.tideline-strand{background:var(--td-deep);color:var(--td-deep-ink)}
+.tideline-strand a{color:inherit;text-decoration:none}
+.tideline-strand__line{display:flex;align-items:center;justify-content:space-between;
+  gap:1rem;padding-top:.8rem;padding-bottom:.8rem}
+.tideline-wrack{display:inline-flex;align-items:center;min-width:0;font-weight:800}
+.tideline-wrack img{max-height:40px;width:auto}
+.tideline-hail{font-weight:750;white-space:nowrap;text-align:right;line-height:1.25}
+.tideline-hail span{display:block;font-size:.66rem;font-weight:600;opacity:.75;
+  text-transform:uppercase;letter-spacing:.12em}
+.tideline-drift{border-top:1px solid rgba(255,255,255,.14)}
+.tideline-drift ul{display:flex;flex-wrap:wrap;gap:0 1.1rem;margin:0;
+  padding:.5rem 0;list-style:none;font-size:.89rem}
+.tideline-drift a{opacity:.8;display:inline-block;padding:.18rem 0}
+.tideline-drift a[aria-current=page]{opacity:1;box-shadow:inset 0 -2px 0 #a3a7ef}
+
+/* --- the swell: the page heading -------------------------------------- */
+/* THE H1 SITS ON A MARK TOO, because it is the first thing the tide left
+   and setting it apart from the rule would make the structure start one
+   section late. */
+.tideline-swell{display:flex;flex-direction:column;justify-content:flex-end;
+  min-height:var(--td-reach);padding:clamp(2.4rem,6vw,4.5rem) 0 1.1rem;
+  border-bottom:var(--td-mark) solid var(--td-ink)}
+.tideline-swell p{font-size:1.04rem;color:var(--td-soft);margin:.8rem 0 0;
+  max-width:40rem}
+
+/* --- the shallows: the photograph ------------------------------------ */
+.tideline-shallows{margin:0}
+.tideline-shallows img{width:100%;height:clamp(190px,30vw,300px);object-fit:cover}
+
+/* --- a mark: one section, resting on its line ------------------------- */
+/* ⚠ TWO MECHANISMS, AND THE FIRST DRAFT SHIPPED ONLY THE ONE THAT NEVER
+   FIRES. It set min-height:12rem with justify-content:flex-end and this
+   comment called the flex "the whole structure". MEASURED: every section
+   on the home page came out 348 to 437 pixels tall, so not one of them
+   was ever shorter than the 192 the min-height asked for, and flex-end
+   had nothing to push. The air above was the 2.2rem of padding and
+   nothing else — Ledger with a thicker rule.
+
+       A PROPERTY THAT ONLY APPEARS WHEN A SECTION IS SHORT, ON A PAGE
+       WHERE NO SECTION IS EVER SHORT, IS NOT A PROPERTY.
+
+   So the asymmetry is now explicit and large: five times as much padding
+   above as below, which is what puts the air there on an ordinary page
+   and is the thing a reader actually sees.
+
+   AND THE FLEX STAYS, because it is not decoration either. A 404, a short
+   legal section or a trade with one thin paragraph DOES fall under the
+   min-height, and on those pages flex-end is the only thing holding the
+   writing down on its rule. Two mechanisms, two cases, both named. */
+.tideline-mark{display:flex;flex-direction:column;justify-content:flex-end;
+  min-height:var(--td-reach);padding:clamp(3rem,7vw,6rem) 0 1.1rem;
+  border-bottom:var(--td-mark) solid var(--td-rule)}
+.tideline-mark--ink{border-bottom-color:var(--td-ink)}
+.tideline-mark--deep{background:var(--td-deep);color:var(--td-deep-ink);
+  border-bottom-color:var(--td-indigo)}
+.tideline-mark--deep a{color:#a3a7ef}
+.tideline-mark--deep .tideline-tag{color:#a3a7ef}
+.tideline-mark--deep .tideline-aside{color:#b9bcd8}
+.tideline-tag{display:block;font-size:.68rem;font-weight:800;
+  text-transform:uppercase;letter-spacing:.15em;color:var(--td-indigo);
+  margin:0 0 .3rem}
+.tideline-mark h2{margin:0 0 .7rem}
+.tideline-open{font-size:1.04rem}
+.tideline-aside{color:var(--td-soft);margin:0 0 .9rem;max-width:40rem}
+.tideline-part{margin:1.5rem 0 .45rem}
+/* THE LAST PARAGRAPH SITS ON THE LINE. A trailing margin under the final
+   block would float the writing a few pixels above its own rule, which is
+   the one thing this structure cannot afford. */
+.tideline-mark > :last-child{margin-bottom:0}
+
+/* --- the catch: the services ----------------------------------------- */
+/* EACH ONE ON A LINE OF ITS OWN, which is the page's move at one tenth the
+   size: a name and a line of text resting on a rule. */
+.tideline-catch{list-style:none;margin:0;padding:0;display:grid;gap:0}
+/* THE SERVICES ARE THE ONE PLACE THE FLEX FIRES ON EVERY PAGE. A name
+   and one line is genuinely shorter than 4.6rem, so each service really
+   does sit down on its own rule with air above it — the page's move at
+   one tenth the size, and the only place it can be seen working. */
+.tideline-catch li{display:flex;flex-direction:column;justify-content:flex-end;
+  min-height:4.6rem;padding:1.5rem 0 .5rem;
+  border-bottom:1px solid var(--td-rule)}
+.tideline-mark--deep .tideline-catch li{border-bottom-color:#3a3e5c}
+.tideline-catch h3{margin:0;overflow-wrap:break-word}
+.tideline-catch a{text-decoration:none}
+.tideline-catch a:hover{text-decoration:underline}
+.tideline-catch p{margin:.15rem 0 0;font-size:.89rem;color:var(--td-soft)}
+.tideline-mark--deep .tideline-catch p{color:#b9bcd8}
+
+/* --- the hours, the map, the form, the foot --------------------------- */
+.tideline-hours{width:100%;max-width:30rem;border-collapse:collapse;font-size:.92rem}
+.tideline-hours th,.tideline-hours td{padding:.34rem 0;text-align:left;
+  border-bottom:1px solid var(--td-rule)}
+.tideline-hours td{text-align:right;font-variant-numeric:tabular-nums}
+.tideline-hours th{font-weight:750}
+.tideline-hours__note{margin:.7rem 0 0;color:var(--td-soft);font-size:.85rem;
+  max-width:30rem}
+.tideline-map{border:0;width:100%;height:clamp(200px,30vw,280px);display:block}
+.tideline-post{font-style:normal;margin:0 0 .85rem;line-height:1.55}
+.tideline-form{max-width:32rem}
+.tideline-form label{display:block;font-weight:750;font-size:.85rem;margin:.7rem 0 .25rem}
+.tideline-form input,.tideline-form textarea{width:100%;padding:.56rem .65rem;
+  border:1px solid var(--td-rule);background:#fff;color:var(--td-ink);font:inherit}
+.tideline-form textarea{min-height:7.5rem;resize:vertical}
+.tideline-form button{margin-top:1rem;padding:.66rem 1.6rem;border:0;
+  background:var(--td-indigo);color:var(--td-indigo-ink);font:inherit;font-weight:800;
+  cursor:pointer}
+.tideline-foot{background:var(--td-deep);color:var(--td-deep-ink);
+  margin-top:2rem;padding:1.6rem 0 1.3rem}
+.tideline-foot a{color:#a3a7ef}
+.tideline-foot__set{display:grid;gap:1.3rem}
+.tideline-foot h3{font-size:.68rem;text-transform:uppercase;letter-spacing:.15em;
+  color:#9a9ec4;margin:0 0 .45rem}
+.tideline-foot ul{list-style:none;margin:0;padding:0;display:grid;gap:.28rem;
+  font-size:.92rem}
+.tideline-marks{display:flex;gap:.7rem;margin:.85rem 0 0}
+.tideline-marks svg{width:19px;height:19px;fill:#9a9ec4}
+.tideline-marks a:hover svg{fill:var(--td-deep-ink)}
+.tideline-foot__fine{margin-top:1.3rem;padding-top:.9rem;
+  border-top:1px solid rgba(255,255,255,.14);color:#8d91b4;font-size:.83rem}
+.tideline-onward{list-style:none;margin:0;padding:0;display:grid;gap:.45rem}
+.tideline-onward a{font-weight:750;text-decoration:none}
+.tideline-onward a:hover{text-decoration:underline}
+
+/* --- the slack: the divider ------------------------------------------ */
+/* NO MARK UNDER IT. The divider is the one thing on the page the tide did
+   not leave: a band in the indigo with no rule of its own, which is what
+   makes the marks either side of it read as marks. */
+.tideline-slack{background:var(--td-indigo);color:var(--td-indigo-ink);
+  padding:.9rem 0;font-weight:750}
+.tideline-slack p{margin:0}
+
+/* THE REACH GROWS WHERE THERE IS ROOM. More air above a short section on a
+   wide screen, because the same 9rem that looks like a held breath at
+   1200px looks like a mistake at 390px where the text is three times as
+   tall. The rule thickens with it. */
+@media (min-width:760px){
+  :root{--td-reach:12rem;--td-mark:4px}
+  .tideline-catch{grid-template-columns:1fr 1fr;column-gap:2rem}
+  .tideline-foot__set{grid-template-columns:2fr 1fr 1fr}
+  .tideline-onward{grid-auto-flow:column;justify-content:start;gap:2rem}
+}
+`,
+};
+
+/* GRANARY — the seventeenth structure, and the only symmetrical one.
+ *
+ * WHAT IT IS. Everything is centred on one axis, and the width of the
+ * column CHANGES from section to section: wide for the services, narrower
+ * for the reading, narrower again for the hours, narrowest for the
+ * dividers. The page has a silhouette — it swells and pinches down the
+ * middle like the building it is named after.
+ *
+ * ⚠ TWO PROPERTIES, AND NEITHER IS ENOUGH ON ITS OWN.
+ *
+ *   symmetry  Sixteen structures are left-aligned. Every one of them,
+ *             whatever the arrangement: a band's text starts at the left,
+ *             a card's does, a cell's does, a stair's does. This is the
+ *             only one where the axis is the middle.
+ *   silhouette  Every other structure has ONE measure, set once and used
+ *             everywhere (or a fixed rail beside it). Here the measure is
+ *             a property of the section.
+ *
+ * MERIDIAN IS THE CLOSE ONE AND SYMMETRY ALONE WOULD NOT HAVE BEEN
+ * ENOUGH TO SEPARATE THEM. Meridian is a narrow centred COLUMN with the
+ * sides left empty — but its text is left-aligned and its measure never
+ * changes. A centred Meridian with the same width everywhere would be
+ * Meridian with the text moved, which is a style and not a structure.
+ *
+ *     THE WIDTH HAS TO VARY OR THE SHAPE IS JUST AN ALIGNMENT.
+ *
+ * AND THE PROSE IS CENTRED TOO, WHICH IS A REAL COST AND IS PAID ON
+ * PURPOSE. Centred paragraphs are measurably slower to read than ragged
+ * ones, because the eye has to find a new starting point on every line.
+ * That is why the reading measure here is the NARROWEST of the prose
+ * widths in the whole set: at 34rem a line is about nine words, and the
+ * next line starts within a few characters of where the last one ended.
+ *
+ *     A CENTRED PAGE WITH A LONG MEASURE IS UNREADABLE. A CENTRED PAGE
+ *     WITH A SHORT ONE IS A POSTER. The width is not a preference here,
+ *     it is what makes the alignment survivable.
+ *
+ * MOBILE FIRST, AND THE SILHOUETTE IS THE PART THAT GOES. Below 760px
+ * every width collapses to the same thing — there is nothing to vary
+ * between when the screen is narrower than the narrowest of them. The
+ * centring stays, because centring costs nothing at any width.
+ *
+ * NO NEW TAG. After sixteen structures the unused elements are mark, data,
+ * q and blockquote; q and blockquote need a quotation this product will
+ * not invent, and mark and data have no job on a trade page.
+ *
+ * AND THE CLASS VOCABULARY IS A GRANARY'S: floor, bay, bin, sack, loft,
+ * chute, beam, gate, sill, yardstick.
+ *
+ * THE ACCENT IS A BURGUNDY, #6d1f36, which carries white at 11:1. The reds
+ * in the set are Pennant's bright flag red and Kiln's terracotta; a dark
+ * wine red is neither.
+ *
+ * NO BACKTICKS IN ANY COMMENT INSIDE THIS TEMPLATE LITERAL. One ends the
+ * string early; eight times in this project now.
+ */
+const GRANARY = {
+  key: 'granary',
+  label: 'Granary',
+  prefix: 'granary-',
+  css: `:root{
+  --gr-ink:#22201e; --gr-soft:#6a635c; --gr-rule:#ddd6cd; --gr-page:#f7f5f2;
+  --gr-deep:#2b2422; --gr-deep-ink:#f6efe9;
+  --gr-wine:#6d1f36; --gr-wine-ink:#ffffff;
+  --gr-side:clamp(1.1rem,5vw,2.2rem);
+  --gr-gap:clamp(1.8rem,4vw,3rem);
+  /* THE FOUR WIDTHS. The silhouette is these numbers; set them all equal
+     and the structure is a centred stack. */
+  --gr-wide:56rem;
+  --gr-read:34rem;
+  --gr-list:40rem;
+  --gr-pinch:26rem;
+  --gr-face:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--gr-page);color:var(--gr-ink);
+  font:16.5px/1.68 var(--gr-face);-webkit-font-smoothing:antialiased;
+  /* THE AXIS. Everything inherits it; the few things that must not are
+     named below and say why. */
+  text-align:center}
+h1,h2,h3{margin:0;line-height:1.16;letter-spacing:-.02em}
+h1{font-size:clamp(1.8rem,4.6vw,2.8rem);font-weight:800;overflow-wrap:break-word}
+h2{font-size:clamp(1.1rem,2.2vw,1.38rem);font-weight:750}
+h3{font-size:.98rem;font-weight:750}
+p{margin:0 0 .85rem}
+a{color:var(--gr-wine)}
+img{max-width:100%;display:block}
+.granary-skip{position:absolute;left:-9999px}
+.granary-skip:focus{left:1rem;top:1rem;background:var(--gr-wine);
+  color:var(--gr-wine-ink);padding:.6rem 1rem;z-index:99}
+
+/* --- the four measures ----------------------------------------------- */
+/* ONE CLASS PER WIDTH, NAMED FOR WHAT IT HOLDS RATHER THAN HOW WIDE IT
+   IS. .granary-bay--34 would have to be renamed the day the number
+   changes, which is the day somebody decides not to. */
+.granary-bay{margin:0 auto;padding:0 var(--gr-side);max-width:var(--gr-read)}
+.granary-bay--wide{max-width:var(--gr-wide)}
+.granary-bay--list{max-width:var(--gr-list)}
+.granary-bay--pinch{max-width:var(--gr-pinch)}
+
+/* --- the gate: the header -------------------------------------------- */
+.granary-gate{background:var(--gr-deep);color:var(--gr-deep-ink)}
+.granary-gate a{color:inherit;text-decoration:none}
+/* ⚠ THE HEADER IS THE ONE PLACE THE AXIS IS WRONG. A logo centred over a
+   phone number centred under it is a wedding invitation, and the two
+   things a visitor reaches for are then both in the middle of the screen
+   instead of at the two corners their thumbs are nearest. */
+.granary-gate__line{display:flex;align-items:center;justify-content:space-between;
+  gap:1rem;padding-top:.8rem;padding-bottom:.8rem;text-align:left}
+.granary-sill{display:inline-flex;align-items:center;min-width:0;font-weight:800}
+.granary-sill img{max-height:40px;width:auto}
+.granary-chute{font-weight:750;white-space:nowrap;text-align:right;line-height:1.25}
+.granary-chute span{display:block;font-size:.66rem;font-weight:600;opacity:.75;
+  text-transform:uppercase;letter-spacing:.12em}
+.granary-beam{border-top:1px solid rgba(255,255,255,.14)}
+.granary-beam ul{display:flex;flex-wrap:wrap;justify-content:center;gap:0 1.1rem;
+  margin:0;padding:.5rem 0;list-style:none;font-size:.89rem}
+.granary-beam a{opacity:.8;display:inline-block;padding:.18rem 0}
+.granary-beam a[aria-current=page]{opacity:1;box-shadow:inset 0 -2px 0 #d79aae}
+
+/* --- the loft: the page heading --------------------------------------- */
+.granary-loft{padding:var(--gr-gap) 0 1.1rem}
+.granary-loft p{font-size:1.04rem;color:var(--gr-soft);margin:.8rem auto 0;
+  max-width:34rem}
+
+/* --- the floor: the photograph ---------------------------------------- */
+.granary-floor{margin:0}
+.granary-floor img{width:100%;height:clamp(190px,30vw,300px);object-fit:cover}
+
+/* --- a bay: one section ----------------------------------------------- */
+.granary-section{padding:var(--gr-gap) 0 0}
+.granary-section--deep{background:var(--gr-deep);color:var(--gr-deep-ink);
+  padding-bottom:var(--gr-gap);margin-top:var(--gr-gap)}
+.granary-section--deep a{color:#e8b3c4}
+.granary-section--deep .granary-tag{color:#e8b3c4}
+.granary-section--deep .granary-aside{color:#cfc2bb}
+.granary-tag{display:block;font-size:.68rem;font-weight:800;
+  text-transform:uppercase;letter-spacing:.16em;color:var(--gr-wine);
+  margin:0 0 .3rem}
+.granary-section h2{margin:0 0 .8rem}
+.granary-open{font-size:1.04rem}
+.granary-aside{color:var(--gr-soft);margin:0 auto .9rem}
+.granary-part{margin:1.6rem 0 .45rem}
+/* THE RULE UNDER A HEADING IS CENTRED TOO, which a border cannot be. A
+   short centred element with a background is the only way to draw a line
+   that is narrower than the thing it sits under. */
+.granary-yardstick{width:3rem;height:2px;background:var(--gr-wine);
+  margin:0 auto 1.1rem}
+.granary-section--deep .granary-yardstick{background:#e8b3c4}
+
+/* --- the bins: the services ------------------------------------------- */
+.granary-bins{list-style:none;margin:0;padding:0;display:grid;gap:.7rem}
+.granary-bin{border:1px solid var(--gr-rule);background:#fff;padding:1rem .9rem}
+.granary-section--deep .granary-bin{background:#372e2b;border-color:#4b3e3a}
+.granary-bin h3{margin:0;overflow-wrap:break-word}
+.granary-bin a{text-decoration:none}
+.granary-bin a:hover{text-decoration:underline}
+.granary-bin p{margin:.25rem 0 0;font-size:.89rem;color:var(--gr-soft)}
+.granary-section--deep .granary-bin p{color:#cfc2bb}
+
+/* --- the hours, the map, the form, the foot --------------------------- */
+/* ⚠ THE TABLE IS THE SECOND PLACE THE AXIS IS WRONG, and for a reason
+   that is not taste. A day on the left and a time on the right is a pair
+   the eye reads across; centring both columns puts a ragged gap of
+   different width on every row and the pairing stops being visible. */
+.granary-hours{width:100%;max-width:26rem;margin:0 auto;border-collapse:collapse;
+  font-size:.92rem;text-align:left}
+.granary-hours th,.granary-hours td{padding:.34rem 0;
+  border-bottom:1px solid var(--gr-rule)}
+.granary-hours td{text-align:right;font-variant-numeric:tabular-nums}
+.granary-hours th{font-weight:750}
+.granary-hours__note{margin:.7rem auto 0;color:var(--gr-soft);font-size:.85rem;
+  max-width:26rem}
+.granary-map{border:0;width:100%;height:clamp(200px,30vw,280px);display:block}
+.granary-post{font-style:normal;margin:0 0 .85rem;line-height:1.55}
+/* AND THE THIRD IS THE FORM. A label centred over a full-width field
+   floats in the middle of nothing, and the eye cannot tell which field it
+   belongs to. */
+.granary-form{max-width:30rem;margin:0 auto;text-align:left}
+.granary-form label{display:block;font-weight:750;font-size:.85rem;margin:.7rem 0 .25rem}
+.granary-form input,.granary-form textarea{width:100%;padding:.56rem .65rem;
+  border:1px solid var(--gr-rule);background:#fff;color:var(--gr-ink);font:inherit}
+.granary-form textarea{min-height:7.5rem;resize:vertical}
+/* ⚠ THE BUTTON GOES BACK ON THE AXIS, and the first draft left it stuck
+   to the left edge of the form. The three documented exceptions to the
+   centring are all about PAIRING — a label with its field, a day with its
+   time, a logo with a phone number at opposite corners. A button is
+   paired with nothing; it is the one control on the page, and on a
+   symmetrical layout a lone control hard against the left margin is the
+   axis abandoned for no reason at all.
+
+       THE EXCEPTIONS ARE FOR THINGS THAT BELONG TO SOMETHING ELSE.
+       THIS BELONGS TO THE PAGE. */
+.granary-form button{display:block;margin:1rem auto 0;padding:.66rem 1.8rem;border:0;
+  background:var(--gr-wine);color:var(--gr-wine-ink);font:inherit;font-weight:800;
+  cursor:pointer}
+.granary-form .granary-aside{text-align:center}
+.granary-ready{list-style:none;margin:0;padding:0;display:grid;gap:.3rem}
+.granary-foot{background:var(--gr-deep);color:var(--gr-deep-ink);
+  margin-top:var(--gr-gap);padding:var(--gr-gap) 0 1.3rem}
+.granary-foot a{color:#e8b3c4}
+.granary-foot__set{display:grid;gap:1.3rem}
+.granary-foot h3{font-size:.68rem;text-transform:uppercase;letter-spacing:.15em;
+  color:#b9a79f;margin:0 0 .45rem}
+.granary-foot ul{list-style:none;margin:0;padding:0;display:grid;gap:.28rem;
+  font-size:.92rem}
+.granary-marks{display:flex;justify-content:center;gap:.7rem;margin:.85rem 0 0}
+.granary-marks svg{width:19px;height:19px;fill:#b9a79f}
+.granary-marks a:hover svg{fill:var(--gr-deep-ink)}
+.granary-foot__fine{margin-top:1.3rem;padding-top:.9rem;
+  border-top:1px solid rgba(255,255,255,.14);color:#a8958d;font-size:.83rem}
+.granary-onward{list-style:none;margin:0;padding:0;display:grid;gap:.45rem}
+.granary-onward a{font-weight:750;text-decoration:none}
+.granary-onward a:hover{text-decoration:underline}
+
+/* --- the sack: the divider -------------------------------------------- */
+/* THE NARROWEST THING ON THE PAGE, which is what makes the silhouette
+   pinch. A full-width band here would make the page a stack again. */
+.granary-sack{margin:var(--gr-gap) 0 0;padding:.9rem 0}
+.granary-sack p{margin:0 auto;max-width:var(--gr-pinch);font-weight:750;
+  color:var(--gr-wine);border-top:2px solid var(--gr-rule);
+  border-bottom:2px solid var(--gr-rule);padding:.7rem var(--gr-side)}
+
+/* THE SILHOUETTE NEEDS ROOM TO BE ONE.
+   Below this width every bay is the same thing, because there is nothing
+   to vary between when the screen is narrower than the narrowest of them.
+   The centring stays — it costs nothing at any width — and so does
+   everything else; only the four measures collapse into one. */
+@media (max-width:759px){
+  :root{--gr-wide:100%;--gr-read:100%;--gr-list:100%;--gr-pinch:100%}
+}
+@media (min-width:760px){
+  .granary-bins{grid-template-columns:repeat(3,1fr)}
+  .granary-foot__set{grid-template-columns:1fr 1fr 1fr}
+  .granary-onward{grid-auto-flow:column;justify-content:center;gap:2rem}
+}
+`,
+};
+
+/* EMBER — the eighteenth structure: the only wrap, on the only unbroken
+ * sheet.
+ *
+ * ⚠ THIS STRUCTURE WAS BUILT DARK AND THE DARK WAS TAKEN OFF IT AGAIN,
+ * which is worth the paragraph because the reason is the whole point of
+ * the thirteen.
+ *
+ *     ANVIL IS ALREADY A DARK SITE. Not a dark bar on a light page —
+ *     the page itself, ground #11151c, ink #e7ecf3, amber accent,
+ *     raised panels. It has been that since the third layout and it is
+ *     live on real sites.
+ *
+ * The first version of this block was #14110f with a rose accent, and the
+ * comment above it claimed to be the only dark page in the set. It was
+ * not. Two of eighteen at six per cent luminance is the one pairing a
+ * visitor spots without looking for it, because a dark page is the most
+ * visible single property a layout has: the trade, the town and the
+ * photographs all change between sites, and dark does not.
+ *
+ *     A SECOND MECHANISM THAT ANOTHER LAYOUT ALREADY OWNS IS NOT A
+ *     SECOND MECHANISM. IT IS A RESEMBLANCE.
+ *
+ * Eighteen stylesheets each need one thing nobody else does. This one has
+ * it, and it never needed the dark:
+ *
+ *   the wrap   Seventeen structures put the photograph above the reading,
+ *              beside it in a column, or in a panel of its own. This is
+ *              the only one where the text WRAPS AROUND it. Nothing else
+ *              in the set floats anything at all.
+ *
+ * AND THE PALETTE NOW CARRIES THE SECOND HALF INSTEAD, which costs
+ * nothing and collides with nobody:
+ *
+ *   the sheet  Every other structure in the set fills something — a
+ *              header slab, a footer slab, a card, a cell, a band, a
+ *              coloured divider. Counted on 21 November: Atlas is the
+ *              leanest of the seventeen at five filled rules, Anvil the
+ *              heaviest at twenty. This one fills TWO, and both are
+ *              controls rather than furniture: the skip link when it
+ *              takes focus, and the Send button. Everything else is done
+ *              with hairlines on one continuous ground.
+ *
+ *              It is the right second half for this layout rather than a
+ *              decoration bolted on, because a wrap is what writing does
+ *              on a sheet of paper, and a sheet has no panels on it.
+ *
+ * THE GROUND IS A WARM SAND, #eee0cc, AND THAT IS ALSO A DISTINCTNESS
+ * DECISION. The other sixteen light pages run from #ecebe5 to #fcfcfd:
+ * every one of them is a near-white within a hair of neutral. This one is
+ * at 0.758 luminance where the next lowest is 0.822, and it has actual
+ * chroma, so it does not read as the seventeenth off-white either.
+ *
+ * ⚠ AND THE FLOAT IS THE RISKY HALF, WHICH IS WHY IT IS FENCED IN CSS AND
+ * NOT ONLY IN THE MARKUP. A float wider than about two fifths leaves a
+ * gutter of text three words across beside it, which is worse than no
+ * wrap at all. It is capped in width, capped in HEIGHT — see the note on
+ * .ember-spark img, which is where the one real fault in this layout
+ * was — and below 720px it stops floating entirely.
+ *
+ * NO SEPARATE HERO. Every other structure introduces its photograph: a
+ * full-bleed figure, a step, a cell, a card, a masthead. Here the picture
+ * is simply IN the first paragraph's block with the writing closing
+ * around it, which is why this layout has no hero furniture at all and
+ * why its opening is unlike any of the seventeen.
+ *
+ * CONTRAST IS NOT LEFT TO TASTE. Body ink #2a1f1a on #eee0cc is 12.35:1.
+ * The soft ink #6b574c is 5.23:1 and the link #8f2049 is 6.54:1, both
+ * above the 4.5 floor. White on the rose is 6.42:1. The hairline that
+ * does all the structural work is 2.77:1 against the ground, which is
+ * visible rather than suggested — a rule nobody can see is a band that
+ * was not drawn.
+ *
+ * AND THE CLASS VOCABULARY IS A FIRE'S: grate, flue, draw, coal, spark,
+ * banked, soot, tongs, chimney, ash.
+ *
+ * THE ACCENT IS A BANKED ROSE, #a8325a. Forge's ember orange is the
+ * obvious colour for a layout called Ember and is exactly why it is not
+ * used: two structures in the same orange would be the pair a customer
+ * cannot tell apart, which is the same mistake as the dark, one step
+ * smaller.
+ *
+ * NO BACKTICKS IN ANY COMMENT INSIDE THIS TEMPLATE LITERAL. One ends the
+ * string early; eight times in this project now.
+ */
+const EMBER = {
+  key: 'ember',
+  label: 'Ember',
+  prefix: 'ember-',
+  css: `:root{
+  --em-page:#eee0cc; --em-ink:#2a1f1a; --em-soft:#6b574c;
+  --em-rule:#9c8363;
+  --em-rose:#a8325a; --em-rose-ink:#ffffff; --em-link:#8f2049;
+  --em-side:clamp(1.1rem,5vw,2.2rem);
+  --em-gap:clamp(1.7rem,4vw,2.6rem);
+  --em-hold:62rem;
+  /* HOW WIDE THE PICTURE THE WORDS GO ROUND IS. At 100% there is no
+     wrap, only a picture with text under it. */
+  --em-draw:40%;
+  --em-face:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--em-page);color:var(--em-ink);
+  font:16.5px/1.68 var(--em-face);-webkit-font-smoothing:antialiased}
+h1,h2,h3{margin:0;line-height:1.16;letter-spacing:-.02em}
+h1{font-size:clamp(1.85rem,4.8vw,2.9rem);font-weight:800;overflow-wrap:break-word}
+h2{font-size:clamp(1.1rem,2.2vw,1.38rem);font-weight:750}
+h3{font-size:.98rem;font-weight:750}
+p{margin:0 0 .9rem}
+a{color:var(--em-link)}
+img{max-width:100%;display:block}
+/* ONE OF THE TWO FILLS IN THE WHOLE STYLESHEET, and it is a control that
+   only exists while it has focus. */
+.ember-skip{position:absolute;left:-9999px}
+.ember-skip:focus{left:1rem;top:1rem;background:var(--em-rose);
+  color:var(--em-rose-ink);padding:.6rem 1rem;z-index:99}
+
+.ember-hold{max-width:var(--em-hold);margin:0 auto;padding:0 var(--em-side)}
+
+/* --- the grate: the header ------------------------------------------- */
+/* ⚠ NOT A SLAB. Seventeen structures mark the header out by filling it;
+   this one does it with two hairlines and nothing else, which is the
+   opposite move and the reason the page reads as one sheet. */
+.ember-grate{border-bottom:1px solid var(--em-rule)}
+.ember-grate a{color:var(--em-ink);text-decoration:none}
+.ember-grate__line{display:flex;align-items:center;justify-content:space-between;
+  gap:1rem;padding-top:.8rem;padding-bottom:.8rem}
+.ember-coal{display:inline-flex;align-items:center;min-width:0;font-weight:800}
+.ember-coal img{max-height:40px;width:auto}
+.ember-tongs{font-weight:750;white-space:nowrap;text-align:right;line-height:1.25}
+.ember-tongs span{display:block;font-size:.66rem;font-weight:600;color:var(--em-soft);
+  text-transform:uppercase;letter-spacing:.12em}
+.ember-flue{border-top:1px solid var(--em-rule)}
+.ember-flue ul{display:flex;flex-wrap:wrap;gap:0 1.1rem;margin:0;
+  padding:.5rem 0;list-style:none;font-size:.89rem}
+.ember-flue a{color:var(--em-soft);display:inline-block;padding:.18rem 0}
+.ember-flue a[aria-current=page]{color:var(--em-ink);
+  box-shadow:inset 0 -2px 0 var(--em-rose)}
+
+/* --- a draw: one section, and the first one holds the picture --------- */
+/* NO SECTION VARIANT, DELIBERATELY. There is no .ember-draw--deep and no
+   .ember-draw--pale: nine of the seventeen set one section apart by
+   filling it, and the moment this one did that it would be a layout with
+   a band in it rather than a sheet. Sections are separated by space and
+   by the soot rule, which is all a sheet of paper has. */
+.ember-draw{padding:var(--em-gap) 0 0}
+.ember-draw h1{margin:0 0 .9rem}
+.ember-draw h2{margin:0 0 .8rem}
+.ember-lede{font-size:1.05rem;color:var(--em-soft);margin:0 0 1.2rem;max-width:40rem}
+.ember-tag{display:block;font-size:.68rem;font-weight:800;
+  text-transform:uppercase;letter-spacing:.16em;color:var(--em-link);margin:0 0 .3rem}
+.ember-aside{color:var(--em-soft);margin:0 0 1rem;max-width:40rem}
+.ember-part{margin:1.6rem 0 .45rem}
+
+/* --- the spark: the floated picture the words close around ------------ */
+.ember-spark{margin:0 0 1rem}
+/* ⚠ THE PICTURE IS CROPPED TO A HEIGHT, AND THE FIRST VERSION WAS NOT.
+   Without one the image renders at its file's own aspect — and the hero
+   photographs are not all landscape. Measured on the home page: a float
+   578 pixels tall beside 210 pixels of writing, so the words wrapped for
+   three lines and then stopped, leaving two thirds of the page empty
+   beside a photograph.
+
+       A FLOAT TALLER THAN THE TEXT IT DISPLACES IS NOT A WRAP. IT IS
+       A PICTURE WITH A COLUMN OF NOTHING NEXT TO IT.
+
+   float:left was true the whole time, which is why the test for this
+   looks at the height and not at the float.
+
+   The cap is set near what this voice's own word budget produces: three
+   or four paragraphs at this measure is about 240 pixels, so the picture
+   is bounded a little under that and the writing closes under it rather
+   than running out beside it. object-fit does the cropping so a portrait
+   file is not squashed into it. */
+.ember-spark img{width:100%;height:clamp(180px,20vw,250px);object-fit:cover;
+  border:1px solid var(--em-rule)}
+.ember-spark figcaption{margin-top:.4rem;font-size:.82rem;color:var(--em-soft)}
+/* AND THE SECTION CLEARS ITS OWN FLOAT, or a picture taller than the
+   paragraph beside it hangs out of the bottom and the services start
+   level with the last third of a photograph. */
+.ember-draw::after{content:"";display:block;clear:both}
+
+/* --- the banked: the services ----------------------------------------- */
+/* A CARD WITH NO FILL IS A RULED BOX, which is the only kind this
+   stylesheet has. The rose edge does the work the fill would have. */
+.ember-banked{list-style:none;margin:0;padding:0;display:grid;gap:.6rem}
+.ember-ash{border:1px solid var(--em-rule);
+  border-left:3px solid var(--em-rose);padding:.9rem 1rem}
+.ember-ash h3{margin:0;overflow-wrap:break-word}
+.ember-ash a{text-decoration:none}
+.ember-ash a:hover{text-decoration:underline}
+.ember-ash p{margin:.25rem 0 0;font-size:.89rem;color:var(--em-soft)}
+
+/* --- the hours, the map, the form, the foot --------------------------- */
+.ember-hours{width:100%;max-width:30rem;border-collapse:collapse;font-size:.92rem}
+.ember-hours th,.ember-hours td{padding:.34rem 0;text-align:left;
+  border-bottom:1px solid var(--em-rule)}
+.ember-hours td{text-align:right;font-variant-numeric:tabular-nums}
+.ember-hours th{font-weight:750}
+.ember-hours__note{margin:.7rem 0 0;color:var(--em-soft);font-size:.85rem;max-width:30rem}
+.ember-map{border:1px solid var(--em-rule);width:100%;
+  height:clamp(200px,30vw,280px);display:block}
+.ember-post{font-style:normal;margin:0 0 .9rem;line-height:1.55}
+.ember-form{max-width:32rem}
+.ember-form label{display:block;font-weight:750;font-size:.85rem;margin:.7rem 0 .25rem}
+/* ⚠ AN UNFILLED FIELD, WHICH IS THE ONE PLACE THE NO-FILL RULE HAD TO BE
+   ARGUED RATHER THAN ASSUMED. A white input would be the eighteenth
+   layout's only white rectangle and would read as a hole in the sheet.
+   The border carries the affordance instead, and the focus ring is
+   stated outright because removing a field's fill is exactly the change
+   that quietly takes the browser's own focus style with it. */
+.ember-form input,.ember-form textarea{width:100%;padding:.56rem .65rem;
+  border:1px solid var(--em-rule);background:transparent;color:var(--em-ink);font:inherit}
+.ember-form input:focus,.ember-form textarea:focus{outline:2px solid var(--em-rose);
+  outline-offset:1px}
+.ember-form textarea{min-height:7.5rem;resize:vertical}
+/* THE SECOND AND LAST FILL IN THE STYLESHEET. A send button with no fill
+   is a box people do not press. */
+.ember-form button{margin-top:1rem;padding:.66rem 1.6rem;border:0;
+  background:var(--em-rose);color:var(--em-rose-ink);font:inherit;font-weight:800;
+  cursor:pointer}
+.ember-chimney{border-top:1px solid var(--em-rule);margin-top:var(--em-gap);
+  padding:var(--em-gap) 0 1.3rem}
+.ember-chimney__set{display:grid;gap:1.3rem}
+.ember-chimney h3{font-size:.68rem;text-transform:uppercase;letter-spacing:.15em;
+  color:var(--em-soft);margin:0 0 .45rem}
+.ember-chimney ul{list-style:none;margin:0;padding:0;display:grid;gap:.28rem;
+  font-size:.92rem}
+.ember-marks{display:flex;gap:.7rem;margin:.85rem 0 0}
+.ember-marks svg{width:19px;height:19px;fill:var(--em-soft)}
+.ember-marks a:hover svg{fill:var(--em-ink)}
+.ember-chimney__fine{margin-top:1.3rem;padding-top:.9rem;
+  border-top:1px solid var(--em-rule);color:var(--em-soft);font-size:.83rem}
+.ember-onward{list-style:none;margin:0;padding:0;display:grid;gap:.45rem}
+.ember-onward a{font-weight:750;text-decoration:none}
+.ember-onward a:hover{text-decoration:underline}
+
+/* --- the soot: the divider -------------------------------------------- */
+/* ⚠ A RULED DIVIDER AND NOT A COLOURED BAND. Nine of the seventeen set
+   their strapline in a filled strip across the page. This one gets a
+   heavy rose rule above it and a hairline below, so the line that
+   separates the page is drawn rather than poured. */
+.ember-soot{margin:var(--em-gap) 0 0;padding:1rem 0;
+  border-top:2px solid var(--em-rose);border-bottom:1px solid var(--em-rule);
+  color:var(--em-link);font-weight:750}
+.ember-soot p{margin:0}
+
+/* THE WRAP NEEDS ROOM TO BE ONE.
+   Below this width the picture stops floating and sits above the words at
+   full width, because a 40% float on a 390px screen leaves a column of
+   text about twenty characters across. That is not a wrap, it is a
+   hyphenation machine with a photograph beside it.
+
+   THE PICTURE FLOATS LEFT, WHICH IS THE LESS COMMON CHOICE AND THE RIGHT
+   ONE HERE: text that wraps down the right of an image returns to a
+   ragged left edge that is interrupted at the bottom of the picture, and
+   a left float keeps the paragraph's left edge straight the whole way
+   down. */
+@media (min-width:720px){
+  .ember-spark{float:left;width:var(--em-draw);margin:.35rem 1.8rem .9rem 0;
+    shape-outside:margin-box}
+  .ember-banked{grid-template-columns:repeat(2,1fr)}
+  .ember-chimney__set{grid-template-columns:2fr 1fr 1fr}
+  .ember-onward{grid-auto-flow:column;justify-content:start;gap:2rem}
+}
+`,
+};
+
+/* THICKET — the nineteenth structure: the only portrait photograph, and
+ * the only layout placed by name rather than by order.
+ *
+ * TWO PROPERTIES, MEASURED BEFORE THEY WERE CHOSEN. After eighteen
+ * layouts, "something different" is no longer a thing anyone can judge by
+ * looking, so both of these were picked by rendering all eighteen and
+ * counting.
+ *
+ *   the bole   EVERY ONE OF THE EIGHTEEN IS LANDSCAPE. Measured at
+ *              1180px on 21 November: the widest is Granary and Tideline
+ *              at 3.93:1, the narrowest Beacon at 1.50:1, and nothing in
+ *              the set is anywhere near square, let alone taller than it
+ *              is wide. This layout's photograph is a TRUNK — a tall
+ *              vertical strip running the full height of the writing
+ *              beside it, about 0.6:1.
+ *
+ *   the plot   grid-template-areas appears in NO other stylesheet in the
+ *              set. All eighteen use grid; every one of them places its
+ *              children by source order or by column number. Here the
+ *              parts of a section are placed BY NAME, so the markup can
+ *              read heading, picture, prose in the order a reader of the
+ *              HTML wants while the screen shows the trunk running down
+ *              the left of all three.
+ *
+ *     THE SECOND IS WHAT MAKES THE FIRST POSSIBLE. A full-height
+ *     picture cannot be done by putting it first and hoping: it has to
+ *     be a cell that spans the rows the writing occupies.
+ *
+ * ⚠ THE CROP IS THE RISK, AND IT IS CAPPED AT BOTH ENDS. The hero
+ * photographs are 1600x900 landscape files. Asking one to fill a tall
+ * narrow box means object-fit throws away the sides, and the taller the
+ * box the more it throws away: at 272px wide and 900px tall there is
+ * almost nothing of the original picture left and whatever survives is
+ * likely to be somebody's elbow.
+ *
+ *     A CROP IS NOT FREE BECAUSE object-fit MAKES IT LOOK TIDY.
+ *
+ * So the trunk has a floor (--tk-reach, so it is a trunk even beside two
+ * short paragraphs) and a ceiling (--tk-crop, so a long page does not
+ * stretch it into a thread), and object-position holds the middle of the
+ * frame where the work and the person usually are.
+ *
+ * AND IT IS ONE COLUMN BELOW 820px, which is not a concession. A 272px
+ * trunk beside a phone's measure would leave about eighteen characters a
+ * line. Mobile first: the base rules are the single column and the plot
+ * arrives in the query.
+ *
+ * THE PAGE IS A NEAR-WHITE AND THAT IS DELIBERATE RESTRAINT. Ember is the
+ * one page in the set with real colour in it — sand, #eee0cc, the darkest
+ * and the only chromatic ground of the eighteen — and its suite asserts
+ * exactly that against every other structure. A second tinted page would
+ * take a property that one already owns, which is the mistake Ember was
+ * repaletted to undo. This ground is #f1f5f0: a green so pale it is a
+ * near-white, five points of chroma, lighter than Kiln's and Quarry's.
+ *
+ * THE ACCENT IS A BOTTLE GREEN, #1f5c3d, which carries white at 7.9:1.
+ * Orchard is the other structure with green in it and Orchard's is a
+ * mid leaf green used on a light panel; a dark bottle green is not the
+ * same colour and is not used the same way.
+ *
+ * AND THE CLASS VOCABULARY IS A WOOD'S: grove, ride, stand, bole, brake,
+ * briar, bract, loam, spinney, hedge.
+ *
+ * NO BACKTICKS IN ANY COMMENT INSIDE THIS TEMPLATE LITERAL. One ends the
+ * string early; eight times in this project now.
+ */
+const THICKET = {
+  key: 'thicket',
+  label: 'Thicket',
+  prefix: 'thicket-',
+  css: `:root{
+  --tk-page:#f1f5f0; --tk-ink:#16231c; --tk-soft:#4e6058;
+  --tk-rule:#c6d3c8; --tk-deep:#1f5c3d; --tk-deep-ink:#ffffff;
+  --tk-panel:#e4ebe3;
+  --tk-side:clamp(1.1rem,5vw,2.2rem);
+  --tk-gap:clamp(1.7rem,4vw,2.7rem);
+  --tk-loam:64rem;
+  /* THE TRUNK: how wide, how short it is allowed to be, how tall it is
+     allowed to get. The last two are the crop guard. */
+  --tk-bole:17rem;
+  --tk-reach:22rem;
+  --tk-crop:34rem;
+  --tk-face:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--tk-page);color:var(--tk-ink);
+  font:16.5px/1.66 var(--tk-face);-webkit-font-smoothing:antialiased}
+h1,h2,h3{margin:0;line-height:1.17;letter-spacing:-.015em}
+h1{font-size:clamp(1.8rem,4.6vw,2.75rem);font-weight:800;overflow-wrap:break-word}
+h2{font-size:clamp(1.1rem,2.2vw,1.4rem);font-weight:750}
+h3{font-size:.98rem;font-weight:750}
+p{margin:0 0 .9rem}
+a{color:var(--tk-deep)}
+img{max-width:100%;display:block}
+.thicket-skip{position:absolute;left:-9999px}
+.thicket-skip:focus{left:1rem;top:1rem;background:var(--tk-deep);
+  color:var(--tk-deep-ink);padding:.6rem 1rem;z-index:99}
+
+.thicket-loam{max-width:var(--tk-loam);margin:0 auto;padding:0 var(--tk-side)}
+
+/* --- the grove: the header ------------------------------------------- */
+.thicket-grove{background:var(--tk-deep);color:var(--tk-deep-ink)}
+.thicket-grove a{color:var(--tk-deep-ink);text-decoration:none}
+/* ⚠ padding-top AND padding-bottom. This element also carries .thicket-loam,
+   which sets the page gutter, and a padding shorthand here would reset it
+   to zero — see the note in the cross-structure suite. */
+.thicket-grove__line{display:flex;align-items:center;justify-content:space-between;
+  gap:1rem;padding-top:.85rem;padding-bottom:.85rem}
+.thicket-bract--brand{display:inline-flex;align-items:center;min-width:0;font-weight:800}
+.thicket-bract--brand img{max-height:40px;width:auto}
+.thicket-haw{font-weight:750;white-space:nowrap;text-align:right;line-height:1.25}
+.thicket-haw span{display:block;font-size:.66rem;font-weight:600;opacity:.82;
+  text-transform:uppercase;letter-spacing:.12em}
+.thicket-ride{border-top:1px solid rgba(255,255,255,.22)}
+.thicket-ride ul{display:flex;flex-wrap:wrap;gap:0 1.1rem;margin:0;
+  padding:.5rem 0;list-style:none;font-size:.89rem}
+.thicket-ride a{opacity:.88;display:inline-block;padding:.18rem 0}
+.thicket-ride a[aria-current=page]{opacity:1;box-shadow:inset 0 -2px 0 var(--tk-deep-ink)}
+
+/* --- a stand: one section -------------------------------------------- */
+.thicket-stand{padding:var(--tk-gap) 0 0}
+.thicket-stand h1{margin:0 0 .85rem}
+.thicket-stand h2{margin:0 0 .75rem}
+.thicket-bract{display:block;font-size:.68rem;font-weight:800;
+  text-transform:uppercase;letter-spacing:.16em;color:var(--tk-deep);margin:0 0 .3rem}
+.thicket-lede{font-size:1.05rem;color:var(--tk-soft);margin:0 0 1.1rem}
+.thicket-aside{color:var(--tk-soft);margin:0 0 1rem}
+.thicket-part{margin:1.5rem 0 .45rem}
+.thicket-stand--deep{background:var(--tk-panel);padding-bottom:var(--tk-gap);
+  margin-top:var(--tk-gap)}
+
+/* --- the plot: the named grid, and the bole that spans it ------------- */
+/* ⚠ ONLY A SECTION THAT HAS A PICTURE IS A PLOT. The area template
+   reserves a 17rem column for the bole, so a section with no photograph
+   carrying this class would be a page of writing with a seventeen-rem
+   strip of nothing down the left of it. stand() adds the class when it
+   is given a bole and not otherwise.
+
+   AND EVERY ROW OF THE TEMPLATE NAMES THE SAME NUMBER OF CELLS: a
+   grid-template-areas string with a ragged row is invalid, and an
+   invalid declaration is dropped in silence, leaving a single column
+   that looks like a layout somebody had not written yet. */
+.thicket-plot{display:grid;gap:0}
+.thicket-crown{min-width:0}
+.thicket-bole{margin:0 0 1.1rem;min-width:0}
+.thicket-bole img{width:100%;height:clamp(190px,34vw,260px);object-fit:cover;
+  object-position:center}
+.thicket-bole figcaption{margin-top:.4rem;font-size:.82rem;color:var(--tk-soft)}
+
+/* --- the brake: the services ----------------------------------------- */
+.thicket-brake{list-style:none;margin:0;padding:0;display:grid;gap:.55rem}
+.thicket-briar{background:#fff;border:1px solid var(--tk-rule);
+  border-left:3px solid var(--tk-deep);padding:.85rem 1rem}
+.thicket-briar h3{margin:0;overflow-wrap:break-word}
+.thicket-briar a{text-decoration:none}
+.thicket-briar a:hover{text-decoration:underline}
+.thicket-briar p{margin:.25rem 0 0;font-size:.89rem;color:var(--tk-soft)}
+
+/* --- the hours, the map, the form, the foot --------------------------- */
+.thicket-hours{width:100%;max-width:30rem;border-collapse:collapse;font-size:.92rem}
+.thicket-hours th,.thicket-hours td{padding:.34rem 0;text-align:left;
+  border-bottom:1px solid var(--tk-rule)}
+.thicket-hours td{text-align:right;font-variant-numeric:tabular-nums}
+.thicket-hours th{font-weight:750}
+.thicket-hours__note{margin:.7rem 0 0;color:var(--tk-soft);font-size:.85rem;max-width:30rem}
+.thicket-map{border:1px solid var(--tk-rule);width:100%;
+  height:clamp(200px,30vw,280px);display:block}
+.thicket-post{font-style:normal;margin:0 0 .9rem;line-height:1.55}
+.thicket-form{max-width:32rem}
+.thicket-form label{display:block;font-weight:750;font-size:.85rem;margin:.7rem 0 .25rem}
+.thicket-form input,.thicket-form textarea{width:100%;padding:.56rem .65rem;
+  border:1px solid var(--tk-rule);background:#fff;color:var(--tk-ink);font:inherit}
+.thicket-form input:focus,.thicket-form textarea:focus{outline:2px solid var(--tk-deep);
+  outline-offset:1px}
+.thicket-form textarea{min-height:7.5rem;resize:vertical}
+.thicket-form button{margin-top:1rem;padding:.66rem 1.6rem;border:0;
+  background:var(--tk-deep);color:var(--tk-deep-ink);font:inherit;font-weight:800;
+  cursor:pointer}
+.thicket-hedge{background:var(--tk-deep);color:var(--tk-deep-ink);
+  margin-top:var(--tk-gap);padding:var(--tk-gap) 0 1.3rem}
+.thicket-hedge a{color:var(--tk-deep-ink)}
+.thicket-hedge__set{display:grid;gap:1.3rem}
+.thicket-hedge h3{font-size:.68rem;text-transform:uppercase;letter-spacing:.15em;
+  opacity:.8;margin:0 0 .45rem}
+.thicket-hedge ul{list-style:none;margin:0;padding:0;display:grid;gap:.28rem;
+  font-size:.92rem}
+.thicket-marks{display:flex;gap:.7rem;margin:.85rem 0 0}
+.thicket-marks svg{width:19px;height:19px;fill:var(--tk-deep-ink);opacity:.82}
+.thicket-marks a:hover svg{opacity:1}
+.thicket-hedge__fine{margin-top:1.3rem;padding-top:.9rem;
+  border-top:1px solid rgba(255,255,255,.22);opacity:.84;font-size:.83rem}
+.thicket-onward{list-style:none;margin:0;padding:0;display:grid;gap:.45rem}
+.thicket-onward a{font-weight:750;text-decoration:none}
+.thicket-onward a:hover{text-decoration:underline}
+
+/* --- the spinney: the divider ----------------------------------------- */
+.thicket-spinney{background:var(--tk-deep);color:var(--tk-deep-ink);
+  margin:var(--tk-gap) 0 0;padding:.9rem 0;font-weight:750}
+.thicket-spinney p{margin:0}
+
+/* THE PLOT NEEDS ROOM TO BE ONE.
+   Below this width a 17rem trunk beside the measure leaves about
+   eighteen characters a line, so the base rules above are the single
+   column and this is where the named grid arrives. */
+@media (min-width:820px){
+  /* ⚠ THE NAMES, NOT THE ORDER. This is the only stylesheet in the set
+     that places children by area, and it is what lets the markup read
+     heading, picture, prose — the order the HTML should be read in —
+     while the screen shows the trunk running down the left of all
+     three. */
+  .thicket-plot{grid-template-columns:var(--tk-bole) 1fr;
+    grid-template-rows:auto 1fr;
+    grid-template-areas:
+      "bole crown"
+      "bole read";
+    column-gap:2rem}
+  .thicket-plot > .thicket-crown{grid-area:crown;min-width:0}
+  .thicket-plot > .thicket-read{grid-area:read;min-width:0}
+  /* ⚠ STRETCHED BETWEEN A FLOOR AND A CEILING. align-self is left at its
+     default stretch, which is what makes the trunk as tall as the three
+     rows beside it; min-height keeps it a trunk when the writing is
+     short, and max-height stops a long page drawing it out into a
+     thread that is 90 per cent cropped.
+     NO height ON THE FIGURE — an explicit height turns stretch off,
+     which is how Compass's gutter rule came to be 49px tall beside a
+     283px card. */
+  .thicket-plot > .thicket-bole{grid-area:bole;margin:0;align-self:stretch;
+    min-height:var(--tk-reach);max-height:var(--tk-crop);overflow:hidden}
+  .thicket-plot > .thicket-bole img{height:100%;min-height:var(--tk-reach)}
+  .thicket-brake{grid-template-columns:repeat(2,1fr)}
+  .thicket-hedge__set{grid-template-columns:2fr 1fr 1fr}
+  .thicket-onward{grid-auto-flow:column;justify-content:start;gap:2rem}
+}
+`,
+};
+
+/* SPINDLE — the twentieth and last structure: the only page with no
+ * colour on it, and the only one with a hanging indent.
+ *
+ * TWO PROPERTIES, BOTH MEASURED BEFORE THEY WERE CHOSEN. By the
+ * twentieth layout "something different" is not a judgement anybody can
+ * make by looking, so neither of these was picked and then justified.
+ *
+ *   the hang   text-indent appears in NO other stylesheet in the set,
+ *              counted on 21 November. Here every heading, every tag and
+ *              every list item pulls its first line back to the true
+ *              left margin while the reading stays indented, so the left
+ *              edge of the page is ragged in a way that repeats.
+ *
+ *   the grey   ALL NINETEEN OTHERS HAVE A CHROMATIC ACCENT. The most
+ *              saturated colour in each root, on the same count: Anvil
+ *              96%, Beacon 95%, Ledger 94%, Cascade 92% ... and the
+ *              least coloured of the nineteen is Quarry's olive at 40%.
+ *              This one is 0%. Ink, three greys and white.
+ *
+ *     THE TWO ARE ONE DECISION. Take the colour away and the only
+ *     things left to mark a heading out are weight, size and POSITION.
+ *     The hang is what does the marking, which is why a monochrome
+ *     page with an ordinary flush-left column would just look like a
+ *     page whose stylesheet failed to load.
+ *
+ * ⚠ AND THE GREY IS AN ACCESSIBILITY COMMITMENT, NOT A STYLE. With no
+ * hue anywhere, nothing on this page is able to signal by colour — so
+ * every signal has to be carried by something else, and the two that
+ * normally are not:
+ *
+ *   links         ALWAYS UNDERLINED, in the body and in the footer. A
+ *                 blue link on a white page is recognisable without the
+ *                 underline; a black one on a white page is a word.
+ *   current page  a rule under it AND the full ink weight, not a tint.
+ *
+ * That is WCAG 1.4.1 — use of colour — which every other layout in this
+ * set satisfies by having a colour to use. This one has to satisfy it by
+ * not needing one, and the suite checks it rather than trusting it.
+ *
+ * ⚠ THE HANG HAS TO SURVIVE A LONG WORD. text-indent pulls the first
+ * line left by the same amount the column is padded right, so a heading
+ * is flush with the page edge and its second line is indented. If the
+ * padding and the indent ever stop matching, every heading on the site
+ * either overhangs into the gutter or stops hanging at all.
+ *
+ *     ONE CUSTOM PROPERTY, USED TWICE, NEGATED ONCE. Not two numbers
+ *     that happen to agree.
+ *
+ * AND THE PAGE IS PURE WHITE, which no other structure's is — the
+ * lightest of the nineteen is Pennant at #fcfcfd. It is also the only
+ * ground in the set with zero chroma, so it takes nothing from Ember,
+ * whose sand is the one page with real colour in it.
+ *
+ * AND THE CLASS VOCABULARY IS A SPINNING WHEEL'S: distaff, treadle,
+ * draft, skein, ply, slub, twist, spool, bobbin, roving, flyer.
+ *
+ * NO BACKTICKS IN ANY COMMENT INSIDE THIS TEMPLATE LITERAL. One ends the
+ * string early; eight times in this project now.
+ */
+const SPINDLE = {
+  key: 'spindle',
+  label: 'Spindle',
+  prefix: 'spindle-',
+  css: `:root{
+  --sp-page:#ffffff; --sp-ink:#121212; --sp-soft:#565656;
+  --sp-rule:#a8a8a8; --sp-deep:#1a1a1a; --sp-deep-ink:#ffffff;
+  --sp-deep-soft:#b4b4b4; --sp-panel:#f2f2f2;
+  --sp-side:clamp(1.1rem,5vw,2.2rem);
+  --sp-gap:clamp(1.7rem,4vw,2.6rem);
+  --sp-spool:60rem;
+  /* THE HANG. One number: the column is padded by it and every hanging
+     first line is pulled back by exactly the same amount. Two numbers
+     that agree today is two numbers that disagree later. */
+  --sp-hang:clamp(1rem,3vw,1.9rem);
+  --sp-face:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--sp-page);color:var(--sp-ink);
+  font:16.5px/1.66 var(--sp-face);-webkit-font-smoothing:antialiased}
+h1,h2,h3{margin:0;line-height:1.16;letter-spacing:-.015em}
+h1{font-size:clamp(1.8rem,4.6vw,2.7rem);font-weight:800;overflow-wrap:break-word}
+h2{font-size:clamp(1.08rem,2.2vw,1.36rem);font-weight:750}
+h3{font-size:.98rem;font-weight:750}
+p{margin:0 0 .9rem}
+/* ⚠ ALWAYS UNDERLINED, AND THIS IS THE RULE THE WHOLE PALETTE DEPENDS
+   ON. There is no hue on this page, so an un-underlined link is a word
+   in the same ink as the sentence around it. Every other structure can
+   drop the underline because it has a colour to fall back on. */
+a{color:var(--sp-ink);text-decoration:underline;text-underline-offset:2px}
+img{max-width:100%;display:block}
+.spindle-skip{position:absolute;left:-9999px}
+.spindle-skip:focus{left:1rem;top:1rem;background:var(--sp-deep);
+  color:var(--sp-deep-ink);padding:.6rem 1rem;z-index:99}
+
+.spindle-spool{max-width:var(--sp-spool);margin:0 auto;padding:0 var(--sp-side)}
+
+/* --- the hang itself -------------------------------------------------- */
+/* THE COLUMN IS PADDED AND THE HANGING LINES ARE PULLED BACK. Both from
+   --sp-hang, so they cannot drift apart. */
+.spindle-column{padding-left:var(--sp-hang)}
+.spindle-hang{text-indent:calc(var(--sp-hang) * -1)}
+
+/* --- the distaff: the header ------------------------------------------ */
+.spindle-distaff{background:var(--sp-deep);color:var(--sp-deep-ink)}
+.spindle-distaff a{color:var(--sp-deep-ink);text-decoration:none}
+/* ⚠ padding-top AND padding-bottom. This element also carries
+   .spindle-spool, which sets the page gutter, and a padding shorthand
+   here would reset it to zero — see the note in the cross-structure
+   suite, where ten of the eighteen had exactly that bug. */
+.spindle-distaff__line{display:flex;align-items:center;justify-content:space-between;
+  gap:1rem;padding-top:.85rem;padding-bottom:.85rem}
+.spindle-flyer{display:inline-flex;align-items:center;min-width:0;font-weight:800}
+.spindle-flyer img{max-height:40px;width:auto}
+.spindle-crank{font-weight:750;white-space:nowrap;text-align:right;line-height:1.25}
+.spindle-crank span{display:block;font-size:.66rem;font-weight:600;color:var(--sp-deep-soft);
+  text-transform:uppercase;letter-spacing:.12em}
+.spindle-treadle{border-top:1px solid #3a3a3a}
+.spindle-treadle ul{display:flex;flex-wrap:wrap;gap:0 1.1rem;margin:0;
+  padding:.5rem 0;list-style:none;font-size:.89rem}
+.spindle-treadle a{color:var(--sp-deep-soft);display:inline-block;padding:.18rem 0}
+/* ⚠ FULL INK AND A RULE, NOT A TINT. On a page with no hue, "the current
+   one is a slightly brighter grey" is the whole of WCAG 1.4.1 failing
+   quietly: a reader who cannot tell two greys apart has no second cue. */
+.spindle-treadle a[aria-current=page]{color:var(--sp-deep-ink);font-weight:750;
+  box-shadow:inset 0 -2px 0 var(--sp-deep-ink)}
+
+/* --- a draft: one section --------------------------------------------- */
+.spindle-draft{padding:var(--sp-gap) 0 0}
+.spindle-draft h1{margin:0 0 .85rem}
+.spindle-draft h2{margin:0 0 .75rem}
+.spindle-twist{display:block;font-size:.68rem;font-weight:800;
+  text-transform:uppercase;letter-spacing:.16em;color:var(--sp-soft);margin:0 0 .35rem}
+.spindle-lede{font-size:1.05rem;color:var(--sp-soft);margin:0 0 1.1rem}
+.spindle-aside{color:var(--sp-soft);margin:0 0 1rem}
+.spindle-part{margin:1.5rem 0 .45rem}
+.spindle-draft--deep{background:var(--sp-panel);padding-bottom:var(--sp-gap);
+  margin-top:var(--sp-gap)}
+
+/* --- the skein: the photograph ---------------------------------------- */
+.spindle-skein{margin:0 0 1.2rem}
+.spindle-skein img{width:100%;height:clamp(200px,26vw,330px);object-fit:cover}
+.spindle-skein figcaption{margin-top:.4rem;font-size:.82rem;color:var(--sp-soft)}
+
+/* --- the ply: the services -------------------------------------------- */
+/* EACH ONE HANGS TOO, which is what makes the list look like the rest of
+   the page rather than like a grid somebody dropped into it. */
+.spindle-ply{list-style:none;margin:0;padding:0;display:grid;gap:1.1rem}
+.spindle-slub{border-top:1px solid var(--sp-rule);padding-top:.7rem}
+.spindle-slub h3{margin:0}
+.spindle-slub p{margin:.25rem 0 0;font-size:.89rem;color:var(--sp-soft)}
+/* THE CONTACT PAGE'S "HAVE THIS READY" LIST. It is the one list on the
+   site not built by ply(), so it is the one that keeps its browser
+   bullets and its browser indent and fights the hang. */
+.spindle-ready{list-style:none;margin:0 0 1rem;padding:0;display:grid;gap:.3rem}
+
+/* --- the hours, the map, the form, the foot --------------------------- */
+.spindle-hours{width:100%;max-width:30rem;border-collapse:collapse;font-size:.92rem}
+.spindle-hours th,.spindle-hours td{padding:.34rem 0;text-align:left;
+  border-bottom:1px solid var(--sp-rule)}
+.spindle-hours td{text-align:right;font-variant-numeric:tabular-nums}
+.spindle-hours th{font-weight:750}
+.spindle-hours__note{margin:.7rem 0 0;color:var(--sp-soft);font-size:.85rem;max-width:30rem}
+.spindle-map{border:1px solid var(--sp-rule);width:100%;
+  height:clamp(200px,30vw,280px);display:block}
+.spindle-post{font-style:normal;margin:0 0 .9rem;line-height:1.55}
+.spindle-form{max-width:32rem}
+.spindle-form label{display:block;font-weight:750;font-size:.85rem;margin:.7rem 0 .25rem}
+.spindle-form input,.spindle-form textarea{width:100%;padding:.56rem .65rem;
+  border:1px solid var(--sp-ink);background:var(--sp-page);color:var(--sp-ink);font:inherit}
+/* ⚠ A THICKER RING, NOT A COLOURED ONE. Every other structure rings a
+   focused field in its accent; this page has none, so the ring has to be
+   visible by weight and offset alone. */
+.spindle-form input:focus,.spindle-form textarea:focus{outline:3px solid var(--sp-ink);
+  outline-offset:2px}
+.spindle-form textarea{min-height:7.5rem;resize:vertical}
+.spindle-form button{margin-top:1rem;padding:.66rem 1.6rem;border:0;
+  background:var(--sp-deep);color:var(--sp-deep-ink);font:inherit;font-weight:800;
+  cursor:pointer}
+.spindle-bobbin{background:var(--sp-deep);color:var(--sp-deep-ink);
+  margin-top:var(--sp-gap);padding:var(--sp-gap) 0 1.3rem}
+.spindle-bobbin a{color:var(--sp-deep-ink)}
+.spindle-bobbin__set{display:grid;gap:1.3rem}
+.spindle-bobbin h3{font-size:.68rem;text-transform:uppercase;letter-spacing:.15em;
+  color:var(--sp-deep-soft);margin:0 0 .45rem}
+.spindle-bobbin ul{list-style:none;margin:0;padding:0;display:grid;gap:.28rem;
+  font-size:.92rem}
+.spindle-marks{display:flex;gap:.7rem;margin:.85rem 0 0}
+.spindle-marks svg{width:19px;height:19px;fill:var(--sp-deep-soft)}
+.spindle-marks a:hover svg{fill:var(--sp-deep-ink)}
+.spindle-bobbin__fine{margin-top:1.3rem;padding-top:.9rem;
+  border-top:1px solid #3a3a3a;color:var(--sp-deep-soft);font-size:.83rem}
+.spindle-onward{list-style:none;margin:0;padding:0;display:grid;gap:.45rem}
+.spindle-onward a{font-weight:750}
+
+/* --- the roving: the divider ------------------------------------------ */
+/* ⚠ RULES AND SPACE, BECAUSE THERE IS NO COLOUR TO FILL IT WITH. Nine of
+   the nineteen set their strapline in a band of their accent. The one
+   structure with no accent cannot, so this is a line of full-weight ink
+   between two rules. */
+.spindle-roving{margin:var(--sp-gap) 0 0;padding:1.1rem 0;
+  border-top:3px solid var(--sp-ink);border-bottom:1px solid var(--sp-rule);
+  font-weight:750}
+.spindle-roving p{margin:0}
+
+@media (min-width:780px){
+  .spindle-ply{grid-template-columns:repeat(2,1fr);gap:1.1rem 2.4rem}
+  .spindle-bobbin__set{grid-template-columns:2fr 1fr 1fr}
+  .spindle-onward{grid-auto-flow:column;justify-content:start;gap:2rem}
+}
+`,
+};
+
 const STRUCTURES = {
   [LEDGER.key]: LEDGER, [BEACON.key]: BEACON,
   [ANVIL.key]: ANVIL, [QUARRY.key]: QUARRY,
   [HARBOR.key]: HARBOR, [ATLAS.key]: ATLAS,
-  [ORCHARD.key]: ORCHARD,
+  [ORCHARD.key]: ORCHARD, [FORGE.key]: FORGE,
+  [LANTERN.key]: LANTERN, [MERIDIAN.key]: MERIDIAN,
+  [KILN.key]: KILN, [PENNANT.key]: PENNANT,
+  [CASCADE.key]: CASCADE, [COMPASS.key]: COMPASS,
+  [LATTICE.key]: LATTICE, [TIDELINE.key]: TIDELINE,
+  [GRANARY.key]: GRANARY, [EMBER.key]: EMBER,
+  [THICKET.key]: THICKET, [SPINDLE.key]: SPINDLE,
 };
 
 const DEFAULT_STRUCTURE = LEDGER.key;

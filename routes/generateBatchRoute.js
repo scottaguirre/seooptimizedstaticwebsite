@@ -60,16 +60,24 @@ const router = express.Router();
 /**
  * The most sites one submission may carry.
  *
- * TEN, AND THE NUMBER MATTERS LESS THAN HAVING ONE. A batch runs inside a
- * single job, so forty sites is a job that holds the build folder for two
- * hours and reports nothing anybody can act on until it ends. Ten is more
- * than the three Edwin asked for and short enough that the progress page
- * stays meaningful.
+ * THIRTEEN, AND THE NUMBER MATTERS LESS THAN HAVING ONE. A batch runs
+ * inside a single job, so forty sites is a job that holds the build folder
+ * for two hours and reports nothing anybody can act on until it ends.
  *
- * AND IT IS A GUARD, NOT A PREFERENCE. Without it a hand-crafted POST
- * queues a thousand builds against one credit check.
+ * RAISED FROM TEN ON 20 NOVEMBER, for Edwin's second door: *"I want another
+ * button on the sidebar that says Build 13 local websites"* — thirteen
+ * trades, one city. Ten would have refused that file for a reason the owner
+ * could do nothing about.
+ *
+ *     THE CAP IS A GUARD AGAINST A HAND-CRAFTED POST QUEUEING A THOUSAND
+ *     BUILDS AGAINST ONE CREDIT CHECK. It is not a product limit, and the
+ *     moment it starts refusing something the product offers it is doing
+ *     the opposite of its job.
+ *
+ * AT 800 CREDITS A SITE THIS IS 10,400 A RUN, and roughly an hour of
+ * building — measured from the seven, which took 27 minutes.
  */
-const MAX_SITES = 10;
+const MAX_SITES = 13;
 
 /**
  * One `global` object, whichever shape the submission arrived in.

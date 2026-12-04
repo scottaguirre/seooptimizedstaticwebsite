@@ -191,7 +191,7 @@ test('A STYLESHEET NEVER ARRIVES WITHOUT ITS OWN MARKUP', () => {
    * was one of four things in the suites that had to change for it — which
    * is the seam working, twice now. */
   assert.deepStrictEqual(structureKeys(),
-    ['ledger', 'beacon', 'anvil', 'quarry', 'harbor', 'atlas', 'orchard']);
+    ['ledger', 'beacon', 'anvil', 'quarry', 'harbor', 'atlas', 'orchard', 'forge', 'lantern', 'meridian', 'kiln', 'pennant', 'cascade', 'compass', 'lattice', 'tideline', 'granary', 'ember', 'thicket', 'spindle']);
 });
 
 test('AND A TYPO IN THE STRUCTURE NAME FALLS BACK TO ALL THREE HALVES OF ONE', () => {
@@ -404,8 +404,26 @@ test('THE SENTENCE ABOVE THE LADDER IS WRITTEN FOR A CUSTOMER', () => {
   assert.ok(!/have a page of their own/i.test(home), 'the lede talks to the owner');
   assert.ok(!/All six/i.test(home), 'the lede counts the pages at the reader');
 
-  assert.ok(home.includes('what moves the price'),
-    'the lede says nothing about what is on the pages');
+  /* IT USED TO ASSERT `includes('what moves the price')` — 27 November.
+   *
+   * Three suites did, and all three therefore REQUIRED a clause about
+   * money above the services of every site built in this structure. Lemon
+   * law's own rules say never state a fee, a percentage, a rate or that
+   * anything is free; a test demanding one is a rule pointed the other
+   * way, and the test won, because the lede is hard-coded and no ban in
+   * the prompt can reach a string the model is never shown.
+   *
+   *     A TEST THAT QUOTES THE COPY TESTS THE COPY.
+   *
+   * THE INTENT SURVIVES AND IS WHAT IS CHECKED NOW: the line tells the
+   * reader what they will find, is this structure's own rather than a
+   * sentence fourteen of them shared, and says nothing about money. */
+  const { defaultServicesLede } = require('./utils/localOptions/render/anvil/pages');
+  const lede = defaultServicesLede();
+
+  assert.ok(home.includes(lede), 'the lede is not this structure\'s own');
+  assert.ok(/involves/i.test(lede), 'the lede says nothing about what is on the pages');
+  assert.ok(!/\b(price|cost|costs|fee|rate)\b/i.test(lede), 'the lede talks about money');
 });
 
 test('and it counts the services from the constant, never in typed prose', () => {
@@ -786,7 +804,7 @@ test('AND THE IDS ARE STRINGS THAT ARE NOT THE INDEX', () => {
    * AND THEY COUNT THROUGH BOTH MODES. Design 4 belongs to the Cloudflare
    * mode and is still '4', not a second '1' — an id meaning Ledger on one
    * wizard and Quarry on another is a stored source nobody can read back. */
-  assert.deepStrictEqual(DESIGNS.map(d => d.id), ['1', '2', '3', '4', '5', '6', '7']);
+  assert.deepStrictEqual(DESIGNS.map(d => d.id), ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20']);
   assert.ok(DESIGNS.every(d => 'string' === typeof d.id));
 
   assert.strictEqual(new Set(DESIGNS.map(d => d.id)).size, DESIGNS.length,
@@ -796,10 +814,17 @@ test('AND THE IDS ARE STRINGS THAT ARE NOT THE INDEX', () => {
 test('AN UNKNOWN DESIGN IS THE DEFAULT, NOT A FAILED BUILD', () => {
   /* A stale form, an old job payload or a typed URL must not fail a build
    * that is otherwise fine. */
-  assert.strictEqual(designFor('9'), null);
+  /* ⚠ '99', NOT THE NEXT FREE NUMBER — changed 20 November, when Lantern
+   * took id 9 and this test started asserting that a real design does not
+   * exist.
+   *
+   *     A FIXTURE THAT MEANS "NOT A DESIGN" MUST NOT BE A NUMBER THE
+   *     PRODUCT IS COUNTING TOWARDS. The ids go to 20.
+   */
+  assert.strictEqual(designFor('99'), null);
   assert.strictEqual(designFor(''), null);
 
-  assert.deepStrictEqual(buildOptionsFor('9'), {
+  assert.deepStrictEqual(buildOptionsFor('99'), {
     design: '', structure: 'ledger', imageSet: '',
   });
 });

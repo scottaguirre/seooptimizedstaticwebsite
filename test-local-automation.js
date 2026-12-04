@@ -532,8 +532,37 @@ test('AND THE THREE BOXES ARE REQUIRED ON THE STEP THAT ASKS FOR THEM', () => {
    * describes, one step worse. */
   const src = codeOnly(read('public/js/generateDinamycForm.js'));
 
-  assert.match(src, /\.\.\.\('cloudflare' === LOCKED_TARGET\s*\?\s*\['global\[cloudflare\]\[name\]', 'global\[cloudflare\]\[prefix\]',\s*'global\[cloudflare\]\[domain\]'\]/,
+  /* READ AS THREE FACTS, NOT AS ONE QUOTATION — 3 December.
+   *
+   * This assertion used to be a single regex quoting the list's exact
+   * spelling, across its exact line breaks. The apex tick put the subdomain
+   * on a conditional of its own and the regex stopped matching — so a suite
+   * about WHICH FIELDS ARE CHECKED went red over WHERE THE COMMAS ARE, and
+   * named neither the real change nor a real fault.
+   *
+   *     A TEST THAT QUOTES THE CODE IS A TEST OF THE CODE'S SPELLING.
+   *
+   * So: the branch is still there, all three boxes are still named in it,
+   * and the one that is allowed to drop out drops out for exactly one
+   * reason. That last line is the one worth having — it is what stops the
+   * subdomain quietly leaving the list for any other reason. */
+  const at = src.indexOf("['global[cloudflare][name]'");
+
+  assert.notStrictEqual(at, -1,
     'the required-field list does not name the three address boxes');
+
+  const list = src.slice(at - 200, at + 300);
+
+  assert.match(list, /'cloudflare' === LOCKED_TARGET/,
+    'the address boxes are no longer required only on the Cloudflare door');
+
+  for (const field of ['name', 'prefix', 'domain']) {
+    assert.ok(list.includes(`'global[cloudflare][${field}]'`),
+      `the ${field} box is not in the required-field list`);
+  }
+
+  assert.match(list, /apexTicked\(container\)\s*\?\s*\[\]\s*:\s*\['global\[cloudflare\]\[prefix\]'\]/,
+    'the subdomain leaves the required list for some reason other than the apex tick');
 
   /* AND EACH HAS A LABEL. A required field with none falls back to "all
    * required fields", which points at nothing on a step with twenty boxes. */

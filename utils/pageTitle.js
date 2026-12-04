@@ -263,11 +263,30 @@ const NAV_CF_LOCAL = 'Cloudflare Local Automation';
  * nobody has met instead of the job somebody is doing. */
 const NAV_CF_BATCH = 'Build a Batch of 7 Sites';
 
+/**
+ * The second batch door — 20 November.
+ *
+ * **Edwin:** *"another button on the sidebar that says Build 13 local
+ * websites… each site will be of a different trade but all in the same
+ * city."*
+ *
+ * TWO ROWS FOR ONE SCREEN, AND THAT IS HIS CALL. The CSV already carries a
+ * trade and a city PER ROW, so one door could serve both files — he was
+ * offered that and chose two buttons. The route is mounted twice rather
+ * than copied, so the only thing that differs is this label and a cap.
+ *
+ * "LOCAL WEBSITES" RATHER THAN "SITES", because it is his wording and
+ * because these are Local Website Options builds — the row beside it says
+ * Sites for the same product, which is a wrinkle worth keeping an eye on
+ * rather than silently tidying into a shape he did not ask for.
+ */
+const NAV_CF_BATCH_13 = 'Build 13 Local Websites';
+
 module.exports = {
   pageTitle, APP_NAME, TITLE_SEPARATOR,
   TOOL_WP_BLOGS, TOOL_CF_BLOGS, TOOL_BLOG_REPORT, TOOL_CF_SITES,
   TOOL_MY_SITES, TOOL_MY_CF_SITES, TOOL_GH_SITES,
   NAV_BUILD_SITE, NAV_GH_SITES, NAV_CF_SITES, NAV_WP_BLOGS, NAV_CF_BLOGS,
   NAV_CF_LOCAL,
-  NAV_CF_BATCH,
+  NAV_CF_BATCH, NAV_CF_BATCH_13,
 };

@@ -1535,7 +1535,7 @@ test('AND IT IS OFFERED BESIDE QUARRY AND HARBOR, ON THE CLOUDFLARE DOOR ONLY', 
    * offered there too now. Atlas itself is still Cloudflare-only, which is
    * what the rest of this test is about. */
   assert.deepStrictEqual(designsFor(CF_MODE).map(d => d.id),
-    ['1', '2', '3', '4', '5', '6', '7']);
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20']);
   assert.deepStrictEqual(designsFor('localoptions').map(d => d.id), ['1', '2', '3']);
 
   /* A DESIGN FROM ANOTHER MODE IS AN UNKNOWN DESIGN. This is the guard
@@ -1581,29 +1581,77 @@ test('AND A TRADE WITHOUT set-6 FALLS BACK RATHER THAN PUBLISHING FOUR GAPS', ()
    * It now takes a trade that HAS a set-6 and one that does not, so
    * neither half can rot: filling lemon-law's set-6 fails the second
    * assertion, which is the same warning one step later. */
+  /* ⚠ THIS TEST HAS DIED OF THE SAME CAUSE THREE TIMES, AND EVERY TIME
+   * IT SAID SO RATHER THAN PASSING AGAINST A WORLD IT NO LONGER
+   * DESCRIBED.
+   *
+   *   1. It asserted that no trade had the set at all. Edwin added
+   *      plumbing's that afternoon.
+   *   2. Rewritten to name a trade that HAD one and a trade that did
+   *      not — lemon-law. On 22 November tools/trade-images.js filled
+   *      every trade to seven complete sets, so lemon-law had it too.
+   *   3. Harbor's twin and this one both failed a deploy that way, one
+   *      run apart.
+   *
+   *     A TEST THAT NEEDS A GAP IN THE DATA BREAKS WHEN SOMEBODY DOES
+   *     THE WORK. The guard being tested has nothing to do with which
+   *     folders happen to exist today, and there is now no trade on
+   *     disk without this set — so the old shape cannot be repaired by
+   *     naming a different trade.
+   *
+   * It no longer reads the images tree. Two trades are built in a
+   * temporary directory, one with the set and one without, and the real
+   * completeSets() is asked about them. That cannot rot however many
+   * sets get photographed. */
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+
   const { completeSets } = require('./utils/localOptions/render/heroes');
-  const src = require('fs').readFileSync('./utils/localOptions/generate.js', 'utf8');
+  const src = fs.readFileSync('./utils/localOptions/generate.js', 'utf8');
 
   const want = designFor('6', CF_MODE).imageSet;
 
-  assert.ok(completeSets('plumbing').includes(want),
-    `plumbing has no ${want}, so the Design 6 path cannot be exercised at all`);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sets-fixture-'));
+  const make = (trade, set) => {
+    const dir = path.join(root, trade, set);
 
-  assert.ok(!completeSets('lemon-law').includes(want),
-    `lemon-law has a ${want} now — point this at a trade that does not`);
+    fs.mkdirSync(dir, { recursive: true });
 
-  assert.match(src, /function available\(trade, set, root\)/,
-    'the set-availability guard is gone');
-  assert.match(src, /set: available\(trade, imageSet, imagesRoot\)/,
-    'the build no longer passes the requested set through the guard');
+    const alt = { cover: 1 };
 
-  /* AND THE GUARD'S ANSWER, not just its presence: the trade with the set
-   * keeps it, the trade without falls back to the automatic pick. */
-  const available = (trade, set) => (completeSets(trade).includes(set) ? set : '');
+    for (let n = 1; n <= 4; n += 1) {
+      fs.writeFileSync(path.join(dir, `hero-${n}.webp`), 'x');
+      alt[String(n)] = `a photograph, number ${n}`;
+    }
 
-  assert.strictEqual(available('plumbing', want), want);
-  assert.strictEqual(available('lemon-law', want), '',
-    'a trade without the named set would publish four broken images');
+    fs.writeFileSync(path.join(dir, 'alt.json'), JSON.stringify(alt));
+  };
+
+  make('has-it', want);
+  make('lacks-it', 'set-1');
+
+  try {
+    assert.ok(completeSets('has-it', root).includes(want),
+      `the fixture trade has no ${want}, so nothing is being exercised`);
+    assert.ok(!completeSets('lacks-it', root).includes(want),
+      'the fixture is wrong: both trades have the set');
+
+    assert.match(src, /function available\(trade, set, root\)/,
+      'the set-availability guard is gone');
+    assert.match(src, /set: available\(trade, imageSet, imagesRoot\)/,
+      'the build no longer passes the requested set through the guard');
+
+    /* AND THE GUARD'S ANSWER, not just its presence: the trade with the
+     * set keeps it, the trade without falls back to the automatic pick. */
+    const available = (trade, set) => (completeSets(trade, root).includes(set) ? set : '');
+
+    assert.strictEqual(available('has-it', want), want);
+    assert.strictEqual(available('lacks-it', want), '',
+      'a trade without the named set would publish four broken images');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('AND set-6 IS A COMPLETE SET — four photographs AND their words', () => {

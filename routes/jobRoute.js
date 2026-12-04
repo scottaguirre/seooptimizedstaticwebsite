@@ -489,11 +489,73 @@ ${appSidebar('/jobs')}
               failBox.classList.remove('d-none');
             }
 
+            /* WHAT COULD NOT BE MADE, IN THE UNITS THIS JOB DEALS IN, AND
+             * WITH THE REASON IT ALREADY HAS — 20 November.
+             *
+             * A batch of seven websites reported:
+             *
+             *     1 page(s) could not be generated:
+             *     pt-air-conditioning-austin.2-r2.com. The rest of your
+             *     site is ready.
+             *
+             * Three things wrong in one sentence. It was a WEBSITE, not a
+             * page. There were seven of them, not one site. And the REASON
+             * — which batchGenerator.js stores in the very same row, as
+             * { page, reason } — was dropped on the floor, so the only
+             * way to learn why was an hour in the server logs.
+             *
+             *     THE UNIT A JOB COUNTS IN IS NOT A DETAIL OF ITS
+             *     WORDING. A batch that says "page" is describing
+             *     somebody else's job.
+             *
+             * skippedPages IS REUSED FOR SITES ON PURPOSE — the note in
+             * utils/batchGenerator.js explains that the names are a stretch
+             * and the semantics (done, and not-done-with-a-reason) are
+             * exactly right. The place to know what the rows MEAN is here,
+             * where the kind is known.
+             *
+             * BUILT AS NODES, NEVER innerHTML. A reason is whatever
+             * Cloudflare or a builder said, and the failure box two blocks
+             * up already carries this rule for the same kind of text. */
             if (job.skipped && job.skipped.length) {
-              skipBox.textContent =
-                job.skipped.length + ' page(s) could not be generated: ' +
-                job.skipped.map(s => s.page).join(', ') +
-                '. The rest of your site is ready.';
+              /* total IS THE ONE DESTRUCTURED FROM job.progress ABOVE, NOT
+               * A SECOND COPY. Declaring it again here is a SyntaxError that
+               * takes the WHOLE page script down — not this block, the lot:
+               * no bar, no polling, no finish. The suite's "the script the
+               * browser receives is valid JavaScript" test caught it, which
+               * is the only reason this is a comment and not an outage. */
+              var batch = 'sitebatch' === job.kind;
+              var missed = job.skipped.length;
+              var rest = total > missed ? total - missed : 0;
+
+              var headline = batch
+                ? missed + ' of ' + (total || missed) + ' websites could not be published'
+                : missed + (1 === missed ? ' page' : ' pages') + ' could not be generated';
+
+              if (rest) {
+                headline += '. The other ' + rest
+                  + (batch
+                      ? (1 === rest ? ' is live.' : ' are live.')
+                      : (1 === rest ? ' is ready.' : ' are ready.'));
+              } else {
+                headline += '.';
+              }
+
+              skipBox.textContent = '';
+              skipBox.appendChild(document.createTextNode(headline));
+
+              var list = document.createElement('ul');
+              list.className = 'mb-0 mt-2 small';
+
+              job.skipped.forEach(function (row) {
+                var item = document.createElement('li');
+                var why = String((row && row.reason) || '').trim();
+
+                item.textContent = why ? row.page + ' — ' + why : row.page;
+                list.appendChild(item);
+              });
+
+              skipBox.appendChild(list);
               skipBox.classList.remove('d-none');
             }
             return;   // stop polling

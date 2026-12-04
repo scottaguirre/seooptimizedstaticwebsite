@@ -49,7 +49,7 @@ const {
    * because a navigation label and a page title answer different questions
    * — see the note beside these in utils/pageTitle.js. */
   NAV_BUILD_SITE, NAV_GH_SITES, NAV_CF_SITES, NAV_WP_BLOGS, NAV_CF_BLOGS,
-  NAV_CF_LOCAL, NAV_CF_BATCH,
+  NAV_CF_LOCAL, NAV_CF_BATCH, NAV_CF_BATCH_13,
 } = require('./pageTitle');
 
 /**
@@ -491,7 +491,25 @@ function appSidebar(current = '') {
      * because all three make a website; what differs is where it lands.
      * That is the axis the heading declares, so the rows are free to name
      * only the host. */
-    { group: 'Websites', href: '/github-sites', icon: 'bi-github', label: NAV_GH_SITES },
+    /* THE GITHUB ROWS ARE GONE FROM THE SIDEBAR — 28 November, Edwin:
+     * "I would like to use those domains with cloudflare and not show the
+     * github option in the sidebar."
+     *
+     * HIDDEN, NOT DELETED, AND THE DIFFERENCE IS THE POINT. The routes,
+     * utils/github/ and its suites all still work: /github-sites and
+     * /my-sites answer if you type them. What has gone is the way in.
+     *
+     * WHY NOT DELETE: setupDomain.js creates the root repository, turns
+     * Pages on, sets the custom domain and ticks Enforce HTTPS, and it
+     * exists because doing those by hand took 7-y.xyz down on 29 October.
+     * Domains are still served by GitHub today. Deleting the code while
+     * live sites depend on it leaves no way to fix one.
+     *
+     * TO PUT THEM BACK: restore these two rows. Nothing else changed.
+     *
+     *   { group: 'Websites', href: '/github-sites', icon: 'bi-github', label: NAV_GH_SITES },
+     *   { group: 'Manage',   href: '/my-sites',     icon: 'bi-folder2-open', label: TOOL_MY_SITES },
+     */
     /* THE BUILD ROW POINTS AT THE WIZARD, NOT AT THE LIST — 17 November.
      *
      * It pointed at `/cloudflare-sites` for a day, and `/cloudflare-sites`
@@ -537,6 +555,17 @@ function appSidebar(current = '') {
      * product by a third route: a form once, a form seven times, or a
      * file. */
     { group: 'Websites', href: '/batch-sites', icon: 'bi-filetype-csv', label: NAV_CF_BATCH },
+
+    /* THE SECOND BATCH DOOR — Edwin, 20 November. He was offered one screen
+     * that takes either file, since the CSV already carries a trade and a
+     * city per row, and chose two buttons: *"separate buttons"*.
+     *
+     * BESIDE THE ROW ABOVE, because they are the same job at two sizes —
+     * seven of one trade, or thirteen trades in one town.
+     *
+     * A DIFFERENT ICON, because two adjacent rows wearing one icon read as
+     * a duplicate rather than as a pair. */
+    { group: 'Websites', href: '/batch-13-sites', icon: 'bi-grid-3x3-gap', label: NAV_CF_BATCH_13 },
 
     /* ADDED 23 October, on Edwin's instruction, and HERE rather than at the
      * end because the column reads as a sequence: build a site, find the
@@ -601,10 +630,9 @@ function appSidebar(current = '') {
     { group: 'Tools', href: '/keyword-research', icon: 'bi-search', label: 'Keyword Research' },
 
     { group: 'Manage', href: '/blog-report', icon: 'bi-clipboard-data', label: TOOL_BLOG_REPORT },
-    /* THE TWO LISTS, SIDE BY SIDE AND BOTH NAMING THEIR HOST. "My Websites"
-     * meant GitHub and only GitHub; next to "My Cloudflare Websites" it
-     * would have read as the whole of which the other was a part. */
-    { group: 'Manage', href: '/my-sites', icon: 'bi-folder2-open', label: TOOL_MY_SITES },
+    /* "My GitHub Websites" REMOVED WITH THE BUILD ROW ABOVE. A list of
+     * GitHub websites under Manage, with no way to build one, is a door
+     * to half a product. See the note in the Websites group. */
     { group: 'Manage', href: '/cloudflare-sites', icon: 'bi-globe', label: TOOL_MY_CF_SITES },
     { group: 'Manage', href: '/dashboard', icon: 'bi-speedometer2', label: 'Dashboard' },
   ];

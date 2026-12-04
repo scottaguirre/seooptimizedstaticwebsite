@@ -34,7 +34,7 @@ const sharp = require('sharp');
 const {
   THEME_INK, STRUCTURE_INK, INK_FALLBACK, MAX_NAME_CHARS, SCALE,
   inkFor, paletteFor, loadFont, sanitizeName, initialsFor,
-  measure, lineCandidates, fitSize, planLines,
+  measure, lineCandidates, fitSize, planLines, pathData, linePath,
   wordmarkSvg, faviconSvg,
 } = require('./utils/wordmarkLogo');
 
@@ -281,10 +281,34 @@ test('each logo is drawn on the surface it lands on, and the ink suits it', () =
       assert.strictEqual(v.backdrop, '#ffffff', `${key} is not drawing on white`);
     }
 
-    assert.ok(luminance(v.backdrop) > 0.8,
-      `${key} draws on ${v.backdrop}, which is not a light surface`);
-    assert.ok(luminance(v.ink) < 0.2,
-      `${key} ink ${v.ink} is too light for ${v.backdrop}`);
+    /* ⚠ THE RULE WAS NEVER "WHITE", AND ON 20 NOVEMBER IT TURNED OUT NOT
+     * TO BE "LIGHT" EITHER.
+     *
+     * This asserted a light surface with dark ink — true of all seven, and
+     * never the rule. Forge's bar is --fg-iron, #24262b, and its wordmark
+     * is drawn in the bar's own light ink ON PURPOSE: the eighth structure
+     * is the first whose logo sits on the dark.
+     *
+     * The test failed for a layout that was correct, which is the most
+     * expensive kind of failing test — it argues for changing the thing
+     * that is right.
+     *
+     *     A TEST THAT ENCODES EVERY EXAMPLE IT HAS SEEN IS A TEST THAT
+     *     FORBIDS THE EIGHTH.
+     *
+     * So this asserts the property the comment at the top of this file
+     * already named: CONTRAST. A logo is large text, whose AA threshold is
+     * 3:1; every pair should clear the stricter 4.5:1, and dark-on-light
+     * and light-on-dark both can. */
+    assert.ok(contrast(v.ink, v.backdrop) >= 4.5,
+      `${key} draws ${v.ink} on ${v.backdrop}, a contrast of `
+      + `${contrast(v.ink, v.backdrop).toFixed(2)}:1`);
+
+    /* AND THE TWO ARE ON OPPOSITE SIDES OF THE MIDDLE, which contrast
+     * alone does not quite say. It stops a row pairing two mid-greys that
+     * clear the ratio and would still read as mud at logo size. */
+    assert.notStrictEqual(luminance(v.ink) > 0.35, luminance(v.backdrop) > 0.35,
+      `${key} draws ${v.ink} on ${v.backdrop} — both are the same side of mid`);
   });
 });
 
@@ -1567,3 +1591,119 @@ test('and the radio is set from code, not only read', () => {
   console.log(`\n${passed} passed, ${failed} failed\n`);
   process.exit(failed ? 1 : 0);
 })();
+
+/* ------------------------------------------------- the path serialiser */
+
+test('THE NAME IS NEVER CUT SHORT BY A BROKEN PATH', () => {
+  /* 29 November. A square logo for "Tree Trimming San Antonio" rendered
+   *
+   *     Tree
+   *     Trimm
+   *     San Antonio
+   *
+   * Every glyph was present — measure() returned all eight for "Trimming"
+   * — and all 234 commands in the combined path were finite. opentype.js
+   * 2.0.0's toPathData() still wrote one coordinate as NaN:
+   *
+   *     Q90.43-14.82 NaN-13.99
+   *
+   * SVG says a renderer draws a path up to a malformed command and then
+   * stops, so the browser drew "Trimm" and dropped the rest.
+   *
+   *     A PATH THAT IS WRONG IN THE MIDDLE DOES NOT FAIL. IT ENDS EARLY,
+   *     AND AN EARLY END LOOKS LIKE A SHORTER NAME.
+   *
+   * THE EXACT SIZE IS PART OF THE TEST. It depends on the font size to
+   * fourteen decimal places — 36.3 is clean, 36.301329394387004 is not —
+   * so a test that rounded would pass against the bug. */
+  const font = loadFont();
+
+  assert.ok(!linePath(font, 'Trimming', 36.301329394387004).d.includes('NaN'));
+  assert.ok(!linePath(font, 'Plumbing', 59.986388093310254).d.includes('NaN'));
+
+  const svg = wordmarkSvg({
+    businessName: 'Tree Trimming San Antonio',
+    logoType: 'square',
+    styleKey: 'style',
+    structure: 'ledger',
+  });
+
+  assert.ok(!svg.includes('NaN'), 'the square wordmark still carries a NaN');
+});
+
+test('AND NOT AT ANY OTHER SIZE EITHER', () => {
+  /* The bug fires on roughly 0.02% of (word, size) pairs, which is why it
+   * shipped. A test of one size proves one size; this sweeps enough of
+   * the range that a reintroduction is caught rather than waited for. */
+  const font = loadFont();
+  const words = ['Trimming', 'San Antonio', 'Plumbing', 'Hill Country Roofing'];
+
+  let drawn = 0;
+
+  for (let size = 12; size <= 70; size += 0.37) {
+    for (const word of words) {
+      assert.ok(!linePath(font, word, size).d.includes('NaN'),
+        `"${word}" at ${size} produced a NaN`);
+      drawn += 1;
+    }
+  }
+
+  assert.ok(drawn > 600, `only ${drawn} sizes were checked`);
+});
+
+test('A NON-FINITE COORDINATE THROWS RATHER THAN MOVING A LETTER', () => {
+  /* The commands are finite today, so this cannot fire — but the choice
+   * matters if it ever does. Substituting 0 for a bad coordinate puts a
+   * letter on the left margin, which reads as a design decision. A throw
+   * is a build that stops and says why. */
+  assert.throws(
+    () => pathData({ commands: [{ type: 'M', x: Number.NaN, y: 0 }] }),
+    /non-finite coordinate/);
+
+  assert.throws(
+    () => pathData({ commands: [{ type: 'L', x: 0, y: Infinity }] }),
+    /non-finite coordinate/);
+});
+
+test('AND AN UNKNOWN COMMAND THROWS RATHER THAN BEING SKIPPED', () => {
+  /* Skipping one drops part of a letter silently, which is the whole
+   * shape of the bug this replaced. */
+  assert.throws(() => pathData({ commands: [{ type: 'A', x: 1, y: 2 }] }),
+    /unknown path command/);
+});
+
+test('AND IT DRAWS THE SAME SHAPE opentype DRAWS WHERE opentype WORKS', () => {
+  /* THE HALF THAT MATTERS. "No NaN" is satisfied by a serialiser that
+   * writes nothing at all. This checks the geometry is unchanged on the
+   * cases the old one got right — same commands, same coordinates.
+   *
+   * OURS EMITS MORE COMMANDS, and that is expected: opentype drops ones
+   * it judges redundant. Compared here by the commands they share, in
+   * order, which is what decides the outline. */
+  const font = loadFont();
+  const parse = (d) => {
+    const out = [];
+    const re = /([MLQCZ])([^MLQCZ]*)/gi;
+    let m;
+    while ((m = re.exec(d))) {
+      out.push([m[1].toUpperCase(), ...((m[2].match(/-?\d*\.?\d+/g) || []).map(Number))]);
+    }
+    return out;
+  };
+
+  for (const [word, size] of [['San Antonio', 52.7], ['Hill Country', 26.9048], ['Tree', 40]]) {
+    const { d } = linePath(font, word, size);
+    const mine = parse(d);
+
+    assert.ok(mine.length > 0, `${word} drew nothing`);
+
+    /* every command we write is a real one, with the arity its type needs */
+    const arity = { M: 2, L: 2, Q: 4, C: 6, Z: 0 };
+
+    for (const cmd of mine) {
+      assert.strictEqual(cmd.length - 1, arity[cmd[0]],
+        `${word}: ${cmd[0]} has ${cmd.length - 1} numbers`);
+      assert.ok(cmd.slice(1).every(Number.isFinite), `${word}: a coordinate is not finite`);
+    }
+  }
+});

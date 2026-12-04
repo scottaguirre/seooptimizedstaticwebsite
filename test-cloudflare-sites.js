@@ -58,7 +58,7 @@ process.env.OPENAI_API_KEY = process.env.OPENAI_API_KEY || 'test-key-never-sent'
 
 const { readSite, walk } = require('./utils/cloudflareSites/siteFiles');
 const { blogDomains, siteDomains, githubDomains, targetOf } = require('./utils/domainPool');
-const { normalisePrefix } = require('./utils/dnsLabel');
+const { normalisePrefix, hostFor, isApex, wantsApex, APEX } = require('./utils/dnsLabel');
 const editableText = require('./utils/cloudflareSites/editableText');
 const verificationHead = require('./utils/cloudflareSites/verificationHead');
 const { parseVerificationTags } = require('./utils/blog/verificationTags');
@@ -742,6 +742,346 @@ await test('A BAD SUBDOMAIN IS REFUSED BEFORE ANYTHING ELSE HAPPENS', async () =
   assert.strictEqual(normalisePrefix(' HVAC '), 'hvac');
   assert.strictEqual(normalisePrefix('quality-plumbing'), 'quality-plumbing');
   assert.strictEqual(normalisePrefix('a1'), 'a1');
+});
+
+/* ===================================================================== */
+section('THE APEX: A SITE ON THE DOMAIN ITSELF, SUBDOMAINS BESIDE IT');
+
+/* WHY ANY OF THIS IS HERE — 3 December.
+ *
+ * Four pool domains were serving a REGISTRAR PARKING PAGE on the apex while
+ * their subdomains served real sites. Edwin read one domain's robots.txt and
+ * found `Disallow: /__media__/js/templates.js` — an advertising template,
+ * nothing in this repo. So the front door of each pool domain, as Google saw
+ * it, was an ad page, with a plumber and a lemon-law firm on subdomains
+ * underneath it.
+ *
+ * He asked for the obvious thing: *"one site per apex and then use the same
+ * apex to generate subdomain sites."* The app could not express it, because
+ * normalisePrefix() returned '' for BOTH "no prefix" and "that prefix is
+ * refused" — so there was no value that meant the apex.
+ *
+ *     THE DANGEROUS HALF IS NOT "CAN IT PUBLISH TO THE APEX".
+ *     IT IS "CAN SOMETHING ELSE PUBLISH TO THE APEX BY ACCIDENT."
+ *
+ * A form that fails to post its `prefix` field, a JSON client that omits it,
+ * a batch row whose business name slugs to nothing — every one of those
+ * arrives as the empty string, and if empty meant the apex they would each
+ * silently claim the domain's front door and take the parking page's place
+ * with somebody's plumbing site. Half the tests below are that half. */
+
+await test('"@" IS A PREFIX, AND NOTHING ELSE BECAME ONE', () => {
+  assert.strictEqual(normalisePrefix('@'), APEX);
+  assert.strictEqual(normalisePrefix(' @ '), APEX, 'a pasted space defeated it');
+
+  /* EVERY REFUSAL THAT USED TO INCLUDE THE APEX STILL REFUSES. This list is
+   * the one from the test above, re-asserted at the unit, because the change
+   * that made '@' pass is one `if` placed BEFORE the length and pattern
+   * rules — and an `if` in the wrong place there opens all of them. */
+  for (const bad of ['', ' ', 'www', 'WWW', 'my.site', '-lead', 'lead-',
+    'a b', 'HVAC!', '@@', 'acme@', '@acme', 'a'.repeat(64)]) {
+    assert.strictEqual(normalisePrefix(bad), '', `"${bad}" was accepted`);
+  }
+
+  /* AND THE SHAPES A MISSING FIELD ARRIVES IN. undefined is what a body with
+   * no `prefix` key gives; null is what a JSON client sends. */
+  assert.strictEqual(normalisePrefix(undefined), '');
+  assert.strictEqual(normalisePrefix(null), '');
+});
+
+await test('AND EMPTY IS NOT THE APEX, WHICH IS THE WHOLE POINT OF "@"', () => {
+  /* THE MUTATION THIS CATCHES is `isApex = p => !p || p === APEX`, which
+   * reads as generous and hands the domain's front door to every caller that
+   * forgot to post a prefix. */
+  assert.strictEqual(isApex(APEX), true);
+  assert.strictEqual(isApex(''), false, 'an empty prefix was read as the apex');
+  assert.strictEqual(isApex(undefined), false);
+  assert.strictEqual(isApex(null), false);
+  assert.strictEqual(isApex('hvac'), false);
+  assert.strictEqual(isApex('www'), false);
+});
+
+await test('hostFor() IS THE ONE COMPOSER, AND IT REFUSES HALF AN ADDRESS', () => {
+  assert.strictEqual(hostFor('hvac', 'acmesites.com'), 'hvac.acmesites.com');
+  assert.strictEqual(hostFor(APEX, 'acmesites.com'), 'acmesites.com');
+  assert.strictEqual(hostFor('hvac', ' ACMESITES.COM '), 'hvac.acmesites.com');
+
+  /* '' RATHER THAN A HOSTNAME WITH A HOLE IN IT. "undefined.acmesites.com"
+   * and ".acmesites.com" both reach Cloudflare and fail up there, where the
+   * error is about a project name and says nothing about a missing field. */
+  for (const [prefix, domain] of [['', 'acmesites.com'], [undefined, 'acmesites.com'],
+    [null, 'acmesites.com'], ['hvac', ''], [APEX, ''], [APEX, null]]) {
+    assert.strictEqual(hostFor(prefix, domain), '',
+      `hostFor(${JSON.stringify(prefix)}, ${JSON.stringify(domain)}) built something`);
+  }
+});
+
+await test('TICKING THE BOX PUBLISHES TO THE DOMAIN ITSELF', async () => {
+  install({ domains: [CF_DOMAIN], accounts: [ACCOUNT] });
+
+  const out = await call(handler('post', '/cloudflare-sites'),
+    req({ body: { name: 'Quality Plumbing', prefix: '', domain: 'acmesites.com', apex: '1' } }));
+
+  assert.strictEqual(out.status, 200);
+  assert.ok(db.created, 'nothing was created');
+  assert.strictEqual(db.created.siteUrl, 'acmesites.com');
+
+  /* AND THAT IS THE ADDRESS THAT WENT TO CLOUDFLARE. The row and the deploy
+   * read the hostname from two different places, and the bug worth catching
+   * is the one where the row says the apex and the deploy attaches
+   * `.acmesites.com`. */
+  assert.strictEqual(db.deployCalls.length, 1);
+  assert.strictEqual(db.deployCalls[0].blog.siteUrl, 'acmesites.com');
+});
+
+await test('ONLY A YES MEANS YES, AND "0" IS NOT ONE — THIS SUITE FOUND THAT', () => {
+  /* THE BUG THIS TEST CAUGHT, written down because it is the exact shape of
+   * the accident the apex was designed against.
+   *
+   * checkWant() read the checkbox as `want.apex ? APEX : normalisePrefix()`.
+   * `"0"` is a non-empty string, so a body carrying `apex=0` published to the
+   * domain's apex — and a hidden input of value "0" in front of a checkbox,
+   * so that an unticked box posts something, is one of the oldest patterns in
+   * HTML forms. Nobody would have written that field meaning "yes".
+   *
+   *     AN ALLOW-LIST, SO THE WAY TO BE WRONG IS A 400 THE PERSON SEES
+   *     RATHER THAN A SITE ON SOMEBODY ELSE'S FRONT DOOR. */
+  for (const yes of ['1', 'true', 'TRUE', 'on', 'yes', '@', ' 1 ', true, 1]) {
+    assert.strictEqual(wantsApex(yes), true, `${JSON.stringify(yes)} was not read as yes`);
+  }
+
+  for (const no of ['', ' ', '0', 'false', 'off', 'no', 'null', 'undefined', '2',
+    'maybe', undefined, null, false, 0, ['1', '1']]) {
+    assert.strictEqual(wantsApex(no), false, `${JSON.stringify(no)} was read as the apex`);
+  }
+});
+
+await test('AND AN EMPTY BOX WITH NO TICK IS STILL REFUSED', async () => {
+  /* THE ACCIDENT, AT THE ROUTE. A form whose checkbox is absent and whose
+   * text box is empty must not publish to the front door of a domain with
+   * six other customers' sites on it. */
+  for (const body of [
+    { name: 'Quality Plumbing', prefix: '', domain: 'acmesites.com' },
+    { name: 'Quality Plumbing', domain: 'acmesites.com' },
+    { name: 'Quality Plumbing', prefix: '', domain: 'acmesites.com', apex: '' },
+    { name: 'Quality Plumbing', prefix: '', domain: 'acmesites.com', apex: '0' },
+    { name: 'Quality Plumbing', prefix: '', domain: 'acmesites.com', apex: 'false' },
+    { name: 'Quality Plumbing', prefix: '', domain: 'acmesites.com', apex: 'off' },
+  ]) {
+    install({ domains: [CF_DOMAIN], accounts: [ACCOUNT] });
+
+    const out = await call(handler('post', '/cloudflare-sites'), req({ body }));
+
+    assert.strictEqual(out.status, 400, `${JSON.stringify(body)} was accepted`);
+    assert.strictEqual(db.created, null, `${JSON.stringify(body)} created a site`);
+  }
+});
+
+await test('AND "@" TYPED IN THE BOX MEANS THE SAME THING AS THE TICK', async () => {
+  /* Somebody who has used Cloudflare's own DNS form will type it. The
+   * checkbox is the discoverable way and this is the one they already know;
+   * both end at the same prefix because normalisePrefix decides. */
+  install({ domains: [CF_DOMAIN], accounts: [ACCOUNT] });
+
+  await call(handler('post', '/cloudflare-sites'),
+    req({ body: { name: 'Quality Plumbing', prefix: '@', domain: 'acmesites.com' } }));
+
+  assert.ok(db.created, 'nothing was created');
+  assert.strictEqual(db.created.siteUrl, 'acmesites.com');
+});
+
+await test('AND THE TICK WINS OVER A WORD LEFT IN THE BOX', async () => {
+  /* A typed word and then a tick is one person changing their mind, and the
+   * box is the thing they touched last. Refusing the pair instead would be a
+   * 400 about a field they can see is filled in. */
+  install({ domains: [CF_DOMAIN], accounts: [ACCOUNT] });
+
+  await call(handler('post', '/cloudflare-sites'),
+    req({ body: { name: 'Quality Plumbing', prefix: 'hvac', domain: 'acmesites.com', apex: '1' } }));
+
+  assert.ok(db.created, 'nothing was created');
+  assert.strictEqual(db.created.siteUrl, 'acmesites.com');
+});
+
+await test('A SUBDOMAIN STILL PUBLISHES WITH AN APEX SITE ALREADY THERE', async () => {
+  /* EDWIN'S ACTUAL SENTENCE: *"one site per apex and then use the same apex
+   * to generate subdomain sites."* The uniqueness check works on whole
+   * hostnames, so `acmesites.com` and `hvac.acmesites.com` are two names and
+   * never collide — but that is a property of a query, and a query is
+   * exactly the thing that gets rewritten. */
+  install({
+    domains: [CF_DOMAIN],
+    accounts: [ACCOUNT],
+    sites: [{ _id: OTHER_ID, user: 'somebody-else', siteUrl: 'acmesites.com' }],
+  });
+
+  const out = await call(handler('post', '/cloudflare-sites'),
+    req({ body: { name: 'Quality Plumbing', prefix: 'hvac', domain: 'acmesites.com' } }));
+
+  assert.strictEqual(out.status, 200);
+  assert.ok(db.created, 'the apex site blocked a subdomain');
+  assert.strictEqual(db.created.siteUrl, 'hvac.acmesites.com');
+});
+
+await test('AND THE APEX PUBLISHES WITH SUBDOMAINS ALREADY UNDER IT', async () => {
+  /* The other direction, which is the one that will actually happen: four
+   * pool domains already have subdomain sites on them and the apex is the
+   * thing being added. */
+  install({
+    domains: [CF_DOMAIN],
+    accounts: [ACCOUNT],
+    sites: [
+      { _id: OTHER_ID, user: 'somebody-else', siteUrl: 'hvac.acmesites.com' },
+      { _id: SITE_ID, user: USER, siteUrl: 'roofing.acmesites.com' },
+    ],
+  });
+
+  const out = await call(handler('post', '/cloudflare-sites'),
+    req({ body: { name: 'Quality Plumbing', domain: 'acmesites.com', apex: '1' } }));
+
+  assert.strictEqual(out.status, 200);
+  assert.ok(db.created, 'subdomains blocked the apex');
+  assert.strictEqual(db.created.siteUrl, 'acmesites.com');
+});
+
+await test('BUT A SECOND APEX SITE ON ONE DOMAIN IS REFUSED', async () => {
+  /* "ONE SITE PER DOMAIN CAN HAVE THAT", which the form says out loud. The
+   * refusal is the ordinary taken-hostname one — no second rule — which is
+   * why this test is short and why it would be the first thing to break if
+   * somebody special-cased the apex out of that lookup. */
+  install({
+    domains: [CF_DOMAIN],
+    accounts: [ACCOUNT],
+    sites: [{ _id: OTHER_ID, user: 'somebody-else', siteUrl: 'acmesites.com' }],
+  });
+
+  const out = await call(handler('post', '/cloudflare-sites'),
+    req({ body: { name: 'Quality Plumbing', domain: 'acmesites.com', apex: '1' } }));
+
+  assert.strictEqual(out.status, 400);
+  assert.match(out.html, /already in use/);
+  assert.strictEqual(db.created, null);
+});
+
+await test('AND A BLOG ON THE APEX BLOCKS IT TOO', async () => {
+  /* The pool domains that were serving parking pages are website domains,
+   * but the rule has to hold on the day somebody flips a row's `target`:
+   * both products publish by hostname and neither knows about the other. */
+  install({
+    domains: [CF_DOMAIN],
+    accounts: [ACCOUNT],
+    blogs: [{ _id: 'blog-1', siteUrl: 'acmesites.com' }],
+  });
+
+  const out = await call(handler('post', '/cloudflare-sites'),
+    req({ body: { name: 'Quality Plumbing', domain: 'acmesites.com', apex: '1' } }));
+
+  assert.strictEqual(out.status, 400);
+  assert.strictEqual(db.created, null);
+});
+
+await test('THE APEX IS STILL ONLY OFFERED ON A WEBSITE DOMAIN', async () => {
+  /* The tick is not a way past the pool separation. A blog domain and a
+   * GitHub domain are refused with the box ticked exactly as without it —
+   * the domain is checked after the prefix and before the hostname. */
+  for (const domain of ['acmeblogs.com', 'acmegh.com']) {
+    install({ domains: [CF_DOMAIN, BLOG_DOMAIN, GH_DOMAIN], accounts: [ACCOUNT] });
+
+    const out = await call(handler('post', '/cloudflare-sites'),
+      req({ body: { name: 'Quality Plumbing', domain, apex: '1' } }));
+
+    assert.strictEqual(out.status, 400, `${domain} was accepted on the apex`);
+    assert.strictEqual(db.created, null, `${domain} created an apex site`);
+  }
+});
+
+await test('AND A NAMELESS SUBMISSION IS REFUSED EVEN WITH THE BOX TICKED', async () => {
+  install({ domains: [CF_DOMAIN], accounts: [ACCOUNT] });
+
+  const out = await call(handler('post', '/cloudflare-sites'),
+    req({ body: { name: '   ', domain: 'acmesites.com', apex: '1' } }));
+
+  assert.strictEqual(out.status, 400);
+  assert.strictEqual(db.created, null);
+});
+
+await test('THE GENERATOR\'S OWN PATH READS THE TICK, IN BOTH BODY SHAPES', async () => {
+  /* TWO DOORS, ONE RULE. routes/generateRoute.js calls checkWant() BEFORE
+   * charging anybody, with `wantedAddress(req.body)` — and that body arrives
+   * in two shapes: expanded by multer's append-field on the wizard's
+   * multipart post, flat on a urlencoded one. utils/cloudflareSites/wanted.js
+   * exists because reading only the first shape is what once refused a whole
+   * mode's builds, and it did it silently.
+   *
+   *     A DESTINATION READ IN ONE SHAPE AND NOT THE OTHER DOES NOT THROW.
+   *     THE BUILD SUCCEEDS, GOES NOWHERE, AND SAYS NOTHING.
+   *
+   * So the apex has to survive both readers, and the check that proves it is
+   * the real checkWant() — not an assertion about wantedAddress's output
+   * agreeing with itself. */
+  const { checkWant } = require('./routes/cloudflareSitesRoute');
+  const { wantedAddress } = require('./utils/cloudflareSites/wanted');
+
+  const bodies = {
+    expanded: { global: { cloudflare: { name: 'Quality Plumbing', prefix: '', domain: 'acmesites.com', apex: '1' } } },
+    flat: {
+      'global[cloudflare][name]': 'Quality Plumbing',
+      'global[cloudflare][prefix]': '',
+      'global[cloudflare][domain]': 'acmesites.com',
+      'global[cloudflare][apex]': '1',
+    },
+  };
+
+  for (const [shape, body] of Object.entries(bodies)) {
+    install({ domains: [CF_DOMAIN], accounts: [ACCOUNT] });
+
+    const want = wantedAddress(body);
+    assert.strictEqual(want.apex, '1', `the ${shape} body's apex field was not read`);
+
+    const ready = await checkWant({ userId: USER, want });
+
+    assert.strictEqual(ready.ok, true, `the ${shape} body was refused: ${ready.code}`);
+    assert.strictEqual(ready.domain, 'acmesites.com', `the ${shape} body went somewhere else`);
+    assert.strictEqual(ready.prefix, APEX);
+  }
+
+  /* AND THE SAME TWO SHAPES WITHOUT THE FIELD ARE REFUSED, because a body
+   * that carries no address at all reads as an empty prefix through exactly
+   * this path. */
+  for (const body of [
+    { global: { cloudflare: { name: 'Quality Plumbing', domain: 'acmesites.com' } } },
+    { 'global[cloudflare][name]': 'Quality Plumbing', 'global[cloudflare][domain]': 'acmesites.com' },
+  ]) {
+    install({ domains: [CF_DOMAIN], accounts: [ACCOUNT] });
+
+    const ready = await checkWant({ userId: USER, want: wantedAddress(body) });
+
+    assert.strictEqual(ready.ok, false, 'an addressless submission was accepted');
+    assert.strictEqual(ready.code, 'badName');
+  }
+});
+
+await test('THE FORM OFFERS THE TICK, AND STOPS DEMANDING A SUBDOMAIN', async () => {
+  /* `required` ON THE TEXT BOX WAS THE OTHER HALF. The browser refuses to
+   * submit a form with an empty required field, so the checkbox would have
+   * been un-tickable in practice — a server that accepts the apex and a page
+   * that cannot post it. That failure is invisible to every test that posts
+   * a body directly, which is all of the ones above. */
+  install({ domains: [CF_DOMAIN], accounts: [ACCOUNT] });
+
+  const out = await call(handler('get', '/cloudflare-sites'));
+
+  assert.match(out.html, /name="apex"/, 'the form has no apex field');
+  assert.match(out.html, /type="checkbox"/);
+
+  const box = out.html.match(/<input[^>]*id="prefix"[^>]*>/);
+  assert.ok(box, 'the subdomain input is not on the page');
+  assert.ok(!/\brequired\b/.test(box[0]),
+    'the subdomain box is still required, so the checkbox cannot be used');
+
+  /* AND IT SAYS WHAT THE BOX DOES, in the words that describe the thing
+   * rather than the mechanism. */
+  assert.match(out.html, /one site per domain/i);
 });
 
 await test('A HOSTNAME ANOTHER CUSTOMER ALREADY HAS IS REFUSED', async () => {
@@ -2795,8 +3135,14 @@ await test('THE ADDRESS IS READ OUT OF EITHER BODY SHAPE', () => {
 
   for (const [label, body] of [['expanded', expanded], ['flat', flat]]) {
     assert.strictEqual(siteTargetOf(body), 'cloudflare', `${label}: the destination was missed`);
+    /* `apex` IS IN THE SHAPE, AND IT IS '' HERE — 3 December. It is read
+     * through the same accessor as the other three, so a body that carries
+     * no apex field reads as "not the apex" in BOTH shapes. A deepStrictEqual
+     * is kept rather than loosened to three property checks: the field
+     * arriving in one shape and silently missing from the other is exactly
+     * the fault this test exists for. */
     assert.deepStrictEqual(wantedAddress(body),
-      { name: 'Q', prefix: 'hvac', domain: 'acmesites.com' },
+      { name: 'Q', prefix: 'hvac', domain: 'acmesites.com', apex: '' },
       `${label}: the address was missed`);
   }
 
@@ -2811,7 +3157,7 @@ await test('THE ADDRESS IS READ OUT OF EITHER BODY SHAPE', () => {
   assert.strictEqual(siteTargetOf({ global: { siteTarget: 'ftp' } }), '');
 
   // Always an object, so no caller writes its own `|| {}`.
-  assert.deepStrictEqual(wantedAddress({}), { name: '', prefix: '', domain: '' });
+  assert.deepStrictEqual(wantedAddress({}), { name: '', prefix: '', domain: '', apex: '' });
 
   /* A REPEATED FIELD ARRIVES AS AN ARRAY, and String(['a','b']) is 'a,b' —
    * which normalisePrefix refuses. The first value is the honest reading. */
@@ -2861,7 +3207,7 @@ await test('THE PAGES ARE BUILT FOR THE ADDRESS THEY WILL LIVE AT', () => {
    * would make the site publish to hvac.hvac.acmesites.com. */
   const { wantedAddress } = require('./utils/cloudflareSites/wanted');
   assert.deepStrictEqual(wantedAddress(expanded),
-    { name: 'Q', prefix: 'hvac', domain: 'acmesites.com' },
+    { name: 'Q', prefix: 'hvac', domain: 'acmesites.com', apex: '' },
     'rewriting the site domain clobbered the address the publish needs');
 });
 

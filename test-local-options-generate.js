@@ -28,10 +28,13 @@ const path = require('path');
 const {
   generateLocalOptionsSite,
   checkServicePage,
+  checkHomePage,
+  HOME_FILLER,
   servicesFrom,
 } = require('./utils/localOptions/generate');
 
-const { SECTIONS, STANCES, servicePagePrompt } = require('./utils/localOptions/prompt');
+const { SECTIONS, STANCES, servicePagePrompt, industryFor }
+  = require('./utils/localOptions/prompt');
 const { SERVICE_COUNT, fileFor } = require('./utils/localOptions/render/shape');
 
 let passed = 0, failed = 0;
@@ -471,6 +474,284 @@ await test('AND SO IS THE WRONG NUMBER OF SECTIONS', async () => {
   await assert.rejects(
     generateLocalOptionsSite(base({ ask })),
     /expected 5 sections, got 2/
+  );
+});
+
+/* ------------------------------------------------------- the home page check */
+
+const PLUMBING = industryFor('plumbing');
+
+/** A home page with nothing wrong with it. */
+const goodHome = () => ({
+  sub: 'We clear slow drains and blocked sewer lines across Leander.',
+  title: 't',
+  meta: 'm',
+  aboutHeading: 'A',
+  servicesLede: 'The six kinds of work we take on most often.',
+  about: [
+    'Leander Plumbing works out of 1804 S Bagdad Rd; call (512) 555-0164. '
+    + 'We repair water heaters, traps and sewer lines.',
+    'Cast iron, galvanised pipe and clay sewer sections behave differently '
+    + 'once a cleanout is opened.',
+    'A visit starts at the P-trap and the nearest cleanout, before anything '
+    + 'is priced.',
+  ],
+});
+
+await test('THE SENTENCE THAT STARTED THIS IS CAUGHT', async () => {
+  /* 28 November. Edwin read a built home page and asked whether the prompts
+   * produce trash. The service pages were good; the home page carried
+   *
+   *     If your property is within these areas, we can discuss the
+   *     plumbing work you need and arrange a visit.
+   *
+   * which breaks no rule written anywhere — no price, no promise, no
+   * superlative, no "nestled" — and shipped.
+   *
+   *     A RULE AGAINST "STATE-OF-THE-ART" DOES NOT CATCH "DISCUSS YOUR
+   *     NEEDS". THE SECOND IS THE ONE THAT FILLS A PAGE.
+   *
+   * THE REAL PARAGRAPH, PASTED. A test written against a sentence invented
+   * for it proves the list matches the test, not the page. */
+  const real = goodHome();
+
+  real.about[0] = 'We work out of 1804 S Bagdad Rd, Suite 120, in Leander, '
+    + 'TX. From there, we serve homeowners in Leander, Cedar Park, Liberty '
+    + 'Hill, and north Austin. If your property is within these areas, we '
+    + 'can discuss the plumbing work you need and arrange a visit.';
+
+  const { fatal, weak } = checkHomePage(real, PLUMBING);
+
+  assert.deepStrictEqual(fatal, []);
+  assert.ok(weak.some(w => /we can discuss/.test(w)), 'the filler was not caught');
+  assert.ok(weak.some(w => /paragraph 1/.test(w)), 'the fault is not located');
+});
+
+await test('AND A GOOD PAGE IS NOT TOUCHED, WHICH IS THE HALF THAT COSTS', async () => {
+  /* A gate that refuses good work costs more than no gate — the lesson the
+   * image pipeline's QA step taught when it rejected the majority. Every
+   * weak finding here buys a second model call, so a list that guesses
+   * spends money on pages that were fine. */
+  const { fatal, weak } = checkHomePage(goodHome(), PLUMBING);
+
+  assert.deepStrictEqual(fatal, []);
+  assert.deepStrictEqual(weak, []);
+});
+
+await test('THE ABSTRACT NOUNS ARE THE TRADE\'S OWN, NOT A LIST WRITTEN HERE', async () => {
+  /* notConcrete already names them per trade, in quotes, and the prompt
+   * already shows the model that sentence. Reading them back out of the
+   * profile means the check and the instruction cannot drift, and a trade
+   * added tomorrow is covered the day its profile is written.
+   *
+   * LEMON LAW IS THE ONE THAT PROVES IT: its profile adds "rights",
+   * "justice" and "representation" to the four every trade has, and a
+   * hard-coded list here would have passed all three. */
+  const page = goodHome();
+
+  page.about[0] = 'We protect your rights and pursue justice through representation.';
+
+  const plumber = checkHomePage(page, PLUMBING).weak;
+  const lawyer = checkHomePage(page, industryFor('lemon-law')).weak;
+
+  assert.ok(!plumber.some(w => /justice/.test(w)), 'plumbing invented a word of its own');
+
+  for (const word of ['rights', 'justice', 'representation']) {
+    assert.ok(lawyer.some(w => w.includes(`"${word}"`)), `lemon law missed ${word}`);
+  }
+});
+
+await test('AND A STEM IS NOT A MATCH — "serviced" is not "services"', async () => {
+  const page = goodHome();
+
+  page.about[1] = 'A water heater serviced last winter still fails at the anode.';
+
+  assert.deepStrictEqual(checkHomePage(page, PLUMBING).weak, []);
+});
+
+await test('A PAGE THE RENDERER CANNOT USE IS FATAL, NOT WEAK', async () => {
+  /* The difference is what the caller does with it. Weak buys one more
+   * call and publishes either way; fatal stops the build. A page with no
+   * `about` renders as a hero and a heading with no words — 200, looks
+   * almost right, hardest kind of broken to notice. */
+  const none = checkHomePage({ sub: 's', title: 't', meta: 'm', aboutHeading: 'A' }, PLUMBING);
+
+  assert.ok(none.fatal.some(f => /left out about/.test(f)));
+
+  const two = checkHomePage({ ...goodHome(), about: ['a', 'b'] }, PLUMBING);
+
+  assert.ok(two.fatal.some(f => /expected 3 paragraphs, got 2/.test(f)));
+
+  /* AN EMPTY PARAGRAPH IS FATAL TOO. richText() prints nothing for it, so
+   * the page renders with two paragraphs where three were paid for and
+   * nothing anywhere says so. */
+  const blank = checkHomePage({ ...goodHome(), about: ['a', '   ', 'c'] }, PLUMBING);
+
+  assert.ok(blank.fatal.some(f => /came back empty/.test(f)));
+});
+
+await test('AND FATAL SHORT-CIRCUITS, so the faults named are the ones to fix', async () => {
+  /* Listing six weak sentences under "the model left out about" sends
+   * somebody to the sentences when the page has no paragraphs at all. */
+  const { fatal, weak } = checkHomePage({ sub: 'we can discuss your needs' }, PLUMBING);
+
+  assert.ok(fatal.length);
+  assert.deepStrictEqual(weak, []);
+});
+
+await test('AND THE SUB AND THE SERVICES LINE ARE CHECKED, NOT ONLY THE THREE', async () => {
+  /* They are model copy on the same page and were the two fields the first
+   * draft of this walked straight past. */
+  const page = goodHome();
+
+  page.sub = 'Whatever your plumbing needs, we are here to help.';
+  page.servicesLede = 'A wide range of solutions.';
+
+  const { weak } = checkHomePage(page, PLUMBING);
+
+  assert.ok(weak.some(w => w.startsWith('the sub')), 'the sub was not checked');
+  assert.ok(weak.some(w => w.startsWith('the services line')), 'the lede was not checked');
+});
+
+await test('AND THE FILLER LIST CARRIES NOTHING ARGUABLE', async () => {
+  /* Each entry has to be filler in every sentence it can occur in. The
+   * list is the thing that spends money, so it is held to being obviously
+   * right rather than probably right — no bare verbs, nothing that a
+   * concrete sentence could reasonably contain. */
+  for (const phrase of HOME_FILLER) {
+    assert.strictEqual(phrase, phrase.toLowerCase(), `${phrase} is not lowercased`);
+    assert.ok(phrase.length > 6, `${phrase} is short enough to fire inside a real sentence`);
+  }
+
+  /* AND THE THREE THAT WOULD HAVE BEEN TEMPTING. "arrange", "discuss" and
+   * "handle" are all real verbs in a concrete sentence — "we arrange the
+   * cleanout access", "the disposal handles food debris" — and banning the
+   * bare verb would refuse good pages. The list catches the PHRASES they
+   * appear in instead. */
+  for (const bare of ['arrange', 'discuss', 'handle', 'provide', 'offer']) {
+    assert.ok(!HOME_FILLER.includes(bare), `${bare} is banned as a bare verb`);
+  }
+
+  const fine = goodHome();
+
+  fine.about[1] = 'We arrange access to the cleanout and handle the trap washers.';
+
+  assert.deepStrictEqual(checkHomePage(fine, PLUMBING).weak, []);
+});
+
+await test('AND A TRADE WITH NO PROFILE IS CHECKED, NOT SKIPPED', async () => {
+  /* industryFor() falls back rather than throwing, and a check handed {}
+   * must still catch the filler — the phrases are not the trade's. */
+  const page = goodHome();
+
+  page.about[0] = 'Whatever your needs, we are here to help.';
+
+  const { fatal, weak } = checkHomePage(page, {});
+
+  assert.deepStrictEqual(fatal, []);
+  assert.ok(weak.some(w => /your needs/.test(w)));
+});
+
+await test('A WEAK HOME PAGE BUYS ONE MORE CALL, AND ONLY ONE', async () => {
+  /* The check returns faults rather than throwing BECAUSE OF WHEN IT RUNS:
+   * the home page is the seventh call, so six service pages are written
+   * and paid for by the time it arrives. A checker that threw on a weak
+   * sentence would turn a nearly finished build into no build and no
+   * refund.
+   *
+   *     SO THE FAULTS ARE BOUGHT OUT, NOT THROWN.
+   *
+   * AND THE SECOND CALL CARRIES THE FAULTS. A retry that changes nothing
+   * is a second invoice — the first call had no way of knowing what it
+   * would get wrong. */
+  let seen = 0;
+
+  const weak = { ...GOOD_HOME };
+
+  weak.about = [...GOOD_HOME.about];
+  weak.about[0] = 'If your property is within these areas, we can discuss '
+    + 'the plumbing work you need and arrange a visit.';
+
+  const calls = [];
+
+  const ask = async ({ system, user, label }) => {
+    calls.push({ label, user });
+
+    if (!String(label).startsWith('home page')) {
+      return { data: goodService(label), usage: {} };
+    }
+
+    seen += 1;
+
+    return { data: 1 === seen ? weak : GOOD_HOME, usage: {} };
+  };
+
+  const out = await generateLocalOptionsSite(base({ ask }));
+
+  const homeCalls = calls.filter(c => String(c.label).startsWith('home page'));
+
+  assert.strictEqual(homeCalls.length, 2, 'the weak page was not retried');
+  assert.strictEqual(calls.length, 8, 'the retry was not exactly one extra call');
+
+  assert.ok(/we can discuss/.test(homeCalls[1].user),
+    'the second call did not name the fault, so it is the same call again');
+  assert.ok(/fixing every one of them/.test(homeCalls[1].user));
+
+  assert.ok(!/we can discuss/.test(JSON.stringify(out.source.home)),
+    'the weak page was published anyway');
+});
+
+await test('AND A CLEAN PAGE BUYS NOTHING — still seven calls', async () => {
+  /* The cost of this check on a build that did not need it. */
+  const { ask, calls } = stub();
+
+  await generateLocalOptionsSite(base({ ask }));
+
+  assert.strictEqual(calls.length, 7);
+});
+
+await test('AND A WORSE SECOND ANSWER IS THROWN AWAY, NOT PUBLISHED', async () => {
+  /* A model asked to fix one sentence can come back with three faults. A
+   * build that blindly took the retry would publish the worse of two
+   * pages it had paid for twice. */
+  const slightly = { ...GOOD_HOME, about: [...GOOD_HOME.about] };
+
+  slightly.about[0] = `${GOOD_HOME.about[0]} We can discuss it.`;
+
+  const worse = { ...GOOD_HOME, about: [...GOOD_HOME.about] };
+
+  worse.about[0] = 'Whatever your needs, we are here to help with a wide '
+    + 'range of solutions tailored to your property.';
+
+  let seen = 0;
+
+  const ask = async ({ label }) => {
+    if (!String(label).startsWith('home page')) return { data: goodService(label), usage: {} };
+
+    seen += 1;
+
+    return { data: 1 === seen ? slightly : worse, usage: {} };
+  };
+
+  const out = await generateLocalOptionsSite(base({ ask }));
+
+  assert.ok(/We can discuss it/.test(out.source.home.about[0]),
+    'the worse retry replaced the better first answer');
+  assert.ok(!/here to help/.test(JSON.stringify(out.source.home)));
+});
+
+await test('AND A HOME PAGE THE RENDERER CANNOT USE STILL STOPS THE BUILD', async () => {
+  /* Weak is published loudly; fatal is not published at all. A page with
+   * no `about` renders as a hero and a heading with no words. */
+  const ask = async ({ label }) => {
+    if (!String(label).startsWith('home page')) return { data: goodService(label), usage: {} };
+
+    return { data: { sub: 's', title: 't', meta: 'm', aboutHeading: 'A' }, usage: {} };
+  };
+
+  await assert.rejects(
+    generateLocalOptionsSite(base({ ask })),
+    /home page: .*left out about/
   );
 });
 

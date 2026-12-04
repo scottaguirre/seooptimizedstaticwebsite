@@ -348,6 +348,51 @@ test('AND A NAME THAT SLUGS TO NOTHING IS REFUSED', () => {
   assert.match(out.errors[0].reason, /usable address/);
 });
 
+test('AND NO BUSINESS NAME CAN REACH THE APEX', () => {
+  /* WHY THIS TEST EXISTS — 3 December.
+   *
+   * normalisePrefix() now returns '@' for the apex, so there is a prefix
+   * whose hostname is the pool domain itself, with every other site on that
+   * domain sitting underneath it. A batch row must never be able to produce
+   * it: seven rows go out at once, unattended, and the one that landed on
+   * the apex would replace the domain's front door for all six others.
+   *
+   *     THE GUARD IS prefixFrom(), WHICH REPLACES EVERY CHARACTER THAT IS
+   *     NOT A LETTER OR A DIGIT. "@" cannot survive it.
+   *
+   * That is a property of a regex somebody could widen in good faith — to
+   * keep an ampersand, or a dot in a domain-shaped name — so it is asserted
+   * rather than assumed. It is also WHY the apex is spelled "@" and not "":
+   * an empty prefix already means "refused", which is what these names get. */
+  for (const name of ['@', '"@@@"', '"@ @"', '"Acme @ Austin"']) {
+    assert.notStrictEqual(B.prefixFrom(name.replace(/"/g, '')), '@',
+      `${name} slugged to the apex`);
+  }
+
+  const out = run(file(row({ businessName: '@' })));
+
+  assert.strictEqual(out.rows.length, 0, 'a row claimed the apex');
+  assert.match(out.errors[0].reason, /usable address/);
+});
+
+test('AND A BATCH ROW\'S ADDRESS IS STILL prefix.domain', () => {
+  /* hostFor() COMPOSES IT NOW, which is one function away from the apex
+   * rule. The batch derives a real prefix every time, so this is the same
+   * string it always was — and that is the thing to pin, because the way
+   * this breaks is hostFor() learning to treat something the batch produces
+   * as the apex. */
+  const out = run(file(row()));
+
+  assert.strictEqual(out.rows.length, 1);
+  assert.strictEqual(out.rows[0].prefix, 'leander-plumbing');
+  assert.strictEqual(out.rows[0].address, `leander-plumbing.${DOMAINS[0]}`);
+
+  /* AND THE SUBMISSION CARRIES NO apex FIELD, so checkWant() cannot read one
+   * off a batch entry whatever is in the template that was uploaded with
+   * it. */
+  assert.strictEqual(wantedAddress(out.rows[0].entry).apex, '');
+});
+
 test('AND TWO ROWS CANNOT CLAIM ONE ADDRESS', () => {
   /* The route would refuse the second after accepting the first, which is a
    * batch that half exists — and the names differ by punctuation the slug

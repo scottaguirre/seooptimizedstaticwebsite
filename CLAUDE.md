@@ -4230,7 +4230,190 @@ lifts `renderCloudflareFields` and runs it against stubs — its stub parent
 had no `querySelector`, which is how that test announced the function's
 reach had changed.
 
+### TWENTY LAYOUTS — 20 and 21 November
+
+**Edwin, 20 November:** *"I want 13 more"*, and why: *"when google sees the
+html it wont look like they all are a copy of each other."* Layouts 8 to 20
+were built over two days. The Cloudflare door now lists **1 to 20**, one
+photo set each.
+
+    1  ledger    bands                  11  kiln      brickwork bond
+    2  beacon    bands                  12  pennant   masthead + two columns
+    3  anvil     bands, DARK PAGE       13  cascade   overlapping stair
+    4  quarry    bands                  14  compass   sideways labels in a gutter
+    5  harbor    fixed rail             15  lattice   gapless drawn grid
+    6  atlas     full left column       16  tideline  bottom-aligned on a rule
+    7  orchard   zigzag                 17  granary   symmetrical, four measures
+    8  forge     the band IS the unit   18  ember     text wraps a float; no fills
+    9  lantern   panels over a photo    19  thicket   PORTRAIT photo, named areas
+    10 meridian  narrow centred column  20  spindle   hanging indent, NO COLOUR
+
+**EACH ONE OWNS A MECHANISM NOBODY ELSE HAS**, and from about layout
+fifteen that stopped being a thing anybody could judge by looking.
+Nineteen and twenty were both chosen by **rendering the whole set and
+counting**:
+
+    aspect of every hero, at 1180px   widest 3.93:1, narrowest 1.50:1
+                                      -> nothing is portrait   -> thicket
+    grid-template-areas               in 0 of 19 stylesheets   -> thicket
+    text-indent                       in 0 of 19 stylesheets   -> spindle
+    most saturated colour in :root    anvil 96% ... quarry 40%
+                                      -> nothing is grey       -> spindle
+
+Do this before designing number twenty-one. It takes one script and it is
+the only way left to tell.
+
+#### ⚠ THE FAULT THAT TOOK THE DARK OFF EMBER — 21 November
+
+Ember was built as "the only dark page", with a comment in `theme.js`
+saying so. **It was not. Anvil has been a dark SITE since layout 3** —
+ground `#11151c`, ink `#e7ecf3`, amber accent, raised panels — and it is
+live.
+
+    A SECOND MECHANISM THAT ANOTHER LAYOUT ALREADY OWNS IS NOT A SECOND
+    MECHANISM. IT IS A RESEMBLANCE.
+
+Two near-black pages out of twenty is the one pairing a visitor spots
+without looking for it: the trade, the town and the photographs all differ
+between sites and dark does not. Ember was repalletted to a **warm sand**,
+`#eee0cc` — the darkest ground of the twenty and the only one with real
+chroma — and given a second property nothing else had: **it fills nothing**.
+Two filled rules in the whole stylesheet, both controls (the skip link on
+focus, the Send button). Everything else is hairlines on one ground. Atlas
+is next leanest at five fills; Anvil fills twenty.
+
+**AND A REPALETTE IS WHERE CONTRAST DIES QUIETLY.** Ember's wordmark row
+still read `ink: '#ece6e1'` — cream letters, now on a cream page, 1.1:1,
+and nothing throws. `test-local-options-ember.js` asserts the ratio, not
+the hex.
+
+#### ⚠ TEN OF EIGHTEEN HEADERS TOUCHED BOTH EDGES OF A PHONE
+
+Found at 390px on 21 November, in **anvil, beacon, cascade, compass, ember,
+granary, kiln, lattice, pennant, tideline** — the business name hard against
+the left edge, the number hard against the right. Every one of the eighteen
+per-structure suites was green.
+
+The cause is identical in all ten. The header bar carries **two** classes:
+
+    .ember-hold{padding:0 var(--em-side)}     the page gutter
+    .ember-grate__line{padding:.8rem 0}       <- gutter gone
+
+A padding SHORTHAND in the second rule resets the horizontal padding to
+zero. Nothing overflows, nothing throws, and **it renders perfectly at the
+width a desktop screenshot is taken at**, because above the hold's
+max-width the whitespace comes from the centring instead. It is only wrong
+on a phone, which is the width the rule exists for. The eight that were
+right were right by accident of naming.
+
+**Fixed with `padding-top` / `padding-bottom` in all ten**, and guarded in
+`test-local-options-openings.js`, which finds each structure's gutter class
+by its DECLARATION (`padding:0 var(...)`) rather than by a list of names,
+then refuses any padding shorthand on a class that shares an element with
+it — single-value shorthands included, since `padding:.8rem` overwrites the
+gutter just as surely.
+
+#### `test-local-options-openings.js` — the only suite that sees the set
+
+Twenty passing per-structure suites still let five layouts converge on one
+first screen, because **"the same as the others" is not a property one page
+has**. This suite walks `structureKeys()` — never a pinned list — renders
+every home and service page, and fingerprints the opening by SHAPE with the
+vocabulary removed: a tag-stack scanner that records `title[ancestors]`,
+`photo[ancestors]` and `menu` in the order they appear.
+
+    ⚠ A TEST THAT COMPARES EACH STRUCTURE'S OWN CLASS NAMES CANNOT FAIL.
+    The first version stripped only the prefix and compared
+    swell>shallows>mark against loft>floor>section. True, useless, and
+    it passed a mutant that made two layouts identical.
+
+All twenty openings are distinct. The suite also holds the gutter guard
+above. **Add to it rather than to a structure suite whenever the claim is
+about the SET.**
+
+#### What a new layout costs
+
+`render/<name>/chrome.js`, `render/<name>/pages.js`, `prompt-<name>.js`, a
+CSS block in `theme.js`, and registration in **five** places —
+`render/structures.js`, `designs.js`, `utils/wordmarkLogo.js`,
+`industries.js` (the lemon-law briefs AND its about-heading) and
+`deploy.sh`. Plus its own suite, plus the pinned lists in the anvil, atlas,
+beacon, harbor, orchard and quarry suites, which name every structure and
+every design id.
+
+**EVERY VOICE DIFFERS ON FOUR AXES AND ALL FOUR ARE ASSERTED:** the word
+budget (all twenty maxima distinct, 580 to 1120), the three home-page
+briefs (sixty of them, no two alike), the About-heading SHAPE, and the
+contact form's field ids.
+
+**The twenty heading shapes**, which is the table to check before writing
+the twenty-first:
+
+    ledger    states what the business is
+    beacon    names trade and town; forbids We, Your, About
+    anvil     MUST contain a verb describing work being done
+    quarry    MUST NOT contain a verb; five words or fewer
+    harbor    MUST address the reader, using the word your
+    atlas     MUST BEGIN with the name of the town
+    orchard   MUST SPEAK AS THE BUSINESS — we or us
+    forge     MUST NAME A POINT IN TIME within the job
+    lantern   MUST NAME A PLACE in a building or on a property
+    meridian  MUST NAME TWO THINGS
+    kiln      MUST NAME A MATERIAL, and exactly one
+    pennant   MUST READ AS A HEADLINE — no articles, a situation
+    cascade   MUST BE TWO CLAUSES JOINED BY A COMMA
+    compass   MUST BE A QUESTION
+    lattice   MUST BEGIN WITH A PREPOSITION
+    tideline  MUST END WITH THE NAME OF THE TOWN
+    granary   MUST CONTAIN A NUMBER WRITTEN AS A WORD
+    ember     MUST BE IN THE PASSIVE VOICE
+    thicket   MUST CONTAIN A COLON, a group then what sorts it
+    spindle   MUST BEGIN WITH AN -ING WORD naming the work
+
+Several are **mirrors on purpose and the fences are written into the
+briefs**: anvil/ember (active verb against passive), atlas/tideline (town
+first against town last), cascade/thicket (comma against colon), and
+lattice/spindle, which are exclusive by construction because a heading
+cannot begin with two parts of speech.
+
+#### Lessons from these thirteen that are not about layout
+
+- **A comment describing behaviour the code does not have is the most
+  expensive kind of wrong** — it stops the next person checking. Hit three
+  times: Cascade's `nth-child` note, Compass's stretch note, Tideline's
+  flex note.
+- **`nth-child` counts every sibling; `nth-of-type` counts only its own
+  kind.** Cascade's `<div>` dividers were stealing treads from its
+  `<section>` steps.
+- **An explicit height turns `align-self: stretch` off.** Stretch applies
+  only while the cross size is auto. Compass's gutter rule rendered 49px
+  tall beside a 283px card.
+- **An auto margin on the cross axis also cancels stretch.** `margin:0
+  auto` on a flex child sizes it to its content. Tideline's four sections
+  had four different left edges. Fix: `width:100%`.
+- **A float displaces line boxes, not block boxes.** Measuring
+  `p.getBoundingClientRect().left` to prove a wrap proves nothing — it
+  always equals the container. Use a `Range` on the first text node.
+- **A float taller than the text beside it is not a wrap.** Ember's first
+  version: 578px of photograph beside 210px of writing. `float:left` was
+  true the whole time. Cap the height.
+- **A selector is a substring of every selector that ends with it.** Suite
+  helpers that find a rule must anchor at a line start.
+- **A prefix can be a substring of another structure's variable.** Forge's
+  `--fg-ember-ink` contains `ember-`, which made four suites report a leak
+  that was not there. Match `class="..."` or `.prefix`, never a bare
+  `includes()`.
+- **`rindex("  },\n];")` finds the last one in the FILE, not the end of the
+  array.** It truncated `designs.js`, taking `designFor()` and the exports
+  with it.
+- **A backtick in a comment inside a template literal ends the string.**
+  Eight times in this project. Every theme block says so at its head.
+
 ### THE CLOUDFLARE DOOR NOW OFFERS ALL SEVEN LAYOUTS
+
+**SUPERSEDED 20-21 NOVEMBER — IT NOW OFFERS TWENTY.** See the entry
+above. Kept because the mechanism it describes, a row carrying a LIST of
+doors rather than one, is what all twenty still use.
 
 **18 November.** Edwin, before adding a photo set for Orchard: *"how about
 if we use the same images and html structure of the sites generated with
@@ -6600,6 +6783,113 @@ eleven pages go up; only the card is wrong.
 write, so the card shows no name and falls back to a file mtime. A third
 place that assumes one builder.
 
+### NEXT — thirteen more layouts, and a door that builds thirteen trades in one city
+
+**Edwin, 20 November:** *"I need 13 more html structure different from the
+one we currently have… another button on the sidebar that says Build 13
+local websites. These will have the same csv uploading capability as the one
+with the 7 sites but each site will be of a different trade but all in the
+same city."* And, on whether the thirteen may reuse the seven: *"I want
+these 13 to be different from the 7 we already have."*
+
+**WHAT "DIFFERENT" HAS TO MEAN HERE.** Thirteen stylesheets that are only
+recoloured would read as the same site thirteen times, which is the one
+outcome the whole exercise exists to avoid. So the ground the seven already
+stand on is written out first, and nothing below may stand on it:
+
+    Ledger    serif, hairline rules, services as a numbered list
+    Beacon    cards, a fact strip under the masthead, services as tiles
+    Anvil     dark, the headline OVER the photograph, a stacked ladder
+    Quarry    stone and moss, square corners, headline ABOVE the
+              photograph, services as a sticky index
+    Harbor    a fixed rail down the side carrying phone, hours, services
+    Atlas     every heading in the left margin beside its own text,
+              services as a numbered table
+    Orchard   soft green cards leaning left and right, a numbered grid,
+              hours as chips
+
+**TAKEN, AND THEREFORE FORBIDDEN BELOW:** headline above or over the
+photograph, a fixed side rail, headings in the margin, alternating offsets,
+hairline rules as the rhythm, cards, tiles, ladder, sticky index, numbered
+table, numbered grid.
+
+---
+
+**THE THIRTEEN.** Each row names the ONE STRUCTURAL FACT that makes it
+itself — not its colour. Colour is the last decision and the cheapest; if a
+row's distinguishing feature can be removed by a palette change, the row is
+wrong and should be rewritten before a line of CSS is typed.
+
+     8  Forge      full-bleed colour bands edge to edge, one per section;
+                   services as a wide strip of numbered steps
+     9  Lantern    a full-bleed photograph with the text in overlapping
+                   panels stepping down over it; services as thin bars
+    10  Meridian   one narrow centred column inside wide empty margins;
+                   services as a centred index with dot leaders
+    11  Kiln       an offset brick bond — rows of equal blocks, each row
+                   half a block out of step with the one above
+    12  Pennant    a poster: an oversized display masthead over a narrow
+                   two-column body; services as a strip of angled tabs
+    13  Cascade    a staircase — every section indents further than the one
+                   above it, down the whole page
+    14  Compass    a home page that opens as a 2×2 of equal quadrants;
+                   inner pages keep the cross rule
+    15  Lattice    a masonry mosaic of uneven cells, services woven in as
+                   cells of the same grid
+    16  Tideline   wide, short horizontal bands; services as a single
+                   horizontal run
+    17  Granary    the whole page inside a bordered frame with a wide outer
+                   margin and corner rules, like a certificate
+    18  Ember      an action bar anchored to the BOTTOM of the screen
+                   carrying the phone; services as a stacked accordion
+    19  Thicket    blocks that overlap at their corners rather than stacking
+    20  Spindle    a tabbed hub: the services sit behind a row of tabs on
+                   the home page, the rest is one tall column
+
+**FORGE KEEPS SLOT 8.** It was named on 3 November as "the last of the five"
+and never given a look — the note above is the first one it has had.
+
+**NO JAVASCRIPT.** These are static pages on Cloudflare Pages. Ember's
+accordion and Spindle's tabs are `<details>` and CSS, not scripts — and if
+either cannot be done that way, the row is rewritten, not the product.
+
+**THEY DO NOT NEED THIRTEEN NEW PHOTOGRAPH SETS**, which is worth saying
+because it looks like they do. A design NAMES a set; `available()` in
+generate.js already falls back to the automatic pick when the chosen trade
+has no such folder, and has since 30 October. A trade with one set builds
+all twenty layouts today.
+
+---
+
+**THE DOOR, AND WHY IT IS NOT THE SEVEN-SITE SCREEN WITH A BIGGER NUMBER.**
+
+    SEVEN-SITE BATCH    one trade, seven businesses, seven cities or one
+    THIRTEEN-SITE       thirteen trades, ONE city
+
+So the CSV is a different shape: the city is constant and belongs ONCE, not
+in thirteen rows that must agree; and the trade is what varies, so the
+trade column is what every row is checked against.
+
+**WHAT IS ALREADY DONE** (20 November): `MAX_SITES` and `MAX_ROWS` both
+raised from 10 to 13, together, with the test that pins them to each other
+rather than to a literal.
+
+**WHAT IS NOT:** the screen, the sidebar row, and all thirteen layouts.
+
+**BUILD ORDER, AND THE REASON FOR IT.** The screen first, then the layouts
+a few at a time. The screen is usable the day it ships — the sites simply
+share layouts until the new ones land — and it is what proves the CSV shape
+is right. Thirteen rows of thirteen trades is a different thing to fill in
+from seven rows of one, and finding that out AFTER building thirteen
+stylesheets is the expensive order.
+
+**ONLY THREE TRADES HAVE PHOTOGRAPHS TODAY** — air-conditioning, plumbing,
+lemon-law. Edwin is adding the rest; a folder joins the draw the moment it
+holds four images and an `alt.json`, with no code change and no deploy. Until
+then the screen refuses those rows, which is correct: a build with no
+photographs does not fail, it ships four empty bands and charges 800
+credits.
+
 ### ~~NEXT~~ CLOSED 20 November 2026 — blogs do NOT hold their hostnames the same way
 
 **ASKED AND ANSWERED THE SAME NIGHT**, out of the batch that lost site 4.
@@ -6665,29 +6955,70 @@ need to exclude the new state, and the delete takes `BlogPost` and
 `BlogCampaign` with it — so a row kept for a retry is a row whose children
 are already gone.
 
-### WORTH DOING FIRST — the websites removal page names what failed and not why
+### ~~WORTH DOING FIRST~~ CLOSED 20 November 2026 — a removal that could never finish
 
-**THE GAP THE BLOG PAGE DOES NOT HAVE**, and the reason
-`the-san-antonio-plumber.1-1o.com` was a dead end on 20 November. Pressing
-"Finish removing" reported:
+**THE SYMPTOM.** Edwin pressed "Finish removing" on
+`the-san-antonio-plumber.1-1o.com` four times and reported *"I pressed it
+again"* — the same two sentences each time:
 
     The custom domain could not be taken off the project.
     The Pages project could not be deleted.
 
-`troubleWith()` in `routes/cloudflareSitesRoute.js` writes those two
-sentences from booleans and **drops the error string entirely** — while
-`staticBlogsRoute.js` prints `no — <Cloudflare's own words>` for each of the
-same three calls.
+**THE CAUSE.** He had deleted that Pages project by hand in the Cloudflare
+dashboard. `detachDomain()` and `deleteProject()` both answered "not there"
+and BOTH REPORTED A FAILURE, so the row kept its hostname for ever behind a
+retry that could never win.
 
-    A FAILURE THAT CANNOT SAY WHY IT FAILED TURNS A BUTTON INTO A
-    COIN TOSS. Edwin pressed it repeatedly and learned nothing each time.
+    removeDnsRecord() HAS SAID THE RIGHT THING SINCE IT WAS WRITTEN:
+    "A MISSING RECORD IS A SUCCESS. Somebody may have cleaned up by
+    hand … Either way there is nothing to do and nothing to report as
+    broken." THE OTHER TWO NEVER LEARNED IT.
 
-**AND THE SUSPECTED CAUSE IS ITS OWN BUG.** If the Pages project was deleted
-by hand in the Cloudflare dashboard, `detachDomain()` and `deleteProject()`
-both answer 404 and both report failure — so the row keeps its hostname for
-ever behind a retry that can never win. `removeDnsRecord()` already gets
-this right and says so: **"A MISSING RECORD IS A SUCCESS."** The other two
-never learned it.
+**THREE FIXES, AND THE THIRD WAS NOT THE ONE BEING LOOKED FOR.**
+
+**1. The reason travels.** `troubleWith()` wrote all three sentences from
+booleans and dropped Cloudflare's explanation, which was sitting in the
+result. It now prints it, truncated to 200 characters — and the
+`cfSites.projectDeleted` log line carries it too, which is the half that
+cost an hour: the log recorded the booleans as well.
+`staticBlogsRoute.js` has printed `no — <reason>` for these same three
+calls since it was written.
+
+**2. Already gone counts as removed.**
+
+- `detachDomain()` reads the **404**, not the wording. `cfApi()` now carries
+  `status` out on a failure, additively, like `info`. 400, 401, 403, 429,
+  500 and 502 all stay failures.
+- `deleteProject()` has no status — wrangler exits non-zero either way — so
+  it matches wrangler's own sentence, the same bargain `deployBlog()` makes
+  for `projectMissing`. IF WRANGLER REWORDS IT THIS FALLS BACK TO REPORTING
+  A FAILURE, which is the safe direction. The unsafe one is a pattern loose
+  enough to read a permissions error as a success and free a hostname while
+  the site is still serving.
+
+**3. ⚠ The two screens had been disagreeing, and both screenshots show it.**
+The result page said nothing was wrong with DNS. The list said the DNS
+record was still at Cloudflare. `removeDnsRecord()` returns `{ ok: true,
+removed: false }` when there is no record to remove — a success — and
+`site.released.dns` was reading `removed`. So a clean teardown with nothing
+to clean recorded its DNS as UNRELEASED and reserved the hostname for ever.
+
+    "DID WE REMOVE IT" AND "IS IT GONE" ARE DIFFERENT QUESTIONS, AND
+    THEY READ ALIKE. A RESERVATION IS OWED THE SECOND ONE.
+
+The log line keeps `dnsRemoved` — it answers the first question, correctly,
+and the old comment demanding the two be computed from one expression has
+been replaced with the reason they are now deliberately different. **An
+existing test was pinning the buggy expression** and had to be rewritten;
+its new comment carries the account.
+
+**TESTS:** `test-cloudflare-deploy.js` 106, `test-cloudflare-sites.js` 116,
+9/9 mutants killed — including the two dangerous directions, ANY failure
+read as "gone" and a permissions error read as "gone".
+
+**CONFIRMED LIVE** the same night: Edwin deployed, pressed once, *"it
+worked"*.
+
 ### NEXT — verify the first seven-site batch
 
 **Edwin, 19 November:** *"it worked. 7 websites published"* — the first

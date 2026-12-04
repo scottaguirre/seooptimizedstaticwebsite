@@ -46,7 +46,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const { normalisePrefix } = require('../dnsLabel');
+const { normalisePrefix, hostFor } = require('../dnsLabel');
 
 /** Where the per-trade photograph folders live. */
 const IMAGES_ROOT = path.join(
@@ -55,16 +55,21 @@ const IMAGES_ROOT = path.join(
 /**
  * The most rows one CSV may carry.
  *
- * TEN, BECAUSE THAT IS generateBatchRoute's MAX_SITES. A CSV that parsed
- * twelve rows cleanly and was then refused by the route would be a file
- * this screen said was fine and the next one did not.
+ * THIRTEEN, BECAUSE THAT IS generateBatchRoute's MAX_SITES. A CSV that
+ * parsed fourteen rows cleanly and was then refused by the route would be a
+ * file this screen said was fine and the next one did not.
+ *
+ * RAISED FROM TEN ON 20 NOVEMBER with the route's, for the thirteen-trade
+ * door. THE TWO NUMBERS MOVE TOGETHER OR NOT AT ALL — the test below pins
+ * them to each other rather than to a literal, so a future change to one
+ * fails loudly instead of refusing files on the second screen.
  *
  * NOT IMPORTED FROM THE ROUTE, deliberately: that module pulls in Express,
  * the Job model and a Mongo connection, and this one is a pure function
  * with a suite that runs in a tenth of a second. test-csv-batch.js asserts
  * the two numbers agree.
  */
-const MAX_ROWS = 10;
+const MAX_ROWS = 13;
 
 /**
  * The seven columns, in order.
@@ -406,7 +411,24 @@ function entryFor(row) {
  * stated here because it is the reason this returns both lists rather than
  * throwing on the first problem.
  */
-function expand({ csv, domains = [], designs = [], root = IMAGES_ROOT } = {}) {
+function expand({ csv, domains = [], designs = [], root = IMAGES_ROOT, limit } = {}) {
+  /* THE DOOR'S OWN CAP, NEVER ABOVE THE ROUTE'S — 20 November.
+   *
+   * Two screens now share this parser: one that says seven and one that
+   * says thirteen. The number on the door has to be the number it builds,
+   * or the seven-site screen quietly accepts a ninth row and spends 800
+   * credits on a site nobody asked it for.
+   *
+   *     A CAP THAT CAN BE RAISED BY ITS CALLER IS NOT A CAP.
+   *
+   * So a caller may ask for FEWER than MAX_ROWS and never for more: the
+   * guard against a hand-crafted POST stays where it is, and a door is only
+   * ever allowed to be stricter than the route behind it. A missing,
+   * nonsense or oversized `limit` falls back to MAX_ROWS rather than
+   * refusing — this is a cap, not a required argument. */
+  const asked = Number(limit);
+  const cap = Number.isFinite(asked) && asked > 0 ? Math.min(asked, MAX_ROWS) : MAX_ROWS;
+
   const trades = tradesWithImages(root);
   const parsed = parseRows(csv);
   const header = looksLikeHeader(parsed, trades);
@@ -421,10 +443,10 @@ function expand({ csv, domains = [], designs = [], root = IMAGES_ROOT } = {}) {
     return { rows, errors, header };
   }
 
-  if (body.length > MAX_ROWS) {
+  if (body.length > cap) {
     errors.push({
       line: 0,
-      reason: `A batch can hold up to ${MAX_ROWS} websites. That file has ${body.length}.`,
+      reason: `A batch can hold up to ${cap} websites. That file has ${body.length}.`,
     });
     return { rows, errors, header };
   }
@@ -531,7 +553,11 @@ function expand({ csv, domains = [], designs = [], root = IMAGES_ROOT } = {}) {
       prefix,
       domain,
       design,
-      address: `${prefix}.${domain}`,
+      /* hostFor(), NOT A SECOND COMPOSER. The batch always derives a real
+       * prefix from the business name, so this is the same string it was —
+       * but the apex rule now lives in one function and this file cannot
+       * fall behind it. */
+      address: hostFor(prefix, domain),
     };
 
     row.entry = entryFor(row);

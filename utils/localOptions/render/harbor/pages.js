@@ -148,10 +148,23 @@ ${foot({ business: ctx.business, areas: ctx.areas, now: ctx.now, depth })}
  * services lede said "three" for a day after the body-link cap became two,
  * because the number was prose rather than the constant.
  */
+/* THE SENTENCE ABOVE THE SERVICES, AND IT IS NOW ONLY A FALLBACK.
+ *
+ * The model writes `servicesLede` from 27 November, so this shows on a
+ * site built before that and on one whose owner cleared the box.
+ *
+ * REWRITTEN THE SAME DAY. Fourteen structures printed one identical
+ * sentence — "The N jobs this trade is called out for most" — which
+ * described the business in the third person, used dispatch language no
+ * law firm, dentist or web designer is covered by, and was the same
+ * sentence on fourteen layouts built to differ. Six others ended on what
+ * changes the price, which lemon law's own rules forbid and which no rule
+ * could reach, because a hard-coded string is never shown to the model.
+ *
+ * THE COUNT COMES FROM THE CONSTANT, never typed out: this very sentence
+ * said three while the cap said two for part of 30 October. */
 function defaultServicesLede() {
-  return `These ${inWords(SERVICE_COUNT)} are what we are called out for. `
-    + 'Each one opens onto what the work involves, how long it usually '
-    + 'takes, and what moves the price.';
+  return `Our work comes in ${inWords(SERVICE_COUNT)} kinds, each one setting out what it involves.`;
 }
 
 /**

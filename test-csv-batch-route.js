@@ -101,6 +101,46 @@ function hit(url, locals = {}) {
   });
 }
 
+/* THE SAME THING WITH A BODY, FOR THE PREVIEW — 20 November.
+ *
+ * ⚠ WRITTEN BECAUSE A MUTANT SURVIVED. `limit: door.sites` was changed to
+ * `limit: undefined` and every test still passed: the cap was asserted by
+ * calling expand() directly, which proves the PARSER honours a limit and
+ * says nothing about whether the ROUTE passes one.
+ *
+ *     A TEST THAT CALLS THE FUNCTION THE ROUTE CALLS IS NOT A TEST OF
+ *     THE ROUTE. It is a test of the function, standing where the route
+ *     ought to be.
+ *
+ * `express.json` is already mounted inside the handler chain, so the body
+ * is handed over pre-parsed — which is what a real request arrives with by
+ * the time the handler runs. */
+function post(url, body, locals = {}) {
+  return new Promise((resolve, reject) => {
+    const headers = {};
+
+    const res = {
+      locals,
+      setHeader(name, value) { headers[name.toLowerCase()] = value; },
+      status(code) { this.statusCode = code; return this; },
+      send(out) { resolve({ status: this.statusCode || 200, headers, body: out }); },
+      json(out) { resolve({ status: this.statusCode || 200, headers, body: out }); },
+    };
+
+    route.handle(
+      {
+        method: 'POST',
+        url,
+        headers: { 'content-type': 'application/json' },
+        body,
+        user: { _id: 'u1', credits: 100000 },
+      },
+      res,
+      () => reject(new Error(`nothing handled POST ${url}`))
+    );
+  });
+}
+
 /* WRAPPED IN AN ASYNC IIFE, and node insisted. A file with both require()
  * and a top-level await is ambiguous — "Cannot determine intended module
  * format" — and refuses to load at all. The other async suites in this
@@ -119,7 +159,23 @@ await atest('THE DESIGNS ARE ids, NOT A FIELD THAT DOES NOT EXIST', async () => 
    *     A FIELD THAT IS NOT THERE READS AS undefined, NOT AS AN ERROR. */
   const { designs: ids } = await route.poolFor();
 
-  assert.strictEqual(ids.length, 7, 'the Cloudflare door no longer offers seven layouts');
+  /* ⚠ COUNTED AGAINST designsFor(), NOT AGAINST A NUMBER I TYPED — changed
+   * 20 November, when the eighth layout landed and this failed for a
+   * product that had grown rather than for a bug.
+   *
+   * The original said 7. That was never the property: this test exists
+   * because `design.value` is not a field and the map produced a list of
+   * the right LENGTH full of undefined. What it has to assert is that the
+   * ids are real and that there is one per offered design — a count that
+   * moves on its own as layouts are added, all the way to twenty.
+   *
+   *     A TEST THAT PINS A NUMBER THE PRODUCT IS DELIBERATELY GROWING
+   *     FAILS ONCE PER FEATURE AND CATCHES NOTHING. */
+  const offered = designs.designsFor(route.DESIGN_MODE);
+
+  assert.strictEqual(ids.length, offered.length,
+    'the door hands out a different number of layouts than it offers');
+  assert.ok(ids.length >= 7, `the Cloudflare door offers only ${ids.length} layouts`);
 
   for (const id of ids) {
     assert.strictEqual(typeof id, 'string', `${id} is not a string`);
@@ -368,14 +424,122 @@ await atest('AND AN ANSWER THE PREVIEW DOES NOT UNDERSTAND IS SAID OUT LOUD', as
 
 await atest('AND THE SCREEN LINKS TO IT', async () => {
   /* The same lesson as the sidebar row: a file nothing offers is a file
-   * nobody downloads. */
-  const fs = require('fs');
-  const path = require('path');
+   * nobody downloads.
+   *
+   * ⚠ REWRITTEN 20 November, AND THE OLD VERSION WAS THE WEAKER TEST. It
+   * matched the literal `href="/batch-sites/template.csv"` in the SOURCE —
+   * so when the route was mounted twice and the href became
+   * `${templateOf(door)}`, it failed for a change that broke nothing.
+   *
+   * Worse, it would have passed for a change that broke everything: a
+   * hard-coded href is still a hard-coded href on the thirteen-site
+   * screen, where it points at the OTHER door's template.
+   *
+   *     ASK THE PAGE, NOT THE FILE THAT PRINTS IT. A test that reads
+   *     source can only check that a string was typed; the rendered page
+   *     is where it is either right or wrong. */
+  const out = await hit('/batch-sites');
 
-  const src = fs.readFileSync(path.join(__dirname, 'routes', 'csvBatchRoute.js'), 'utf8');
+  assert.match(out.body, /href="\/batch-sites\/template\.csv" download/,
+    'the seven-site screen does not offer its template');
+});
 
-  assert.match(src, /href="\/batch-sites\/template\.csv" download/,
-    'the screen does not offer the template');
+await atest('AND EACH DOOR OFFERS ITS OWN TEMPLATE, NOT THE OTHER ONE\'S', async () => {
+  /* ⚠ THE FAILURE THE REWRITE ABOVE EXISTS TO CATCH. One screen mounted
+   * twice means every path on the page has to come from the door it is
+   * being rendered for. A single forgotten literal sends somebody on the
+   * thirteen-site screen to the seven-site template, and the file they get
+   * back is identical — so nothing looks wrong until the eighth row is
+   * refused. */
+  const out = await hit('/batch-13-sites');
+
+  assert.match(out.body, /href="\/batch-13-sites\/template\.csv" download/,
+    'the thirteen-site screen does not offer its own template');
+  assert.ok(!out.body.includes('/batch-sites/template.csv'),
+    'the thirteen-site screen links to the seven-site template');
+});
+
+await atest('AND EACH DOOR POSTS TO ITS OWN PREVIEW', async () => {
+  /* The same hazard, on the endpoint that applies the cap. A thirteen-site
+   * screen posting to the seven-site preview would refuse rows 8 to 13 on
+   * a door whose whole name is thirteen. */
+  const seven = await hit('/batch-sites');
+  const thirteen = await hit('/batch-13-sites');
+
+  assert.match(seven.body, /fetch\('\/api\/batch-sites\/preview'/);
+  assert.match(thirteen.body, /fetch\('\/api\/batch-13-sites\/preview'/);
+  assert.ok(!thirteen.body.includes("fetch('/api/batch-sites/preview'"),
+    'the thirteen-site screen checks its file against the seven-site door');
+});
+
+await atest('AND A DOOR BUILDS THE NUMBER IT IS NAMED FOR', async () => {
+  /* ⚠ A DOOR THAT SAYS SEVEN AND BUILDS NINE IS LYING TO SOMEBODY ABOUT
+   * WHAT THEIR CREDITS ARE FOR. The cap is the one real behavioural
+   * difference between the two screens, so it is asserted on the preview
+   * rather than on the page copy. */
+  const route = require('./routes/csvBatchRoute');
+  const seven = route.DOORS.find(d => '/batch-sites' === d.path);
+  const thirteen = route.DOORS.find(d => '/batch-13-sites' === d.path);
+
+  assert.ok(seven && thirteen, 'one of the two doors is missing');
+  assert.strictEqual(seven.sites, 7);
+  assert.strictEqual(thirteen.sites, 13);
+
+  /* AND THE PARSER HONOURS IT. Eight rows through the seven-site door is
+   * the case that costs 800 credits if this is wrong. */
+  const { expand, MAX_ROWS } = require('./utils/localOptions/csvBatch');
+  const line = 'plumbing,"Austin, TX",78701,Business NAME,1 Main St,(512) 555-0100,a@b.com';
+  const file = (n) => Array.from({ length: n },
+    (_, i) => line.replace('NAME', String(i))).join('\n');
+
+  const over = expand({ csv: file(8), domains: [], designs: [], limit: seven.sites });
+
+  assert.match(over.errors[0].reason, /up to 7 websites/,
+    'the seven-site door accepted an eighth row');
+
+  /* AND A DOOR MAY ONLY EVER BE STRICTER THAN THE ROUTE. A cap a caller
+   * can RAISE is not a cap — it is a suggestion a hand-crafted POST can
+   * decline. */
+  const huge = expand({ csv: file(MAX_ROWS + 1), domains: [], designs: [], limit: 500 });
+
+  assert.match(huge.errors[0].reason, new RegExp(`up to ${MAX_ROWS} websites`),
+    'a caller raised the cap above the enqueue route\'s own limit');
+});
+
+await atest('AND THE ROUTE ACTUALLY PASSES ITS CAP TO THE PARSER', async () => {
+  /* ⚠ THE MUTANT THAT SURVIVED EVERYTHING ABOVE. `limit: door.sites` was
+   * changed to `limit: undefined` and all 22 tests still passed, because
+   * the cap was only ever asserted by calling expand() directly.
+   *
+   * Eight rows through the SEVEN-site door is the case that costs 800
+   * credits if the number on the button is decoration. */
+  const line = 'plumbing,"Austin, TX",78701,Business NAME,1 Main St,(512) 555-0100,a@b.com';
+  const file = (n) => Array.from({ length: n },
+    (_, i) => line.replace('NAME', String(i))).join('\n');
+
+  const seven = await post('/api/batch-sites/preview', { csv: file(8) });
+
+  assert.strictEqual(seven.body.rows.length, 0, 'the seven-site door built an eighth site');
+  assert.match(seven.body.errors[0].reason, /up to 7 websites/,
+    'the seven-site door did not refuse an eighth row');
+
+  /* AND THE OTHER DOOR DOES NOT REFUSE THEM FOR THAT REASON, which is the
+   * half that proves the cap is per-door rather than one number applied
+   * everywhere.
+   *
+   * IT STILL REFUSES THE EIGHTH ROW TODAY, and the reason is the whole
+   * point of the thirteen layouts: there are seven, and row N takes layout
+   * N. So the assertion is about WHICH refusal arrives, not whether one
+   * does — and it will keep passing, unchanged, on the day the thirteenth
+   * layout lands and the refusal disappears. */
+  const thirteen = await post('/api/batch-13-sites/preview', { csv: file(8) });
+
+  const why = (thirteen.body.errors || []).map(e => e.reason).join(' ');
+
+  assert.ok(!/up to \d+ websites/.test(why),
+    `the thirteen-site door refused an eighth row for being too many: ${why}`);
+  assert.ok(!why || /no (domain|layout) left/.test(why),
+    `the eighth row was refused for something unexpected: ${why}`);
 });
 
 await atest('AND IT HOLDS NO EXAMPLE ROW', async () => {
