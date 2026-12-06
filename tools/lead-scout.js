@@ -41,20 +41,21 @@ require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') }
 const fs = require('fs');
 const path = require('path');
 
-const { searchMaps } = require('../utils/leadScout/mapsSearch');
-const { scanSite } = require('../utils/leadScout/scanSite');
-const { siteKey, isChain } = require('../utils/leadScout/chains');
-const { judgeDesign } = require('../utils/leadScout/judgeDesign');
+const { runScout, DEFAULTS, TRADES } = require('../utils/leadScout/runScout');
 
-const TRADES = ['chiropractor', 'physical therapist', 'eye doctor'];
-
-/** Politeness. These are small practices on shared hosting. */
-const GAP_MS = 700;
-
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+/* TRADES, GAP_MS and sleep() MOVED TO utils/leadScout/runScout.js with the
+   pipeline that used them. TRADES is imported back because --help prints
+   the default list, and a help text that names a different default from the
+   one that runs is worse than no help text. */
 
 function parseArgs(argv) {
-  const out = { cities: [], trades: [], depth: 40, outDir: 'leads', minScore: 0, keepChains: false, judge: true };
+  /* `look: 6` IS ON BY DEFAULT, AND THAT IS THE CHANGE OF 5 DECEMBER.
+   *
+   * Edwin, on a lead whose markup was a mess but whose page looked tidy:
+   * *"the problem is it looks good, owners care more about how it looks"*.
+   * He is right, and the judge that could have caught it was only ever used
+   * to SORT. See the filter after the vision pass. `--look 0` turns it off. */
+  const out = { ...DEFAULTS, cities: [], trades: [], outDir: 'leads' };
 
   for (let i = 0; i < argv.length; i++) {
     const next = () => argv[++i];
@@ -64,8 +65,10 @@ function parseArgs(argv) {
       case '--depth':    out.depth = Number(next()); break;
       case '--out':      out.outDir = next(); break;
       case '--min':      out.minScore = Number(next()); break;
+      case '--look':     out.look = Number(next()); break;
       case '--chains':   out.keepChains = true; break;
       case '--no-judge': out.judge = false; break;
+      case '--no-owner': out.owner = false; break;
       case '--help':
       case '-h':         out.help = true; break;
       default:
@@ -85,8 +88,15 @@ const HELP = `
     --depth 40                             results per search (max 700)
     --min   0                              drop sites scoring under this on FACTS
                                            (the ranking is the design score, not this)
+    --look  6                              drop sites the vision pass rates BETTER
+                                           than this. 0-2 is "current and
+                                           considered", 6-8 is "visibly behind".
+                                           --look 0 keeps everything, as before.
     --chains                               keep national chains (dropped by default)
     --no-judge                             skip the vision pass (no OpenAI calls)
+    --no-owner                             skip the owner lookup (one text call
+                                           per QUALIFIED lead, after the look
+                                           filter — four on a typical run)
     --out   leads                          output folder
 
   Needs DATAFORSEO_LOGIN and DATAFORSEO_PASSWORD — the same credentials
@@ -117,162 +127,117 @@ async function main() {
   const shotDir = path.join(opt.outDir, 'shots');
   fs.mkdirSync(shotDir, { recursive: true });
 
-  // ---- 1. discovery ----
-  const seen = new Set();
-  const found = [];
-  let costUsd = 0;
-  let searches = 0, failedSearches = 0;
+  /* THE PIPELINE LIVES IN utils/leadScout/runScout.js SINCE 6 December, so
+     the screen in the app and this command cannot drift apart. What is left
+     here is the part a CLI owns: arguments in, files and console out.
 
-  for (const city of opt.cities) {
-    for (const trade of opt.trades) {
-      process.stdout.write(`  searching: ${trade} in ${city} ... `);
-      searches++;
+     THE WRITERS ARE NOT PASSED, deliberately — runScout defaults to
+     console.log and process.stdout.write, so this command's output is
+     character for character what it was before the move. */
+  const { leads, noSite, audit, stats } = await runScout({ ...opt, shotDir });
 
-      let res;
-      try {
-        res = await searchMaps({ keyword: trade, location: city, depth: opt.depth });
-      } catch (err) {
-        failedSearches++;
-        console.log(`FAILED — ${err.message}`);
-        continue;
-      }
+  const { costUsd, scanned, chainsDropped, collapsed, dropped,
+          judged, unjudged, lookedFine, owners, ownersMissed,
+          promptTokens, completionTokens } = stats;
 
-      costUsd += res.costUsd;
-
-      // THE SAME PRACTICE APPEARS UNDER SEVERAL TRADES. A clinic listed as
-      // both "chiropractor" and "physical therapist" is one lead, not two,
-      // and place_id is the only identifier that survives a renamed site.
-      const fresh = res.businesses.filter(b => {
-        const key = b.placeId || b.url || b.title;
-        if (!key || seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      });
-
-      for (const b of fresh) found.push({ ...b, trade, city });
-      console.log(`${res.businesses.length} listed, ${fresh.length} new`);
-    }
-  }
-
-  /* EVERY SEARCH FAILING IS NOT AN EMPTY RESULT. Writing a 0-lead report
-     here would say "nothing matched" about a run that never asked. */
-  if (failedSearches === searches) {
-    throw new Error(
-      `all ${searches} search(es) failed — see the messages above. No report ` +
-      `was written, because an empty one would read as "no leads here".`
-    );
-  }
-
-  if (failedSearches) {
-    console.log(`\n  ${failedSearches} of ${searches} searches failed; the report covers the rest.`);
-  }
-
-  /* ---- one row per WEBSITE ----
-     place_id made every branch its own lead, so h2health.com was scanned
-     three times and reported three times. A multi-location LOCAL practice
-     is still a good lead, so the listings are collapsed rather than
-     discarded and the count is carried through to the report. */
-  const bySite = new Map();
-  let chainsDropped = 0;
-
-  for (const b of found) {
-    if (!b.url) continue;
-
-    if (!opt.keepChains && isChain(b.url)) { chainsDropped++; continue; }
-
-    const key = siteKey(b.url);
-    if (!key) continue;
-
-    const seenBefore = bySite.get(key);
-    if (seenBefore) { seenBefore.locations++; continue; }
-
-    bySite.set(key, { ...b, siteKey: key, locations: 1 });
-  }
-
-  const withSite = [...bySite.values()];
-  const collapsed = found.filter(b => b.url).length - withSite.length - chainsDropped;
-
-  console.log(`\n  ${found.length} practices, ${withSite.length} distinct website(s) to scan` +
-              `\n  (${chainsDropped} chain listing(s) dropped, ${collapsed} duplicate listing(s) collapsed)\n`);
-
-  // ---- 2. scan ----
-  const leads = [];
-  const dropped = { unreachable: 0, noEmail: 0, decentSite: 0 };
-
-  for (const [i, b] of withSite.entries()) {
-    process.stdout.write(`  [${i + 1}/${withSite.length}] ${b.domain || b.url} ... `);
-
-    const scan = await scanSite(b.url, { shotDir });
-    await sleep(GAP_MS);
-
-    if (!scan.reachable)        { dropped.unreachable++; console.log(`unreachable (${scan.error})`); continue; }
-    if (!scan.hasEmail)         { dropped.noEmail++;     console.log('no email on the site — skipped'); continue; }
-    if (scan.score < opt.minScore) { dropped.decentSite++; console.log(`below --min (${scan.score})`); continue; }
-
-    leads.push({ ...b, ...scan });
-    console.log(`LEAD — ${scan.score}/${scan.max}`);
-  }
-
-  /* ---- the vision pass ----
-     THE FACTUAL SCORE NO LONGER SORTS THE LIST, and that is the point of
-     this change. A run over 77 Austin practices found not one site missing
-     a viewport tag: the markup signals cannot separate "generic template"
-     from "good", because the difference is not in the markup. So the
-     screenshots are graded and THAT is the sort key; scoreSite's reasons
-     stay on as the evidence for the email. */
-  let judged = 0, unjudged = 0, promptTokens = 0, completionTokens = 0;
-
-  if (opt.judge && leads.length) {
-    console.log(`\n  judging ${leads.length} screenshot(s)...`);
-
-    for (const lead of leads) {
-      if (!lead.desktopShot) { unjudged++; continue; }
-
-      const verdict = await judgeDesign({
-        desktopShot: lead.desktopShot,
-        mobileShot: lead.shot,
-        businessName: lead.title,
-        trade: lead.trade,
-      });
-
-      if (!verdict || verdict.error) {
-        unjudged++;
-        console.log(`    ${lead.siteKey}: could not judge${verdict ? ` — ${verdict.error}` : ''}`);
-        continue;
-      }
-
-      lead.design = verdict;
-      judged++;
-      promptTokens += verdict.usage?.prompt_tokens || 0;
-      completionTokens += verdict.usage?.completion_tokens || 0;
-
-      console.log(`    ${String(verdict.score).padStart(2)}/10  ${lead.siteKey}  (${verdict.era})`);
-    }
-  }
-
-  /* Judged sites first, worst-looking at the top. Unjudged ones fall to the
-     bottom on their factual score rather than being silently scored 0 —
-     a site nobody looked at is not a site that passed. */
-  leads.sort((a, b) => {
-    const ad = a.design ? a.design.score : -1;
-    const bd = b.design ? b.design.score : -1;
-    if (ad !== bd) return bd - ad;
-    return b.score - a.score;
-  });
 
   // ---- 3. report ----
   const file = path.join(opt.outDir, 'leads.html');
-  fs.writeFileSync(file, renderReport(leads, { dropped, costUsd, opt, scanned: withSite.length,
-                                              judged, unjudged, promptTokens, completionTokens }));
+  fs.writeFileSync(file, renderReport(leads, { dropped, costUsd, opt, scanned,
+                                              judged, unjudged, lookedFine, noSite,
+                                              promptTokens, completionTokens }));
+
+  /* ---- 3b. the audit, for comparing this against another scraper ----
+   *
+   * CSV RATHER THAN JSON, because the thing it gets compared against is a
+   * CSV export from a commercial tool, and the comparison happens in a
+   * spreadsheet. JSON would mean converting one of the two before you could
+   * look at them side by side.
+   *
+   * A BOM, for the reason the batch template carries one: Excel on Windows
+   * reads a CSV without one as the system codepage, and these rows hold
+   * business names with accents in them. */
+  const AUDIT_COLUMNS = ['name', 'trade', 'city', 'website', 'domain', 'phone',
+    'address', 'email', 'emailPage', 'owner', 'rating', 'votes', 'placeId',
+    'score', 'outcome', 'detail'];
+
+  const csvCell = (value) => {
+    const text = String(value == null ? '' : value);
+
+    /* QUOTED WHEN IT HAS TO BE, AND NOT OTHERWISE. An address holds a comma
+     * in every single row, and a business name can hold a quote — "Bob's
+     * "Best" Clinic" would end the field early and shift every column after
+     * it, which in a spreadsheet looks like bad data rather than bad CSV. */
+    return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+
+  /* ---- 3c. THE LIST, which is the thing being produced ----
+   *
+   * Edwin, 5 December: *"in the final list that the lead-scout is producing
+   * I want the url, business name, email, phone number, business owner
+   * name, address"*. Those six columns, in that order, and nothing else.
+   *
+   * SEPARATE FROM found.csv ON PURPOSE. That file is the AUDIT — every
+   * listing the run saw and what became of it, fifteen columns wide,
+   * written so a business missing from the report can be explained. This
+   * one is the WORK: the leads that survived, with the fields you need in
+   * front of you to write to them. A file that tries to be both is read as
+   * neither.
+   *
+   * ONE ROW PER LEAD, in report order, so the worst-looking site is the
+   * first line of the spreadsheet. */
+  const LIST_COLUMNS = ['url', 'business', 'email', 'phone', 'owner', 'address'];
+
+  const listFile = path.join(opt.outDir, 'leads.csv');
+
+  const listRow = (l) => ({
+    url: l.finalUrl || l.url || '',
+    business: l.title || '',
+    email: l.email || '',
+    phone: l.phone || '',
+    owner: l.owner || '',
+    address: l.address || '',
+  });
+
+  const auditFile = path.join(opt.outDir, 'found.csv');
+
+  fs.writeFileSync(auditFile, '﻿'
+    + AUDIT_COLUMNS.join(',') + '\n'
+    + audit.map(row => AUDIT_COLUMNS.map(c => csvCell(row[c])).join(',')).join('\n')
+    + '\n');
+
+  fs.writeFileSync(listFile, '﻿'
+    + LIST_COLUMNS.join(',') + '\n'
+    + leads
+      .map((l) => {
+        const row = listRow(l);
+        return LIST_COLUMNS.map(c => csvCell(row[c])).join(',');
+      })
+      .join('\n')
+    + '\n');
 
   console.log(`\n  ${leads.length} lead(s). Dropped: ${dropped.noEmail} with no email, ` +
-              `${dropped.unreachable} unreachable, ${dropped.decentSite} with a decent site.`);
+              `${dropped.unreachable} unreachable, ${dropped.decentSite} with a decent site` +
+              `${lookedFine ? `, ${lookedFine} that looked current` : ''}.`);
   console.log(`  DataForSEO cost: $${costUsd.toFixed(4)}`);
   if (judged) {
     console.log(`  Vision pass: ${judged} judged, ${unjudged} not. ` +
                 `${promptTokens.toLocaleString()} prompt + ${completionTokens.toLocaleString()} completion tokens.`);
   }
-  console.log(`  Report: ${path.resolve(file)}\n`);
+  if (noSite.length) {
+    console.log(`  ${noSite.length} practice(s) with NO WEBSITE — listed at the bottom of the `
+      + 'report with phone and address. That is a call list, not an email list.');
+  }
+
+  if (opt.owner) {
+    console.log(`  Owners: ${owners} found, ${ownersMissed} not named on their own site.`);
+  }
+
+  console.log(`  THE LIST (url, business, email, phone, owner, address): `
+    + `${path.resolve(listFile)} (${leads.length} row${1 === leads.length ? '' : 's'})`);
+  console.log(`  Report: ${path.resolve(file)}`);
+  console.log(`  Every listing found, with what became of it: ${path.resolve(auditFile)} `
+    + `(${audit.length} row${1 === audit.length ? '' : 's'})\n`);
 
   if (leads.some(l => !l.measured)) {
     console.log('  Note: some sites were not rendered, so the phone-overflow check');
@@ -283,7 +248,32 @@ async function main() {
 const esc = s => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-function renderReport(leads, { dropped, costUsd, opt, scanned, judged = 0, unjudged = 0, promptTokens = 0, completionTokens = 0 }) {
+function renderReport(leads, { dropped, costUsd, opt, scanned, judged = 0, unjudged = 0, lookedFine = 0, noSite = [], promptTokens = 0, completionTokens = 0 }) {
+  /* THE CALL LIST. No screenshot, no score, no email — a name, a number and
+   * an address, which is everything a phone call needs and nothing a cold
+   * email can use. Rendered as a plain table for that reason: it is a thing
+   * to work down, not a thing to read. */
+  const noSiteRows = !noSite.length ? '' : `
+    <section class="nosite">
+      <h2>${noSite.length} practice${noSite.length === 1 ? '' : 's'} with no website at all</h2>
+      <p class="summary">
+        Nothing to scan, screenshot or score — Google Maps lists them with no site.
+        <strong>This is a call list, not an email list.</strong>
+      </p>
+      <table>
+        <thead><tr><th>Practice</th><th>Phone</th><th>Address</th><th>Rating</th><th>Trade</th></tr></thead>
+        <tbody>${noSite.map(b => `
+          <tr>
+            <td>${esc(b.title)}</td>
+            <td>${b.phone ? `<a href="tel:${esc(String(b.phone).replace(/[^\d+]/g, ''))}">${esc(b.phone)}</a>` : '—'}</td>
+            <td>${esc(b.address || b.city || '')}</td>
+            <td>${b.rating != null ? `${b.rating}★ (${b.votes ?? 0})` : '—'}</td>
+            <td>${esc(b.trade || '')}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+    </section>`;
+
   const rows = leads.map((l, i) => `
     <article class="lead">
       <div class="rank">${i + 1}</div>
@@ -312,9 +302,12 @@ function renderReport(leads, { dropped, costUsd, opt, scanned, judged = 0, unjud
           <ul class="why">${l.reasons.map(r => `<li>${esc(r)}</li>`).join('')
             || '<li>nothing technically wrong with it</li>'}</ul>
         </details>
-        <p class="email">Email is on
-          <a href="${esc(l.emailPage)}" target="_blank" rel="noopener">${esc(l.emailPage)}</a>
-          <span class="how">(${esc(l.how)})</span>
+        <p class="email">${l.email
+          ? `<a href="mailto:${esc(l.email)}">${esc(l.email)}</a>`
+          : 'Email is on'}
+          <span class="how">${l.email ? '· found on' : ''}
+            <a href="${esc(l.emailPage)}" target="_blank" rel="noopener">${esc(l.emailPage)}</a>
+            (${esc(l.how)})</span>
         </p>
       </div>
     </article>`).join('');
@@ -356,6 +349,16 @@ function renderReport(leads, { dropped, costUsd, opt, scanned, judged = 0, unjud
   .email{margin:12px 0 0;font-size:14px}
   .email a{color:var(--brand)}
   .how{color:#8a90a0}
+  .nosite{max-width:1000px;margin:36px auto 0;padding:0 16px}
+  .nosite h2{font-size:21px;margin:0 0 6px}
+  .nosite table{width:100%;border-collapse:collapse;margin-top:14px;background:#fff;
+    border-radius:10px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .nosite th,.nosite td{text-align:left;padding:9px 12px;font-size:14.5px;
+    border-bottom:1px solid #eceef2}
+  .nosite th{background:#f6f7f9;font-size:13px;text-transform:uppercase;
+    letter-spacing:.05em;color:#5a6070}
+  .nosite tr:last-child td{border-bottom:none}
+  .nosite td a{color:var(--brand);text-decoration:none}
   @media (max-width:700px){.lead{grid-template-columns:1fr}.shot img,.noshot{width:100%}}
 </style></head><body>
 <header>
@@ -363,15 +366,24 @@ function renderReport(leads, { dropped, costUsd, opt, scanned, judged = 0, unjud
   <p class="summary">
     ${esc(opt.cities.join(' · '))} — ${esc(opt.trades.join(', '))}.
     Scanned ${scanned} distinct sites. Skipped ${dropped.noEmail} with no email on the page,
-    ${dropped.unreachable} unreachable, ${dropped.decentSite} scoring under ${opt.minScore}.
+    ${dropped.unreachable} unreachable, ${dropped.decentSite} scoring under ${opt.minScore}${lookedFine
+      ? `, ${lookedFine} that looked current enough to leave alone`
+      : ''}.
     DataForSEO cost $${costUsd.toFixed(4)}.${judged
       ? ` ${judged} graded by eye${unjudged ? `, ${unjudged} not` : ''};
           ${(promptTokens + completionTokens).toLocaleString()} tokens.`
       : ' No vision pass — ranked on technical signals only.'}
+    ${(opt.look > 0 && leads.length && !judged) ? `
+    <br><strong style="color:#b4231f">⚠ --look ${opt.look} did nothing: no screenshot was
+    graded, so everything below qualified on its markup alone.${opt.judge
+      ? ' Install Playwright (npx playwright install chromium) and run again.'
+      : ' You passed --no-judge.'}</strong>` : ''}
     <br><strong>Sorted by how dated the page looks, not by the technical score.</strong>
   </p>
 </header>
-${rows || '<p style="max-width:1000px;margin:0 auto">Nothing matched. Try another city, or --min 0.</p>'}
+${rows || `<p style="max-width:1000px;margin:0 auto;padding:0 16px">No site scored badly enough to pitch.${
+  noSite.length ? ' The practices below have no website at all, which is the easier call.' : ' Try another city, or --look 0 to see everything that was graded.'}</p>`}
+${noSiteRows}
 </body></html>`;
 }
 

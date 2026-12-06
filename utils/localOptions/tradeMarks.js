@@ -111,14 +111,85 @@ function electrician() {
  * The pointing trowel has a silhouette nothing else shares: a blade that
  * tapers to a point, a thin shank, a fat handle. It is also the tool anyone
  * picturing wet concrete pictures. */
-function concrete({ halfHeel = 20, tip = 36, heelY = -10 } = {}) {
+/* REDRAWN 6 DECEMBER. Edwin saw it on a live site — *"we need to fix this
+ * logo"* — and the mark went through five rounds with him before this
+ * shape. What each round removed is worth keeping, because the first
+ * instinct every time was wrong.
+ *
+ * THE OLD MARK WAS FOUR PARTS: blade, shank, ferrule, handle. Three of
+ * them were a mistake.
+ *
+ *   THE FERRULE WAS NEVER VISIBLE. `M-9.5 -27h19v6h-19Z` sat entirely
+ *   inside the handle's bounding box. It had been in the file since the
+ *   mark was drawn and had never once rendered a pixel of its own. Drawn
+ *   in colour, it is simply not there.
+ *
+ *   THE SHANK WAS A SQUARE, NOT A NECK. Nine units wide between a 32-wide
+ *   handle and a 40-wide blade, it did not read as a shaft joining two
+ *   things — it read as a small block stuck between them, which is what
+ *   Edwin kept pointing at.
+ *
+ *   THE HANDLE WAS AS WIDE AS THE BLADE. 32 against 40. A tool is a
+ *   working end and something to hold; when the two are the same mass
+ *   there is no tool, there is a silhouette with a bump.
+ *
+ * NOW THERE ARE TWO PARTS. A tapered blade and a thin straight handle
+ * sitting on it. The handle is 9.6 wide against the blade's 40 — the
+ * ratio the painter's roller arm already proved, where the note reads: if
+ * the bend is not obviously thinner than the things it joins, there is no
+ * rod, only a pile.
+ *
+ * THE TIP IS ROUNDED, and that is not softening for its own sake. A
+ * mathematically sharp point renders as one dark pixel at 28px and
+ * disappears into the background on a light theme; the quadratic gives it
+ * something to survive on. */
+function concrete({ shoulder = 20, shoulderY = -10, waist = 17, waistY = 8,
+                    reach = 32, gripHalf = 4.8, gripTop = -45.4,
+                    gripBot = -13 } = {}) {
+  /* THE BLADE IS A SPADE, NOT A TAPER TO A POINT, and the rounds it took
+   * to get here are the argument for writing it down.
+   *
+   * The first blade ran straight from a 40-wide heel to a single point.
+   * Rounding the point did not help; nor did bowing the edges. Edwin, on
+   * the fourth try: *"it looks like an arrow."* He was right, and the
+   * reason is that the SILHOUETTE WAS THE ARROW, not the sharpness —
+   * anything that narrows steadily to one place reads as something that
+   * travels, whatever is done to the last four units of it.
+   *
+   *     YOU CANNOT ROUND A TRIANGLE INTO A SHOVEL. THE TAPER IS THE
+   *     PROBLEM, AND THE TIP IS WHERE IT IS MERELY MOST VISIBLE.
+   *
+   * So the blade now keeps its width: 40 across the shoulders, still 34
+   * most of the way down, and then a wide round bottom. It narrows by a
+   * sixth over its whole length where it used to narrow to nothing. That
+   * is a spade, and a spade is what anyone picturing wet concrete has in
+   * mind. */
+  const drop = n(waistY + (reach - waistY) * 0.75);  // where the bottom starts to turn
+  const flare = n(waist * 0.62);                     // how wide the bottom stays as it rounds
+
+  /* ⚠ EVERY COMPUTED COORDINATE GOES THROUGH n(). `(-13) - (-45.4) - 9.6`
+   * is 22.799999999999997 in binary floating point, and before this it
+   * shipped into the `d` attribute verbatim. Nothing rendered differently;
+   * what broke was reading the thing. */
+  const grip = (() => {
+    const r = Math.min(10, gripHalf);
+    const flat = n(gripHalf * 2 - r * 2);
+    const run = n((gripBot - gripTop) - r * 2);
+    const top = n(gripTop + r);
+
+    return `M${n(-gripHalf)} ${top}a${r} ${r} 0 0 1 ${r} ${-r}h${flat}`
+      + `a${r} ${r} 0 0 1 ${r} ${r}v${run}a${r} ${r} 0 0 1 ${-r} ${r}h${n(-flat)}`
+      + `a${r} ${r} 0 0 1 ${-r} ${-r}Z`;
+  })();
+
   return {
     rotate: -35,
     paths: [
-      `M${-halfHeel} ${heelY}q0 -5 5 -5h${halfHeel * 2 - 10}q5 0 5 5L0 ${tip}Z`,
-      `M-4.5 -22h9v13h-9Z`,
-      `M-9.5 -27h19v6h-19Z`,
-      `M-8 -48h16a8 8 0 0 1 8 8v12a8 8 0 0 1 -8 8h-16a8 8 0 0 1 -8 -8v-12a8 8 0 0 1 8 -8Z`,
+      `M${-shoulder} ${shoulderY}q0 -5 5 -5h${shoulder * 2 - 10}q5 0 5 5`
+        + `L${waist} ${waistY}`
+        + `C${waist} ${drop} ${flare} ${reach} 0 ${reach}`
+        + `C${n(-flare)} ${reach} ${-waist} ${drop} ${-waist} ${waistY}Z`,
+      grip,
     ],
   };
 }

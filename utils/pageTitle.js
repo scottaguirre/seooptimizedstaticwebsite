@@ -254,33 +254,46 @@ const NAV_CF_BLOGS = 'Build Cloudflare Blogs';
 const NAV_CF_LOCAL = 'Cloudflare Local Automation';
 
 /* NAMED BY EDWIN, 20 November, verbatim: "it should say build a batch of 7
- * sites".
+ * sites" — and renamed by him on 4 December, when the two batch doors
+ * became one.
  *
- * THE NUMBER IS IN THE NAME AND THE SCREEN DOES NOT ENFORCE IT. Seven is
- * what he builds and what the pool holds today; the route accepts whatever
- * the shorter of the domain list and the layout list allows, up to the
- * enqueue route's ten. A row that said "up to ten" would describe a limit
- * nobody has met instead of the job somebody is doing. */
-const NAV_CF_BATCH = 'Build a Batch of 7 Sites';
+ *
+ * WHY THERE WERE TWO ROWS, AND WHY THERE IS ONE NOW
+ *
+ * On 20 November he asked for a second button: *"another button on the
+ * sidebar that says Build 13 local websites… each site will be of a
+ * different trade but all in the same city."* He was offered ONE screen
+ * that takes either file — the CSV already carries a trade and a city PER
+ * ROW, so "seven of one trade" and "thirteen trades in one town" were
+ * always the same parser reading two files — and he chose two buttons.
+ *
+ * On 4 December he asked for the merge: *"is there a way to replace the 2
+ * options we have now… to just have one option… that does the same thing?"*
+ * Nothing about the format changed. The two doors had only ever differed by
+ * this label and a number.
+ *
+ *     TWO BUTTONS FOR ONE SCREEN WAS A PRODUCT DECISION, NOT A TECHNICAL
+ *     ONE, AND IT WAS REVERSED THE SAME WAY IT WAS MADE.
+ *
+ * THIRTEEN RATHER THAN THE TWENTY HE ASKED ABOUT FIRST. The screen's
+ * capacity is the SHORTEST of four things — the domain pool, the layout
+ * list, csvBatch's MAX_ROWS and this door's own cap — and the pool holds
+ * thirteen. A button saying twenty above a screen reading "up to 13
+ * websites" is a label arguing with the page beneath it. He was offered
+ * reusing a domain for more than one row in a batch and said no: one
+ * domain per site. So the number moves when the pool does. */
+const NAV_CF_BATCH = 'Build a Batch of 13 Sites';
 
-/**
- * The second batch door — 20 November.
+/* LEAD SCOUT — 6 December. Edwin: *"a screen on threecomets that lets me
+ * enter the city, businesses type and return the ugly/outdated websites."*
  *
- * **Edwin:** *"another button on the sidebar that says Build 13 local
- * websites… each site will be of a different trade but all in the same
- * city."*
- *
- * TWO ROWS FOR ONE SCREEN, AND THAT IS HIS CALL. The CSV already carries a
- * trade and a city PER ROW, so one door could serve both files — he was
- * offered that and chose two buttons. The route is mounted twice rather
- * than copied, so the only thing that differs is this label and a cap.
- *
- * "LOCAL WEBSITES" RATHER THAN "SITES", because it is his wording and
- * because these are Local Website Options builds — the row beside it says
- * Sites for the same product, which is a wrinkle worth keeping an eye on
- * rather than silently tidying into a shape he did not ask for.
- */
-const NAV_CF_BATCH_13 = 'Build 13 Local Websites';
+ * IT DOES NOT START WITH "Build", and that is deliberate rather than an
+ * oversight of the house rule. The four rows above it all build a website;
+ * this one finds businesses that need one. A row called "Build Lead Scout"
+ * would file it with the wrong group in a reader's head, which is the one
+ * job a sidebar label has. Cloudflare Local Automation broke the same rule
+ * for the same kind of reason. */
+const NAV_LEAD_SCOUT = 'Lead Scout';
 
 module.exports = {
   pageTitle, APP_NAME, TITLE_SEPARATOR,
@@ -288,5 +301,5 @@ module.exports = {
   TOOL_MY_SITES, TOOL_MY_CF_SITES, TOOL_GH_SITES,
   NAV_BUILD_SITE, NAV_GH_SITES, NAV_CF_SITES, NAV_WP_BLOGS, NAV_CF_BLOGS,
   NAV_CF_LOCAL,
-  NAV_CF_BATCH, NAV_CF_BATCH_13,
+  NAV_CF_BATCH, NAV_LEAD_SCOUT,
 };

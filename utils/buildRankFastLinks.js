@@ -12,28 +12,46 @@
 //   ring order   every service page, then every location page, then contact
 //   home         NOT in the ring. It links out to up to 5 service pages from
 //                its second paragraph — unchanged from the classic ring.
-//   every node   links home, then forward to the next two in the ring,
-//                wrapping at the end so the circle closes
+//   every node   links forward to the next two in the ring, wrapping at the
+//                end so the circle closes
+//   a FEW nodes  also link home — see below
 //   contact      is a TARGET in the ring but links only home. Nothing follows
 //                it, which is what stops the chain running off the end.
 //
-// HOW THE LINK HOME IS WORDED
+// HOW MANY PAGES LINK HOME — 5 DECEMBER
+//
+//     up to 10 nodes    1      contact
+//     11 - 20           2      contact + service 1
+//     21 - 30           3      contact + services 1, 2
+//     31 - 40           4      contact + services 1, 2, 3
+//
+// Edwin's rule, and homeLinkCount() is ceil(n / 10). Every node used to link
+// home, so an eleven-page site put eleven body links on one target — on top
+// of the two the navigation already puts on every page: the logo and the
+// ABOUT US item in buildNavMenu.js. The anchors are all EXACT MATCH now, the
+// business name verbatim, because one or two links is not a set you can
+// spread a mix across.
+//
+// WHAT THAT REPLACED, AND WHY IT IS WORTH READING
 //
 // The home page is the money page in this mode, and its keyword is the
 // BUSINESS NAME — "Emergency Plumber Round Rock" is both at once, which is the
-// whole reason the mode exists. So the set of links pointing at './' is the
+// whole reason the mode exists. So the set of links pointing at './' was the
 // inbound anchor profile of a single target, exactly like a blog campaign's,
-// and it is planned the same way: allocate the mix across the whole set up
+// and it was planned the same way: allocate the mix across the whole set up
 // front, then fill each slot from a pool.
 //
 //     exact        40%   the business name, verbatim
 //     semantic     40%   the query variations around it
 //     descriptive  20%   what the reader gets by clicking
 //
-// Allocated with allocateAnchorTypes() — the same largest-remainder function
-// the blog campaigns use, so the counts always total the number of links and
-// no bucket clumps. See utils/homeAnchorPool.js for where the phrases come
-// from, and why there is no `branded` bucket here when there is one there.
+// That is the right shape for eleven links at one target and the wrong shape
+// for one. planHomeAnchors() still implements it, still exported and still
+// asserted in test-home-anchors.js, and it is where to come back to if the
+// ratio is ever raised — a site with ten links home wants a mix, not ten
+// copies of its own name. See utils/homeAnchorPool.js for where the phrases
+// come from, and why there is no `branded` bucket here when there is one
+// there.
 //
 // WHAT THIS REPLACED, AND WHY
 //
@@ -129,7 +147,86 @@ function businessNameAnchorCount(pageCount) {
 }
 
 /**
+ * How many pages link back to the home page.
+ *
+ * EDWIN, 5 DECEMBER, after asking to thin the ring: *"10 pages and less only
+ * the contact page links back to the home page. 11-20 pages the contact + the
+ * first service page will link back to the home page. and then for 21-30 the
+ * second service page and repeat this pattern."*
+ *
+ *     up to 10 nodes    1      contact
+ *     11 - 20           2      contact + service 1
+ *     21 - 30           3      contact + services 1, 2
+ *     31 - 40           4      contact + services 1, 2, 3
+ *
+ * Which is ceil(n / 10), and it is written that way rather than as a table
+ * because a table stops at its last row and this does not.
+ *
+ * WHY THIS CHANGED. Every node used to link home — eleven pages meant eleven
+ * body links at one target, on top of the two the navigation already puts on
+ * every page (the logo and the ABOUT US item in buildNavMenu). A money page
+ * that every other page points at with a planned anchor mix is a pattern, and
+ * the whole point of this mode is to not look like one.
+ *
+ *     THE NAVIGATION LINKS HOME FROM EVERY PAGE WHATEVER THIS RETURNS.
+ *     This is only about links inside the copy.
+ *
+ * @param {number} nodeCount  ring nodes: services + locations + contact
+ */
+function homeLinkCount(nodeCount) {
+  const n = Number(nodeCount);
+
+  if (!Number.isFinite(n) || n < 1) return 0;
+
+  return Math.ceil(n / 10);
+}
+
+/**
+ * The one phrase every home link uses now: the business name, verbatim.
+ *
+ * EXACT MATCH, AND ONLY EXACT MATCH — Edwin, 5 December: *"only 2 link back
+ * to the home page using the exact match anchor text"*. With one or two links
+ * at the target there is no mix left to spread: a two-link "40% exact, 40%
+ * semantic, 20% descriptive" is one of each and a rounding argument.
+ *
+ * FROM THE POOL, NOT FROM globalValues.businessName DIRECTLY. The exact
+ * bucket is defined in utils/homeAnchorPool.js as the name and nothing else,
+ * and test-home-anchors.js asserts that. Reading it from there keeps one
+ * statement of what "exact" means, so a change to that definition reaches
+ * this file instead of quietly disagreeing with it.
+ *
+ * NO BUSINESS NAME IS A BROKEN SITE, NOT A REASON TO THROW. The pool throws
+ * without one, and a throw here would fail a whole generation over anchor
+ * text. Falls back to the site's own URL, which is what this mode printed
+ * everywhere before November.
+ */
+function homeExactAnchor(globalValues = {}) {
+  const businessName = String(globalValues.businessName || '').trim();
+
+  if (!businessName) return homeUrl(globalValues) || 'our home page';
+
+  const { pool } = buildHomeAnchorPool({
+    businessName,
+    location: globalValues.location,
+  });
+
+  return (pool && pool.exact && pool.exact[0]) || businessName;
+}
+
+/**
  * Plan the anchor text for every link that points at the home page.
+ *
+ * ⚠ NOTHING CALLS THIS ANY MORE, and it is kept for the same reason
+ * businessNameAnchorCount() above it is: the rule is worth being able to
+ * read, and test-home-anchors.js asserts on it directly.
+ *
+ * It planned the 40/40/20 mix across every node's home link, which is the
+ * right shape when ELEVEN pages point at one target and the wrong shape when
+ * one does. Edwin thinned the ring on 5 December and asked for exact match on
+ * what is left; see homeLinkCount() and homeExactAnchor() above.
+ *
+ * IF THE RATIO IS EVER RAISED AGAIN, this is what to come back to — a site
+ * with eight or ten links home wants a mix, not eight copies of its own name.
  *
  * Planned as a SET rather than per page, for the same reason a blog campaign
  * is: choosing a bucket independently for each page is how a six-page site
@@ -206,27 +303,48 @@ async function buildRankFastInterlinksMap(pages, locationPages = [], globalValue
   // Nothing but home links out of contact, so it is excluded from the walk.
   const walkable = order.slice(0, n - 1);
 
-  // Every ring node links home, and so does contact — so the number of links
-  // pointing at './' is the walk plus one. Planned as a single set, up front,
-  // because the mix describes the WHOLE set and cannot be decided one page at
-  // a time. Contact takes the last slot.
-  const homeAnchors = planHomeAnchors(walkable.length + 1, globalValues);
+  // WHICH PAGES LINK HOME — 5 December. It used to be all of them.
+  //
+  // CONTACT ALWAYS TAKES ONE, and it is counted as one of the two rather than
+  // granted on top: Edwin, asked directly, *"the contact page link is one of
+  // the 2 links"*. It is also the page that would otherwise be left with no
+  // outbound links at all, because nothing follows it in the ring.
+  //
+  // THE REST COME OFF THE FRONT, in ring order — *"in a 11 pages site the
+  // contact page will backlink and the first service page will link back"*.
+  // Service pages come first in `order`, so slicing the front takes them
+  // before any location page, which is the order he named.
+  const extras = Math.max(0, homeLinkCount(n) - 1);
+  const linksHome = new Set(walkable.slice(0, extras));
+
+  // ONE PHRASE, USED BY ALL OF THEM. Exact match, per the same conversation.
+  // Built once because it does not vary — the planned mix it replaced had to
+  // be computed as a set, and this does not.
+  const homeAnchor = homeExactAnchor(globalValues);
 
   walkable.forEach((curr, i) => {
     const links = [];
 
-    // 1. Home. The phrase comes from the plan; the href never varies.
+    // 1. Home — only on the pages that were chosen above.
+    //
+    // A PAGE THAT IS NOT CHOSEN SIMPLY HAS ONE FEWER LINK. It keeps its two
+    // forward ring links, so it still passes authority along the circle; it
+    // just stops pointing at the money page. Replacing the dropped link with
+    // a third forward link would quietly change the ring's shape, which is
+    // not what was asked for.
     //
     // `anchorType` is carried through so injectPagesInterlinks can pick a
     // sentence that reads correctly around this KIND of phrase — "Learn more
     // about our company X" is right for the business name and wrong for
     // "see everything we do". It is metadata for the injector, not markup.
-    links.push({
-      slug: 'index',
-      href: HOME_HREF,
-      anchor: homeAnchors[i].phrase,
-      anchorType: homeAnchors[i].type,
-    });
+    if (linksHome.has(curr)) {
+      links.push({
+        slug: 'index',
+        href: HOME_HREF,
+        anchor: homeAnchor,
+        anchorType: 'exact',
+      });
+    }
 
     // 2. The next two in the ring, wrapping.
     //
@@ -250,15 +368,14 @@ async function buildRankFastInterlinksMap(pages, locationPages = [], globalValue
     interlinkMap[curr] = links;
   });
 
-  // Contact: home and nothing else. It takes the last slot of the plan, so it
-  // is part of the mix rather than the exception it used to be — it was the
-  // one page hard-coded to the naked URL regardless of site size.
-  const last = homeAnchors[homeAnchors.length - 1];
+  // Contact: home and nothing else, and now it is the page that ALWAYS has
+  // one. On a site of ten nodes or fewer it is the only link home anywhere in
+  // the copy.
   interlinkMap['contact'] = [{
     slug: 'index',
     href: HOME_HREF,
-    anchor: last.phrase,
-    anchorType: last.type,
+    anchor: homeAnchor,
+    anchorType: 'exact',
   }];
 
   return { interlinkMap };
@@ -269,6 +386,8 @@ module.exports = {
   interlinkSlugs,
   businessNameAnchorCount,
   planHomeAnchors,
+  homeLinkCount,
+  homeExactAnchor,
   homeUrl,
   HOME_HREF,
 };

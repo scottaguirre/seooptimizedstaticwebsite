@@ -171,6 +171,21 @@ ${appHeaderScripts()}
      * site to see, and the batch's report — which of them went live, and
      * why the others did not — belongs beside the websites it is about. */
     sitebatch: { title: 'Building your websites', done: 'Your websites are ready', cta: 'My websites', href: '/cloudflare-sites' },
+    /* LEAD SCOUT — 6 December. NOTHING IS BEING BUILT, which is the whole
+     * reason this row exists: the COPY table falls back to `site` for a
+     * kind it does not know, so a search for local businesses would have
+     * announced itself as "Building your website" and finished by offering
+     * to show it.
+     *
+     * DEFENSIVE, LIKE THE blog ROW ABOVE IT. A scout job is watched on
+     * /lead-scout/:id, which polls the LeadRun and prints the progress the
+     * job narrates — this page is reached only by somebody who kept a job
+     * URL. It still has to say something true when they do.
+     *
+     * THE FINISH LINK CANNOT NAME THE RUN, because this page is given a
+     * job and the run id is in the payload rather than the path. The list
+     * screen is one click from it and names every run. */
+    leadscout: { title: 'Searching for leads', done: 'Your search is done', cta: 'See the leads', href: '/lead-scout' },
   };
   const copy = COPY[kind] || COPY.site;
 

@@ -49,14 +49,21 @@ const router = express.Router();
 /**
  * The design list this door hands out, in order.
  *
- * 'cloudflaresites', WHICH IS ALL SEVEN. /local-automation offers Designs
- * 4-8 and /github-sites offers 1-3; the Cloudflare websites door offers the
- * lot, and this is that door with a file instead of a form.
+ * 'cloudflaresites', WHICH IS ALL OF THEM — twenty, as of the structures
+ * added through November. /local-automation offers three; the Cloudflare
+ * websites door offers the lot, and this is that door with a file instead
+ * of a form.
  *
- * A BATCH OF SEVEN WANTS SEVEN DIFFERENT ONES — that is the whole of why
- * row N takes layout N. Handing out a list of five would silently cap the
- * batch at five, with the sixth row refused for a reason that reads like a
- * bug.
+ * A BATCH OF THIRTEEN WANTS THIRTEEN DIFFERENT ONES — that is the whole of
+ * why row N takes layout N. Handing out a list of five would silently cap
+ * the batch at five, with the sixth row refused for a reason that reads
+ * like a bug.
+ *
+ * THE LAYOUT LIST IS NO LONGER THE BINDING CONSTRAINT, and that is new. It
+ * was, when there were seven; at twenty it is the DOMAIN POOL that decides
+ * how big a batch can be. Nothing here changes — the capacity line takes
+ * the shortest of the four — but a reader who remembers the old arithmetic
+ * should know the answer moved.
  */
 const DESIGN_MODE = 'cloudflaresites';
 
@@ -65,50 +72,56 @@ const DESIGN_MODE = 'cloudflaresites';
  * ---------------------------------------------------------------------- */
 
 /**
- * The batch screens, which are one screen mounted twice.
+ * The batch screen. One door, and it used to be two.
  *
- * EDWIN ASKED FOR A SECOND BUTTON — 20 November: *"another button on the
- * sidebar that says Build 13 local websites… the same csv uploading
- * capability as the one with the 7 sites but each site will be of a
- * different trade but all in the same city."*
+ * TWO DOORS, 20 NOVEMBER TO 4 DECEMBER. Edwin asked for a second button —
+ * *"another button on the sidebar that says Build 13 local websites… the
+ * same csv uploading capability as the one with the 7 sites but each site
+ * will be of a different trade but all in the same city."* He was offered
+ * one screen that takes either file and chose two: *"separate buttons"*.
  *
- * AND THE CSV ALREADY DOES BOTH. `trade` and `city` are COLUMNS — his seven
+ * AND THE CSV ALWAYS DID BOTH. `trade` and `city` are COLUMNS — his seven
  * were all air-conditioning because that is how he filled the file in, not
  * because the format required it. So "thirteen trades, one city" and "seven
- * businesses, seven towns" are the same parser reading two files.
+ * businesses, seven towns" were the same parser reading two files, and the
+ * two doors differed by a number and a name.
  *
- *     THE DIFFERENCE BETWEEN THE TWO DOORS IS A NUMBER AND A NAME.
- *     EVERYTHING ELSE IS THE SAME CODE, MOUNTED TWICE.
+ * ONE DOOR AGAIN ON 4 DECEMBER, at his request: *"is there a way to replace
+ * the 2 options we have now… to just have one option… that does the same
+ * thing? … it will allow the user upload a csv with maximum 7 sites of the
+ * same category and 13 of other categories or even different cities?"*
  *
- * WHY A TABLE AND NOT A SECOND FILE. A copied route is two parsers, two
- * templates, two preview endpoints and two test suites, agreeing right up
- * until somebody fixes one of them — which is the shape of every bug this
- * codebase has written a comment about. The screens must not be able to
- * drift, so there is only one of them.
+ * The answer was that it already allowed exactly that. Nothing in the
+ * parser changed; one entry came out of this table.
  *
- * `sites` IS A REAL CAP, NOT A LABEL. The seven-site door refuses an eighth
- * row rather than quietly building it, because a door that says seven and
- * builds nine is lying to somebody about what their credits are for.
+ * WHY THIS IS STILL A TABLE AND NOT A PLAIN OBJECT. Every path on the
+ * screen — the template link, the preview endpoint, the form action — is
+ * DERIVED from `door.path`, and that is what made two mounts safe. Folding
+ * it into literals would quietly turn this into a screen that CANNOT be
+ * mounted twice, which is a different decision from "there is one door
+ * today".
+ *
+ * `sites` IS A REAL CAP, NOT A LABEL. The door refuses a fourteenth row
+ * rather than quietly building it, because a door that says thirteen and
+ * builds twenty is lying to somebody about what their credits are for.
+ *
+ * THIRTEEN, NOT THE TWENTY HE ASKED ABOUT FIRST. The capacity this screen
+ * prints is the SHORTEST of four things — the domain pool, the layout list,
+ * csvBatch's MAX_ROWS and this cap — and the pool holds thirteen. He was
+ * offered letting one batch put two sites on one domain and said no: one
+ * domain per site. So a cap of twenty would have displayed as thirteen,
+ * under a button promising twenty.
  */
 const DOORS = [
   {
-    key: 'seven',
+    key: 'batch',
     path: '/batch-sites',
-    sites: 7,
-    title: 'Build a batch of websites',
-    lead: 'One row per website. Everything else is the same for all of them: '
-      + 'open 24 hours, a drawn logo, one city each and no service areas.',
-    file: 'website-batch-template.csv',
-  },
-  {
-    key: 'thirteen',
-    path: '/batch-13-sites',
     sites: 13,
-    title: 'Build 13 local websites',
-    lead: 'One row per website — a different trade on each row, and the town '
-      + 'repeated down the city column. Everything else is the same for all '
-      + 'of them: open 24 hours, a drawn logo and no service areas.',
-    file: 'website-batch-13-template.csv',
+    title: 'Build a batch of websites',
+    lead: 'One row per website, up to thirteen — any mix of trades and '
+      + 'towns, one domain each. Everything else is the same for all of '
+      + 'them: open 24 hours, a drawn logo and no service areas.',
+    file: 'website-batch-template.csv',
   },
 ];
 

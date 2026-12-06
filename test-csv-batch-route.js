@@ -444,58 +444,92 @@ await atest('AND THE SCREEN LINKS TO IT', async () => {
     'the seven-site screen does not offer its template');
 });
 
-await atest('AND EACH DOOR OFFERS ITS OWN TEMPLATE, NOT THE OTHER ONE\'S', async () => {
-  /* ⚠ THE FAILURE THE REWRITE ABOVE EXISTS TO CATCH. One screen mounted
-   * twice means every path on the page has to come from the door it is
-   * being rendered for. A single forgotten literal sends somebody on the
-   * thirteen-site screen to the seven-site template, and the file they get
-   * back is identical — so nothing looks wrong until the eighth row is
-   * refused. */
-  const out = await hit('/batch-13-sites');
-
-  assert.match(out.body, /href="\/batch-13-sites\/template\.csv" download/,
-    'the thirteen-site screen does not offer its own template');
-  assert.ok(!out.body.includes('/batch-sites/template.csv'),
-    'the thirteen-site screen links to the seven-site template');
-});
-
-await atest('AND EACH DOOR POSTS TO ITS OWN PREVIEW', async () => {
-  /* The same hazard, on the endpoint that applies the cap. A thirteen-site
-   * screen posting to the seven-site preview would refuse rows 8 to 13 on
-   * a door whose whole name is thirteen. */
-  const seven = await hit('/batch-sites');
-  const thirteen = await hit('/batch-13-sites');
-
-  assert.match(seven.body, /fetch\('\/api\/batch-sites\/preview'/);
-  assert.match(thirteen.body, /fetch\('\/api\/batch-13-sites\/preview'/);
-  assert.ok(!thirteen.body.includes("fetch('/api/batch-sites/preview'"),
-    'the thirteen-site screen checks its file against the seven-site door');
-});
-
-await atest('AND A DOOR BUILDS THE NUMBER IT IS NAMED FOR', async () => {
-  /* ⚠ A DOOR THAT SAYS SEVEN AND BUILDS NINE IS LYING TO SOMEBODY ABOUT
-   * WHAT THEIR CREDITS ARE FOR. The cap is the one real behavioural
-   * difference between the two screens, so it is asserted on the preview
-   * rather than on the page copy. */
+await atest('THERE IS ONE DOOR, AND THAT IS A DECISION, NOT AN ACCIDENT', () => {
+  /* TWO DOORS, 20 NOVEMBER TO 4 DECEMBER. Edwin asked for a second button
+   * — "Build 13 Local Websites" at /batch-13-sites — having been offered
+   * one screen that takes either file. On 4 December he asked for the
+   * merge: *"is there a way to replace the 2 options we have now… to just
+   * have one option that does the same thing?"*
+   *
+   * The CSV always carried a trade and a city per row, so the two doors
+   * only ever differed by a label and a cap. Nothing in the parser changed.
+   *
+   * ASSERTED, BECAUSE A SECOND DOOR IS ONE TABLE ENTRY AWAY. Somebody
+   * adding one back should have to come here and say so, the same way the
+   * sidebar map in test-app-header.js makes them say so. */
   const route = require('./routes/csvBatchRoute');
-  const seven = route.DOORS.find(d => '/batch-sites' === d.path);
-  const thirteen = route.DOORS.find(d => '/batch-13-sites' === d.path);
 
-  assert.ok(seven && thirteen, 'one of the two doors is missing');
-  assert.strictEqual(seven.sites, 7);
-  assert.strictEqual(thirteen.sites, 13);
+  assert.strictEqual(route.DOORS.length, 1,
+    'the batch screen is mounted more than once again');
+  assert.strictEqual(route.DOORS[0].path, '/batch-sites');
+});
 
-  /* AND THE PARSER HONOURS IT. Eight rows through the seven-site door is
-   * the case that costs 800 credits if this is wrong. */
+await atest('AND THE OLD THIRTEEN-SITE DOOR IS GONE, NOT HIDDEN', async () => {
+  /* UNLIKE THE GITHUB ROWS, which were taken off the sidebar on 28 November
+   * with their routes left answering. A second mount of the same screen has
+   * nothing to keep working for — there is no bookmarked state behind it
+   * and no in-flight job that names it.
+   *
+   * `hit()` REJECTS WHEN NOTHING HANDLES A URL, which is how this suite
+   * says 404 without starting a server. */
+  await assert.rejects(() => hit('/batch-13-sites'),
+    /nothing handled/,
+    'the second batch door still answers');
+
+  await assert.rejects(() => hit('/batch-13-sites/template.csv'),
+    /nothing handled/,
+    'the second door still hands out a template');
+});
+
+await atest('AND EVERY PATH ON THE SCREEN IS DERIVED FROM THE DOOR', async () => {
+  /* ⚠ THE FAILURE THE DOORS TABLE EXISTS TO PREVENT, and it outlives the
+   * second door. The template link, the preview endpoint and the form all
+   * have to be built from `door.path` rather than typed — that is what made
+   * two mounts safe, and it is what makes a third one safe if a door is
+   * ever wanted again.
+   *
+   * BUILT FROM THE TABLE HERE TOO, not from a literal in this test. A test
+   * that hard-codes `/batch-sites` would pass against a route that
+   * hard-codes it as well, which is the arrangement being guarded against. */
+  const route = require('./routes/csvBatchRoute');
+  const door = route.DOORS[0];
+
+  const out = await hit(door.path);
+
+  assert.ok(out.body.includes(`href="${door.path}/template.csv" download`),
+    'the screen does not offer the template at its own door\'s path');
+
+  assert.ok(out.body.includes(`fetch('/api${door.path}/preview'`),
+    'the screen checks its file against some other path');
+});
+
+await atest('AND THE DOOR BUILDS THE NUMBER IT IS NAMED FOR', async () => {
+  /* ⚠ A DOOR THAT SAYS THIRTEEN AND BUILDS TWENTY IS LYING TO SOMEBODY
+   * ABOUT WHAT THEIR CREDITS ARE FOR. The cap is the one thing on this
+   * screen with a price attached, so it is asserted on the preview rather
+   * than on the page copy.
+   *
+   * THIRTEEN, NOT TWENTY. Edwin asked on 4 December whether the merged door
+   * could take twenty. It can hold whatever `sites` says, but the screen
+   * prints the SHORTEST of four numbers — the domain pool, the layout list,
+   * MAX_ROWS and this — and the pool holds thirteen. He chose to name the
+   * door after the number it can actually deliver. */
+  const route = require('./routes/csvBatchRoute');
+  const [door] = route.DOORS;
+
+  assert.strictEqual(door.sites, 13, 'the door no longer caps at thirteen');
+
+  /* AND THE PARSER HONOURS IT. A fourteenth row is the case that costs 100
+   * credits of somebody else's money if this is wrong. */
   const { expand, MAX_ROWS } = require('./utils/localOptions/csvBatch');
   const line = 'plumbing,"Austin, TX",78701,Business NAME,1 Main St,(512) 555-0100,a@b.com';
   const file = (n) => Array.from({ length: n },
     (_, i) => line.replace('NAME', String(i))).join('\n');
 
-  const over = expand({ csv: file(8), domains: [], designs: [], limit: seven.sites });
+  const over = expand({ csv: file(14), domains: [], designs: [], limit: door.sites });
 
-  assert.match(over.errors[0].reason, /up to 7 websites/,
-    'the seven-site door accepted an eighth row');
+  assert.match(over.errors[0].reason, /up to 13 websites/,
+    'the door accepted a fourteenth row');
 
   /* AND A DOOR MAY ONLY EVER BE STRICTER THAN THE ROUTE. A cap a caller
    * can RAISE is not a cap — it is a suggestion a hand-crafted POST can
@@ -509,35 +543,31 @@ await atest('AND A DOOR BUILDS THE NUMBER IT IS NAMED FOR', async () => {
 await atest('AND THE ROUTE ACTUALLY PASSES ITS CAP TO THE PARSER', async () => {
   /* ⚠ THE MUTANT THAT SURVIVED EVERYTHING ABOVE. `limit: door.sites` was
    * changed to `limit: undefined` and all 22 tests still passed, because
-   * the cap was only ever asserted by calling expand() directly.
-   *
-   * Eight rows through the SEVEN-site door is the case that costs 800
-   * credits if the number on the button is decoration. */
+   * the cap was only ever asserted by calling expand() directly. */
   const line = 'plumbing,"Austin, TX",78701,Business NAME,1 Main St,(512) 555-0100,a@b.com';
   const file = (n) => Array.from({ length: n },
     (_, i) => line.replace('NAME', String(i))).join('\n');
 
-  const seven = await post('/api/batch-sites/preview', { csv: file(8) });
+  const over = await post('/api/batch-sites/preview', { csv: file(14) });
 
-  assert.strictEqual(seven.body.rows.length, 0, 'the seven-site door built an eighth site');
-  assert.match(seven.body.errors[0].reason, /up to 7 websites/,
-    'the seven-site door did not refuse an eighth row');
+  assert.strictEqual(over.body.rows.length, 0, 'the door built a fourteenth site');
+  assert.match(over.body.errors[0].reason, /up to 13 websites/,
+    'the door did not refuse a fourteenth row');
 
-  /* AND THE OTHER DOOR DOES NOT REFUSE THEM FOR THAT REASON, which is the
-   * half that proves the cap is per-door rather than one number applied
-   * everywhere.
+  /* AND EIGHT ROWS ARE NOT REFUSED FOR BEING TOO MANY, which is the half
+   * that proves the cap moved rather than the message changing. Eight was
+   * one over the old seven-site door's limit and is well inside this one.
    *
-   * IT STILL REFUSES THE EIGHTH ROW TODAY, and the reason is the whole
-   * point of the thirteen layouts: there are seven, and row N takes layout
-   * N. So the assertion is about WHICH refusal arrives, not whether one
-   * does — and it will keep passing, unchanged, on the day the thirteenth
-   * layout lands and the refusal disappears. */
-  const thirteen = await post('/api/batch-13-sites/preview', { csv: file(8) });
+   * IT IS STILL REFUSED TODAY, and the reason is the stub pool above: it
+   * holds seven domains, and row N takes domain N. So the assertion is
+   * about WHICH refusal arrives, not whether one does — and it keeps
+   * passing, unchanged, if the stub pool ever grows. */
+  const eight = await post('/api/batch-sites/preview', { csv: file(8) });
 
-  const why = (thirteen.body.errors || []).map(e => e.reason).join(' ');
+  const why = (eight.body.errors || []).map(e => e.reason).join(' ');
 
   assert.ok(!/up to \d+ websites/.test(why),
-    `the thirteen-site door refused an eighth row for being too many: ${why}`);
+    `an eighth row was refused for being too many: ${why}`);
   assert.ok(!why || /no (domain|layout) left/.test(why),
     `the eighth row was refused for something unexpected: ${why}`);
 });

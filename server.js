@@ -65,6 +65,7 @@ const staticBlogsRoute = require('./routes/staticBlogsRoute');
  * dont want to replace what we have with the blog cloudflares either." */
 const cloudflareSitesRoute = require('./routes/cloudflareSitesRoute');
 const csvBatchRoute = require('./routes/csvBatchRoute');
+const leadScoutRoute = require('./routes/leadScoutRoute');
 
 // Every post ever published, across every site, with the page it links to —
 // and a CSV of it. Read-only, and built from the campaign records rather than
@@ -478,6 +479,7 @@ app.use('/', requireAuth, staticBlogsRoute);  // /static-blogs — Cloudflare bl
 app.use('/', requireAuth, csvBatchRoute);     // /batch-sites — a CSV of businesses -> one batch job
 app.use('/', requireAuth, cloudflareSitesRoute); // /cloudflare-sites — generated websites on a Cloudflare subdomain
 app.use('/', requireAuth, require('./routes/editSiteRoute')); // /edit-site — change the current build's words
+app.use('/', requireAuth, leadScoutRoute);    // /lead-scout — find businesses whose websites look dated
 app.use('/', requireAuth, blogReportRoute);   // /blog-report(.csv) — every post, every site
 app.use('/', requireAuth, pluginDownloadRoute); // /plugin/download — the WP plugin
 
@@ -587,6 +589,16 @@ jobRunner.registerGenerator('siteedit', require('./utils/editSiteJob').rebuildFo
  * hundred lines of decisions that function makes. See
  * utils/batchGenerator.js. */
 jobRunner.registerGenerator('sitebatch', require('./utils/batchGenerator').generateForBatch);
+
+/* One Lead Scout search: a city and a trade in, a LeadRun and its Leads out.
+ *
+ * NOT IN DIST_KINDS, unlike every kind above it. This one owns no build
+ * folder — it writes screenshots into leads/<runId>/ and rows into Mongo —
+ * so it may run alongside a site build without either wiping the other.
+ *
+ * It needs a browser. The VPS got one on 6 December; without it the run
+ * still completes and says, loudly, that nothing could be graded. */
+jobRunner.registerGenerator('leadscout', require('./utils/leadScout/scoutJob').scoutForJob);
 
 // Wakes each customer's WordPress when a post is due. The schedule lives here
 // rather than in WP-Cron because WP-Cron fires on a visit, and a brand new

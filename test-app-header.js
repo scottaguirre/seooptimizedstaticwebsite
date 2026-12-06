@@ -631,25 +631,55 @@ test('THE COLUMN IS GROUPED, AND EVERY ROW IS UNDER A HEADING', () => {
    * NO MANAGE ROW, for the reason Local Automation has none: these are
    * Cloudflare sites and they are listed in My Cloudflare Websites with
    * the rest. One list, one place to look. */
-  /* AND A SIXTH WEBSITES ROW ON 20 NOVEMBER — Build 13 Local Websites, the
-   * second batch door. Edwin was offered ONE screen that takes either file,
-   * since the CSV already carries a trade and a city per row, and chose
-   * *"separate buttons"*.
+  /* A SIXTH WEBSITES ROW ARRIVED ON 20 NOVEMBER AND LEFT ON 4 DECEMBER —
+   * Build 13 Local Websites, the second batch door.
    *
-   * IT SITS BESIDE ITS SIBLING RATHER THAN AT THE END OF THE GROUP, which
-   * is a departure from "the newest goes last" and is written down rather
-   * than done quietly. The two batch rows are one job at two sizes; a
-   * build row wedged between them would read as three unrelated doors.
-   * The ordering note above is about where a NEW KIND of row goes — it was
-   * never a rule about splitting a pair. */
+   * Edwin was offered ONE screen that takes either file, since the CSV
+   * already carries a trade and a city per row, and chose *"separate
+   * buttons"*. Two weeks later he asked for the merge: *"is there a way to
+   * replace the 2 options we have now… to just have one option that does
+   * the same thing?"*
+   *
+   * THE ROW AND ITS ROUTE BOTH WENT, unlike the GitHub pair below, which
+   * were hidden and still answer. A second mount of one screen has nothing
+   * to keep working for.
+   *
+   *     A MAP THAT QUIETLY ABSORBED A REMOVED ROW WOULD BE AS USELESS AS
+   *     ONE THAT ABSORBED A NEW ONE. Both directions get written down. */
   /* THE TWO GITHUB ROWS LEFT ON 28 NOVEMBER — Edwin: "I would like to use
    * those domains with cloudflare and not show the github option in the
    * sidebar." Hidden, not deleted: both routes still answer. */
+  /* CLOUDFLARE LOCAL AUTOMATION CAME OFF ON 4 DECEMBER — Edwin: "Remove
+   * the option from the sidebar (do not delete the actual code)." Hidden,
+   * like the GitHub pair: /local-automation still serves the wizard. */
+  /* A SECOND TOOLS ROW ON 6 DECEMBER — Lead Scout, the screen that takes a
+   * city and a business type and hands back local businesses whose
+   * websites look dated. Edwin, 5 December: *"a screen on threecomets that
+   * lets me enter the city, businesses type and return the ugly/outdated
+   * websites."*
+   *
+   * TOOLS AND NOT WEBSITES, and this map is where that decision is
+   * recorded rather than argued. Every row under Websites builds one; this
+   * finds the businesses that need one. The first draft filed it under
+   * Websites — because it is the start of the work that ends in a site —
+   * and the sidebar then rendered TWO "Tools" headings, one above Blogs
+   * and one below, with Keyword Research stranded under the second.
+   *
+   *     A GROUP IS NOT A FIELD ON A ROW, IT IS THE ROW'S POSITION IN
+   *     THE ARRAY. Naming a group a second time further down does not
+   *     rejoin the first one; it makes a second heading.
+   *
+   * ABOVE Keyword Research, so Blog Report stays the row immediately after
+   * it — asserted by order further down this file, and a request Edwin
+   * made on 23 October.
+   *
+   * NO MANAGE ROW. The runs are listed on the tool's own screen, which is
+   * also where the form is, so a second door to the same table would be a
+   * row that opens the page the row above it already opens. */
   assert.deepStrictEqual(map, {
-    'Websites': ['/', '/cloudflare-sites/new', '/local-automation',
-      '/batch-sites', '/batch-13-sites'],
+    'Websites': ['/', '/cloudflare-sites/new', '/batch-sites'],
     'Blogs':    ['/blog-sites', '/static-blogs'],
-    'Tools':    ['/keyword-research'],
+    'Tools':    ['/lead-scout', '/keyword-research'],
     'Manage':   ['/blog-report', '/cloudflare-sites', '/dashboard'],
   });
 });

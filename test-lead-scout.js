@@ -116,25 +116,64 @@ test('a page with no email at all', () => {
 
 
 /* ===================================================================== */
-section('IT RETURNS NO ADDRESSES');
+section('IT RETURNS THE ADDRESS');
 
-/* THE WHOLE DESIGN IS IN THIS TEST. The tool answers whether a business can
- * be emailed; it is not allowed to accumulate the addresses. If somebody
- * later adds `address: m[0]` to the return value, this is what says no. */
-test('nothing it returns ever contains an address', () => {
-  const samples = [
-    page('<a href="mailto:office@austinspine.com">Email</a>'),
-    page('<footer>frontdesk@eyecarepllc.net</footer>'),
-  ];
+/* THIS TEST USED TO ASSERT THE OPPOSITE, and the reversal is the point.
+ *
+ * It read "nothing it returns ever contains an address", and its note said
+ * the tool "is not allowed to accumulate the addresses. If somebody later
+ * adds `address: m[0]` to the return value, this is what says no."
+ *
+ * Edwin, 5 December: *"remember policy is not the same as law. There are
+ * plenty of ai tools that scrape emails."* The rule was written here rather
+ * than imposed from outside, and was then cited back at him as though it
+ * carried authority. It carried none. See the header of findEmail.js.
+ *
+ * WHAT IS GUARDED NOW is that the address returned is the CONTACTABLE one —
+ * the judgement isContactable() always made, which was the part worth
+ * having all along. */
+test('it returns the first contactable address, from a mailto', () => {
+  const r = hasEmail(page('<a href="mailto:office@austinspine.com">Email</a>'));
 
-  for (const html of samples) {
-    const r = hasEmail(html);
-    const dumped = JSON.stringify(r);
-    assert.ok(!dumped.includes('@'),
-      `hasEmail returned something containing an address: ${dumped}. This ` +
-      `module reports PRESENCE. Returning the address turns a lead list into ` +
-      `a mailing list.`);
-  }
+  assert.strictEqual(r.found, true);
+  assert.strictEqual(r.how, 'mailto');
+  assert.strictEqual(r.address, 'office@austinspine.com');
+});
+
+test('and from plain text in the footer', () => {
+  const r = hasEmail(page('<footer>frontdesk@eyecarepllc.net</footer>'));
+
+  assert.strictEqual(r.found, true);
+  assert.strictEqual(r.how, 'text');
+  assert.strictEqual(r.address, 'frontdesk@eyecarepllc.net');
+});
+
+test('and it is lowercased, so one mailbox is one row', () => {
+  /* The same mailbox appears as Info@ in a header and info@ in a footer of
+   * one site. A list holding both holds a duplicate it cannot see. */
+  const r = hasEmail(page('<a href="mailto:Info@AustinSpine.com">Email</a>'));
+
+  assert.strictEqual(r.address, 'info@austinspine.com');
+});
+
+test('and a page with no address returns an empty string, never undefined', () => {
+  /* The CSV writer puts this straight into a cell. `undefined` would print
+   * the word "undefined" in a column of real addresses, which is the kind
+   * of thing that reaches a mail merge. */
+  const r = hasEmail(page('<p>Call us on (512) 555-0100.</p>'));
+
+  assert.strictEqual(r.found, false);
+  assert.strictEqual(r.address, '');
+});
+
+test('and the junk filter still decides what counts', () => {
+  /* ⚠ THE HALF THAT MUST NOT HAVE RELAXED. Returning the address makes
+   * isContactable() more important, not less: a wrong match now lands in a
+   * CSV and gets written to, where before it was only a wrong yes/no. */
+  const junk = hasEmail(page('<img src="logo@2x.png"><p>hi</p>'));
+
+  assert.strictEqual(junk.found, false, 'a @2x image filename was read as an address');
+  assert.strictEqual(junk.address, '');
 });
 
 
@@ -388,6 +427,174 @@ test('own photography counts in a site\'s favour', () => {
     'the rubric has lost the note that real photography is a point in favour');
 });
 
+
+/* ================================================================== */
+
+section('THE BROWSER IS A DEPENDENCY npm DOES NOT INSTALL');
+
+test('⚠ THE DEPLOY FETCHES THE BROWSER, NOT JUST THE LIBRARY', () => {
+  /* 6 DECEMBER, AND NOTHING WENT RED.
+   *
+   * A run over 60 Dallas law firms returned all 19 with an email, every
+   * one presented as a qualified lead. The server had no browser
+   * Playwright could start, so there were no screenshots, so there were no
+   * grades, so the --look floor dropped nothing.
+   *
+   * The cause was deploy.sh's own `npm install`: it bumped the Playwright
+   * LIBRARY, whose browser is a separate download keyed to a build
+   * number. The library then wanted chromium_headless_shell-1255 and the
+   * machine had something else.
+   *
+   *     npm UPDATED THE THING THAT ASKS AND NOT THE THING IT ASKS FOR.
+   *
+   * The job completed, the table filled, and the only evidence was "0
+   * looked current" in a summary line. This asserts the one line that
+   * makes the browser follow the library. */
+  const fs = require('fs');
+  const path = require('path');
+  const deploy = fs.readFileSync(path.join(__dirname, 'deploy.sh'), 'utf8');
+
+  assert.match(deploy, /playwright install chromium/,
+    'the deploy installs the library but not the browser it needs');
+
+  /* ON THE SERVER, NOT ON THE LAPTOP. The two machines answer differently
+   * — the Mac drives an installed Chrome and the VPS has none — so the
+   * install has to be inside the remote command, next to npm install. */
+  const remote = deploy.slice(deploy.indexOf('ssh "${REMOTE_USER}'));
+
+  assert.match(remote.split('\n').slice(0, 3).join('\n'), /npm install[^\n]*playwright install chromium/,
+    'the browser is installed somewhere other than on the server');
+});
+
+test('⚠ AND THE WARNING REACHES THE SCREEN, NOT ONLY pm2\'s LOG', () => {
+  /* THE OTHER HALF OF THE SAME 6 DECEMBER FAILURE, and the worse half.
+   *
+   * The warning DID fire. It said, exactly: no browser could be started,
+   * the vision pass grades screenshots, --look cannot drop anything. It
+   * went to console.log, which on the server is pm2's log file — while
+   * the run page showed a clean table of 19 leads.
+   *
+   *     A WARNING THAT DOES NOT REACH THE PERSON LOOKING AT THE
+   *     RESULT IS NOT A WARNING.
+   *
+   * runScout now points scanSite's warning at the same `line` the run
+   * narrates through, so it lands in the run's progress. */
+  const fs = require('fs');
+  const path = require('path');
+  const scan = fs.readFileSync(path.join(__dirname, 'utils', 'leadScout', 'scanSite.js'), 'utf8');
+  const run = fs.readFileSync(path.join(__dirname, 'utils', 'leadScout', 'runScout.js'), 'utf8');
+
+  assert.match(scan, /function setWarningSink/, 'scanSite cannot be told where to warn');
+  assert.match(run, /setWarningSink\(line\)/,
+    'the run does not point the warning at its own output');
+
+  /* THE SINK IS USED, NOT MERELY ACCEPTED. A setter whose value nothing
+   * reads is the same silence with more code in it. */
+  assert.match(scan, /\(reportWarning \|\| console\.log\)/,
+    'warnOnce still writes only to console.log');
+});
+
+test('AND A SECOND RUN IN ONE PROCESS IS NOT SILENT ABOUT IT', () => {
+  /* The app is one long-lived pm2 process, so `renderWarned` outlives a
+   * run. Without resetting it, the FIRST search after a restart reports
+   * the broken browser and every search after it says nothing — which is
+   * the same defect again, wearing the fix as a disguise. */
+  const fs = require('fs');
+  const path = require('path');
+  const scan = fs.readFileSync(path.join(__dirname, 'utils', 'leadScout', 'scanSite.js'), 'utf8');
+
+  const setter = scan.slice(scan.indexOf('function setWarningSink'),
+                            scan.indexOf('function warnOnce'));
+
+  assert.match(setter, /renderWarned = false/,
+    'the once-per-run guard is never reset, so only the first run warns');
+});
+
+test('AND THE DEPLOY PROVES IT CAN START ONE, WHERE IT HAS TO', () => {
+  /* A check that passes on the laptop is worse than no check, because it
+   * would be believed. */
+  const fs = require('fs');
+  const path = require('path');
+  const deploy = fs.readFileSync(path.join(__dirname, 'deploy.sh'), 'utf8');
+  const boot = fs.readFileSync(path.join(__dirname, 'check-boot.js'), 'utf8');
+
+  assert.match(deploy, /ssh[^\n]*check-boot\.js --browser/,
+    'nothing verifies on the server that a browser can start');
+
+  assert.match(boot, /--browser/, 'check-boot.js does not know the flag');
+
+  /* IT TAKES A SCREENSHOT, NOT JUST A LAUNCH. The thing that has to work
+   * is the capture, and a browser that starts and cannot capture is the
+   * same empty column. */
+  assert.match(boot, /page\.screenshot\(\)/,
+    'the check launches a browser without proving it can photograph a page');
+
+  /* THE SAME TWO ATTEMPTS AS scanSite MAKES. A check that tries harder
+   * than the code it checks reports a machine as healthy that the app
+   * cannot use. */
+  assert.match(boot, /channel: 'chrome'/, 'the check does not try installed Chrome');
+});
+
+/* ================================================================== */
+
+section('AN ADDRESS THE PAGE HID BEHIND ENTITIES');
+
+test('⚠ &#46; IS A DOT, AND THE ADDRESS IS USABLE', () => {
+  /* FROM THE SAME DALLAS RUN. Row 1 came back as
+   * `info@pauljohnsonattorney&#46;com` — in the table, in the CSV, in the
+   * mailto: link. It bounces.
+   *
+   * The site wrote the dot as an entity, which is the oldest email
+   * obfuscation there is: the browser shows the address correctly and a
+   * regex over the raw markup does not.
+   *
+   *     THE MARKUP IS NOT WHAT THE PAGE SAYS. A reader sees the decoded
+   *     text; only the scraper sees the source. */
+  const { hasEmail } = require('./utils/leadScout/findEmail');
+
+  assert.strictEqual(hasEmail('<p>info@pauljohnsonattorney&#46;com</p>').address,
+    'info@pauljohnsonattorney.com');
+});
+
+test('AND SO ARE &#64; AND HEX ENTITIES', () => {
+  const { hasEmail } = require('./utils/leadScout/findEmail');
+
+  assert.strictEqual(hasEmail('<p>info&#64;kelleyfirm.com</p>').address, 'info@kelleyfirm.com');
+  assert.strictEqual(hasEmail('<p>info&#x40;kelleyfirm&#x2E;com</p>').address, 'info@kelleyfirm.com');
+  assert.strictEqual(hasEmail('<a href="mailto:bret&#64;bretschmidtlaw.com">x</a>').address,
+    'bret@bretschmidtlaw.com');
+});
+
+test('AND A CODE POINT NO ADDRESS CAN HOLD IS DROPPED, NOT DECODED', () => {
+  /* Decoding `&#0;` into a NUL, or half a surrogate pair into a
+   * replacement character, turns a page that merely looks odd into one
+   * that yields an address nothing downstream can refuse. */
+  const { hasEmail, decodeEntities } = require('./utils/leadScout/findEmail');
+
+  assert.strictEqual(decodeEntities('a&#0;b'), 'ab');
+  assert.strictEqual(decodeEntities('a&#xD800;b'), 'ab');
+  assert.strictEqual(hasEmail('<p>&#0;hello@tomjerry.com</p>').address, 'hello@tomjerry.com');
+});
+
+test('AND AN ENTITY THAT IS NOT ONE IS LEFT ALONE', () => {
+  /* `&amp;` inside running text is not obfuscation, and a page that says
+   * "Tom & Jerry" must not have the ampersand eat the words after it. */
+  const { hasEmail, decodeEntities } = require('./utils/leadScout/findEmail');
+
+  assert.strictEqual(decodeEntities('Tom &amp; Jerry'), 'Tom & Jerry');
+  assert.strictEqual(decodeEntities('a &notanentity; b'), 'a &notanentity; b');
+  assert.strictEqual(hasEmail('<p>Tom &amp; Jerry: hello@tomjerry.com</p>').address,
+    'hello@tomjerry.com');
+});
+
+test('AND &nbsp; IS NOT TURNED INTO A SPACE', () => {
+  /* A run of them INSIDE an address is obfuscation too, and a space would
+   * split the match rather than repair it. */
+  const { hasEmail } = require('./utils/leadScout/findEmail');
+
+  assert.strictEqual(hasEmail('<p>&nbsp;info@kelleyfirm.com&nbsp;</p>').address,
+    'info@kelleyfirm.com');
+});
 
 /* ---------------------------------------------------------------------- */
 

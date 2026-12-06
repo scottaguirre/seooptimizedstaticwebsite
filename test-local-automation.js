@@ -242,17 +242,43 @@ test('AND THE CLOUDFLARE LAYOUTS NEVER REACH THE GITHUB DOOR', () => {
   }
 });
 
-test('THE SIDEBAR CARRIES IT, UNDER WEBSITES, BESIDE ITS PAIR', () => {
+test('THE SIDEBAR NO LONGER CARRIES IT, AND THE DOOR STILL OPENS', () => {
+  /* THE ROW CAME OFF ON 4 DECEMBER — Edwin: *"Remove the option from the
+   * sidebar (do not delete the actual code): Cloudflare Local Automation."*
+   *
+   * It used to sit under Websites beside the GitHub row, as its pair:
+   * eleven pages to GitHub Pages, eleven pages to Cloudflare. Both of those
+   * rows are now hidden and both routes still answer.
+   *
+   *     HIDDEN AND DELETED ARE DIFFERENT STATES, AND ONLY ONE OF THEM WAS
+   *     ASKED FOR. So this asserts both halves: no row, and a route that
+   *     still serves. A test that only checked the row is gone would pass
+   *     just as happily against a deleted feature.
+   *
+   * The serving half is proved properly further down, where the real route
+   * is rendered and its two meta tags are read. This is the cheap half, on
+   * the sidebar itself. */
   const html = appSidebar('/local-automation');
 
-  assert.ok(html.includes('href="/local-automation"'), 'there is no row');
-  assert.ok(html.includes(NAV_CF_LOCAL), 'the row has no label');
+  assert.ok(!html.includes('href="/local-automation"'),
+    'the Local Automation row is back in the sidebar');
 
-  /* IT IS THE PAIR OF THE GITHUB ROW, so it sits with it rather than at the
-   * end of the column. Asserted by order, because "it is in the sidebar"
-   * passes with it filed under Tools. */
-  assert.ok(html.indexOf(NAV_GH_SITES) < html.indexOf(NAV_CF_LOCAL),
-    'the Local Automation row comes before the GitHub one');
+  /* AND THE LABEL IS STILL THERE TO PUT BACK. utils/appHeader.js keeps the
+   * import and the restore line in a comment; a constant deleted with the
+   * row would make restoring it a rewrite. */
+  assert.strictEqual(typeof NAV_CF_LOCAL, 'string');
+  assert.ok(NAV_CF_LOCAL.length > 0);
+
+  /* AND THE GITHUB ROW IS STILL GONE TOO — 28 November. This used to assert
+   * the two rows' ORDER, which quietly stopped meaning anything the day the
+   * GitHub row was hidden: indexOf returned -1, and -1 is less than every
+   * real index, so the comparison passed for the wrong reason.
+   *
+   *     AN ORDERING TEST BETWEEN TWO THINGS PASSES VACUOUSLY WHEN ONE OF
+   *     THEM IS ABSENT. It had been green and worthless for a week. */
+  assert.ok(!html.includes('href="/github-sites"'),
+    'the GitHub row is back in the sidebar');
+  assert.ok(!html.includes(NAV_GH_SITES), 'the GitHub label is back in the sidebar');
 });
 
 test('and the row Edwin named is the row that renders', () => {
@@ -751,8 +777,15 @@ asyncTest('/local-automation SERVES THE WIZARD, LOCKED BOTH WAYS', async () => {
   assert.ok(/<meta name="site-target" content="cloudflare">/.test(html),
     'the page does not tell the wizard where the build is going');
 
-  assert.ok(/href="\/local-automation"[^>]*app-sidebar-link-active/.test(html),
-    'the Local Automation row is not marked as the current page');
+  /* THE SIDEBAR-HIGHLIGHT ASSERTION WENT ON 4 DECEMBER, with the row it was
+   * about. There is nothing in the column to light up any more, and the
+   * route's `row: '/local-automation'` argument is still asserted further
+   * up — so the wiring is covered, and this suite no longer requires a row
+   * Edwin asked to be taken away.
+   *
+   *     THIS HALF OF THE TEST IS THE HALF THAT MATTERS: the page still
+   *     serves, with both meta tags, from a door with no button. */
+  assert.strictEqual(status, 200);
 });
 
 asyncTest('AND IT OFFERS ITS OWN LAYOUTS, NOT THE GITHUB ONES', async () => {

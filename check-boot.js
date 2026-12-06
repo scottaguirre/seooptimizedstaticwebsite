@@ -45,6 +45,87 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
+/* ---- `--browser`: CAN THIS MACHINE ACTUALLY START ONE? -----------------
+ *
+ * A SECOND KIND OF "the engine turns over", added 6 December, and it earns
+ * its place in this file for the same reason the first one did: everything
+ * passed and the thing still did not work.
+ *
+ * Lead Scout grades how dated a site looks FROM A SCREENSHOT. On 6
+ * December the server had no browser Playwright could start, so there were
+ * no screenshots, so there were no grades, so the `--look` floor dropped
+ * nothing — and a run over 60 Dallas law firms returned all 19 with an
+ * email, every one of them presented as a qualified lead.
+ *
+ *     NOT ONE THING WENT RED. The run completed, the job succeeded, the
+ *     table filled, and the only evidence was "0 looked current" in a
+ *     summary line and an empty column.
+ *
+ * The cause was that `npm install` bumped the Playwright LIBRARY, whose
+ * browser is a separate download keyed to a build number. npm updated the
+ * thing that asks and not the thing it asks for.
+ *
+ * ⚠ SEPARATE FROM THE MODULE CHECK, AND NOT RUN WITH IT. The module check
+ * runs on the laptop before rsync; this has to run ON THE SERVER, because
+ * the two machines answer differently — the Mac drives an installed Chrome
+ * and the VPS has none. A browser check that passes on the laptop is worse
+ * than no check at all, because it would be believed.
+ *
+ * deploy.sh runs it over ssh after the install, and does NOT fail the
+ * deploy on it: by then the app is restarted and serving, and every other
+ * feature works without a browser. It is loud instead. */
+if (process.argv.includes('--browser')) {
+  (async () => {
+    let chromium;
+
+    try {
+      ({ chromium } = require('playwright'));
+    } catch (err) {
+      console.error(`\n  Playwright is not installed: ${err.message.split('\n')[0]}\n`);
+      process.exit(1);
+    }
+
+    /* THE SAME TWO ATTEMPTS, IN THE SAME ORDER, as scanSite.js makes. A
+     * check that tries harder than the code it is checking reports a
+     * machine as healthy that the app cannot use. */
+    const attempts = [
+      ['the installed Google Chrome', { channel: 'chrome' }],
+      ["Playwright's own Chromium", {}],
+    ];
+
+    const failures = [];
+
+    for (const [what, options] of attempts) {
+      try {
+        const browser = await chromium.launch(options);
+        const page = await browser.newPage();
+
+        /* A LAUNCH IS NOT A SCREENSHOT. The thing that has to work is the
+         * capture, so the check takes one — of nothing, but through the
+         * same path. */
+        await page.setContent('<h1>ok</h1>');
+        await page.screenshot();
+        await browser.close();
+
+        console.log(`  browser check: ${what} starts and screenshots`);
+        process.exit(0);
+      } catch (err) {
+        failures.push(`${what} — ${String(err.message).split('\n')[0]}`);
+      }
+    }
+
+    console.error('\n  NO BROWSER COULD BE STARTED.\n');
+    for (const line of failures) console.error(`      ${line}`);
+    console.error('\n  Lead Scout grades screenshots. Without one it grades nothing,');
+    console.error('  so its ugliness floor drops nothing and EVERY site it scans is');
+    console.error('  reported as a lead.\n');
+    console.error('  Fix with:  npx playwright install chromium\n');
+    process.exit(1);
+  })();
+
+  return;
+}
+
 /* The app's own code. `public/` is deliberately absent: those files run in a
  * browser and reference `document`, so requiring them in Node throws for a
  * reason that has nothing to do with the server. */

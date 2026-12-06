@@ -144,6 +144,9 @@ NODE_SUITES=( \
   test-nap-bar.js \
   test-placeholder-guard.js \
   test-lead-scout.js \
+  test-lead-scout-route.js \
+  test-lead-scout-logo.js \
+  test-lead-scout-job.js \
   test-job-uploads.js \
   test-ping-detail.js \
   test-job-requeue.js \
@@ -499,8 +502,50 @@ echo "Installing dependencies and restarting..."
 # They are misfiled rather than misused: the honest fix is to move the ones
 # runProductionBuild needs into "dependencies". Until that is done, install
 # everything.
+# ⚠ `npx playwright install chromium` IS NOT OPTIONAL, AND IT IS HERE
+# BECAUSE OF WHAT HAPPENED ON 6 DECEMBER.
+#
+# Lead Scout judges how dated a site looks from a SCREENSHOT. No browser
+# means no screenshot, which means no grade, which means the `--look` floor
+# drops nothing — and a run of 60 Dallas law firms came back with all 19
+# that had an email, reported as leads, with "0 looked current" in a
+# summary line nobody reads twice.
+#
+#     THE BROWSER IS A DEPENDENCY THAT npm DOES NOT INSTALL.
+#
+# `npm install` above had bumped the Playwright LIBRARY, and the library's
+# browser is a separate download keyed to a build number. The new library
+# wanted chromium_headless_shell-1255; the server had whatever was fetched
+# by hand weeks earlier. npm updated the thing that asks and not the thing
+# it asks for.
+#
+# So every deploy could silently orphan it again, and the symptom was never
+# an error — it was a lead list that quietly stopped filtering. This line
+# makes the browser follow the library. It is a no-op in seconds when the
+# build is already there.
 ssh "${REMOTE_USER}@${REMOTE_HOST}" \
-  "cd ${REMOTE_PATH} && npm install --legacy-peer-deps && pm2 restart ${PM2_APP} && pm2 save"
+  "cd ${REMOTE_PATH} && npm install --legacy-peer-deps && npx playwright install chromium && pm2 restart ${PM2_APP} && pm2 save"
+
+# AND THEN PROVE IT, ON THE MACHINE THAT HAS TO DO IT.
+#
+# The boot check above runs on this laptop, which says nothing about the
+# server: the Mac drives an installed Chrome and the VPS has none. A check
+# that passes here and fails there is worse than no check, because it is
+# believed.
+#
+# Non-fatal on purpose. The app is already restarted and serving by this
+# point, and every other feature works without a browser — failing the
+# deploy now would be reporting a healthy site as broken. It is LOUD
+# instead, which is the thing that was missing.
+echo
+echo "Checking the server can start a browser..."
+if ! ssh "${REMOTE_USER}@${REMOTE_HOST}" "cd ${REMOTE_PATH} && node check-boot.js --browser"; then
+  echo
+  echo "  ⚠ DEPLOYED, BUT LEAD SCOUT CANNOT GRADE ANYTHING."
+  echo "    Every site it scans will be reported as a lead, because the"
+  echo "    ugliness floor can only drop a site it has a screenshot of."
+  echo
+fi
 
 echo
 echo "Deployed. Check the log with:"

@@ -349,13 +349,92 @@ test('naked URLs are gone from every home link', async () => {
   }
 });
 
-test('contact is in the mix rather than an exception', async () => {
-  // It used to be hard-coded to the naked URL regardless of site size.
-  const links = await homeLinks(5, 2);
-  const contact = links.find(l => l.from === 'contact');
-  assert.ok(contact, 'contact has no home link');
-  assert.ok(['exact', 'semantic', 'descriptive'].includes(contact.anchorType),
-    `contact anchorType was ${contact.anchorType}`);
+test('contact always links home, whatever the site size', async () => {
+  // It used to be hard-coded to the naked URL regardless of site size, then
+  // took the last slot of the planned mix. Since 5 December it is the page
+  // that ALWAYS has a home link — on a site of ten nodes or fewer it is the
+  // only one anywhere in the copy, and it is also the page that would be left
+  // with no outbound links at all, since nothing follows it in the ring.
+  for (const [svc, loc] of [[1, 0], [5, 2], [9, 0], [10, 10], [15, 15]]) {
+    const links = await homeLinks(svc, loc);
+    const contact = links.find(l => l.from === 'contact');
+
+    assert.ok(contact, `contact has no home link on a ${svc}+${loc} site`);
+    assert.strictEqual(contact.anchorType, 'exact',
+      `contact anchorType was ${contact.anchorType}`);
+  }
+});
+
+test('the ratio is one more link per ten pages, starting at contact', async () => {
+  /* EDWIN, 5 DECEMBER, verbatim: *"10 pages and less only the contact page
+   * links back to the home page. 11-20 pages the contact + the first service
+   * page will link back to the home page. and then for 21-30 the second
+   * service page and repeat this pattern."*
+   *
+   * WHY IT CHANGED. Every node used to link home, so an eleven-page site put
+   * eleven body links on one target — on top of the two the navigation puts
+   * on every page anyway, the logo and the ABOUT US item.
+   *
+   * ASSERTED AT THE BAND EDGES, because an off-by-one in ceil(n / 10) is
+   * invisible in the middle of a band and wrong at both ends of it. The node
+   * count is services + locations + contact. */
+  const cases = [
+    [6, 0, ['contact']],                                          // 7
+    [9, 0, ['contact']],                                          // 10, top of the band
+    [6, 4, ['service-1', 'contact']],                             // 11, first of the next
+    [10, 9, ['service-1', 'contact']],                            // 20
+    [10, 10, ['service-1', 'service-2', 'contact']],              // 21
+    [15, 14, ['service-1', 'service-2', 'contact']],              // 30
+    [15, 15, ['service-1', 'service-2', 'service-3', 'contact']], // 31
+  ];
+
+  for (const [svc, loc, expected] of cases) {
+    const from = (await homeLinks(svc, loc)).map(l => l.from).sort();
+
+    assert.deepStrictEqual(from, [...expected].sort(),
+      `${svc} services + ${loc} locations (${svc + loc + 1} nodes) links home from `
+      + `${from.join(', ') || 'nowhere'}`);
+  }
+});
+
+test('and the extra links come off the front, services before locations', async () => {
+  /* *"the contact page will backlink and the first service page will link
+   * back"* — the front of the ring, not the middle and not spread evenly.
+   * Service pages come first in the ring order, so a slice off the front
+   * takes them before any location page. */
+  const from = (await homeLinks(2, 8)).map(l => l.from);
+
+  assert.ok(from.includes('service-1'), 'the first service page does not link home');
+  assert.ok(!from.some(f => f.startsWith('town-')),
+    `a location page took a home link before the services ran out: ${from.join(', ')}`);
+});
+
+test('and the pages that do not link home keep their forward links', async () => {
+  /* A DROPPED LINK IS NOT A DEAD PAGE. The ring is what passes authority
+   * around the site; only the link to the money page was thinned. A page that
+   * lost its home link and nothing else still points at the next two nodes.
+   *
+   * THE MUTATION THIS CATCHES is an early `return` or a `continue` that skips
+   * a page entirely once it is not in the chosen set — which would leave most
+   * of a twelve-page site linking nowhere at all, while every assertion about
+   * home links above still passed. */
+  const pages = Array.from({ length: 6 }, (_, i) => ({ filename: `service-${i + 1}.html` }));
+  const locations = Array.from({ length: 4 }, (_, i) => ({ slug: `town-${i + 1}` }));
+
+  const { interlinkMap } = await buildRankFastInterlinksMap(pages, locations, {
+    businessName: NAME,
+    location: LOCATION,
+    domain: 'emergencyplumberroundrock.com',
+  });
+
+  for (const [from, entries] of Object.entries(interlinkMap)) {
+    if ('index' === from || 'contact' === from) continue;
+
+    const forward = entries.filter(e => 'index' !== e.slug);
+
+    assert.ok(forward.length >= 2,
+      `${from} has ${forward.length} forward link(s), so the ring is broken there`);
+  }
 });
 
 test('every home link carries its anchorType through to the injector', async () => {
@@ -396,12 +475,40 @@ test('every home anchor actually belongs to the bucket it claims', async () => {
   }
 });
 
-test('a multi-page site does not link home the same way every time', async () => {
-  const anchors = (await homeLinks(8, 2)).map(l => l.anchor);
-  assert.ok(
-    new Set(anchors).size >= 4,
-    `only ${new Set(anchors).size} distinct anchors across ${anchors.length} links`
-  );
+test('every home link is the business name, verbatim', async () => {
+  /* THIS TEST USED TO REQUIRE THE OPPOSITE, and the swap is the whole change.
+   *
+   * It asserted *"a multi-page site does not link home the same way every
+   * time"* — at least four distinct anchors across the ring — because eleven
+   * links at one target with one phrase on all of them is a pattern. That was
+   * right when every page linked home.
+   *
+   * Edwin, 5 December: *"only 2 link back to the home page using the exact
+   * match anchor text"*. With one or two links there is no set left to vary:
+   * a two-link 40/40/20 is one of each and a rounding argument. The variety
+   * requirement moved to the NUMBER of links instead of their wording.
+   *
+   *     A SITE WITH TWO EXACT-MATCH LINKS HOME LOOKS LESS BUILT THAN ONE
+   *     WITH ELEVEN CAREFULLY VARIED ONES.
+   *
+   * planHomeAnchors() still implements the mix and is still asserted above —
+   * see the tests on allocation and clumping. This is about what the ring
+   * actually emits. */
+  const pool = poolFor();
+
+  for (const [svc, loc] of [[6, 4], [15, 15]]) {
+    for (const link of await homeLinks(svc, loc)) {
+      assert.strictEqual(link.anchorType, 'exact',
+        `${link.from} links home as ${link.anchorType}`);
+      assert.strictEqual(link.anchor, pool.exact[0],
+        `${link.from} says "${link.anchor}" rather than the business name`);
+    }
+  }
+
+  /* AND THE PHRASE IS THE POOL'S, NOT A SECOND COPY OF THE NAME. The exact
+   * bucket is defined in homeAnchorPool.js as the name and nothing else, and
+   * the ring reads it from there so one definition serves both. */
+  assert.deepStrictEqual(pool.exact, [NAME]);
 });
 
 test('a site with no business name still builds', async () => {

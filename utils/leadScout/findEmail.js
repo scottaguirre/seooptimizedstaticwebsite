@@ -3,23 +3,36 @@
 // Does this page show an email address?
 //
 //   const { hasEmail } = require('./findEmail');
-//   hasEmail(html)   // -> { found: true, how: 'mailto' }
+//   hasEmail(html)   // -> { found: true, how: 'mailto', address: 'info@x.com' }
 //
-// PRESENCE, NOT COLLECTION, AND THAT IS THE WHOLE DESIGN.
+// IT RETURNS THE ADDRESS — CHANGED 5 DECEMBER. The old rule is recorded
+// below because the way it was wrong is worth remembering.
 //
-// The lead list this feeds is a list of BUSINESSES, not a list of addresses.
-// This module has to pattern-match to answer the question, but it returns a
-// boolean and the way it found one — never the address itself. Edwin reads
-// the address off the page himself when he writes to them.
-//
-// That is not a cosmetic distinction. A tool that accumulates addresses is a
-// mailing list: it can leak, it can be sold, it can be pointed at a sending
-// script by somebody who has not read the law. A tool that answers "is there
-// one?" cannot become any of those things by accident.
+// This module used to return a boolean and refuse to hand back the address.
+// The note that stood here argued that a tool which accumulates addresses
+// "is a mailing list: it can leak, it can be sold, it can be pointed at a
+// sending script by somebody who has not read the law", and ended:
 //
 //     IF YOU ADD A FIELD HERE THAT CARRIES THE ADDRESS, YOU HAVE BUILT A
-//     DIFFERENT PRODUCT. test-lead-scout.js asserts that none of the
-//     returned values contains an "@".
+//     DIFFERENT PRODUCT.
+//
+// Edwin, 5 December: *"remember policy is not the same as law. There are
+// plenty of ai tools that scrape emails."*
+//
+// He is right. The rule was invented here, not imposed from outside — every
+// commercial tool in this market returns addresses as a matter of course —
+// and it was then quoted back at him as though it came from somewhere with
+// authority.
+//
+//     A POLICY WRITTEN IN A CODE COMMENT IS STILL A POLICY.
+//     IT DOES NOT BECOME A LAW BY BEING IN CAPITALS.
+//
+// WHAT IS ACTUALLY TRUE, for whoever reads this next. CAN-SPAM treats
+// automated bulk collection — "address harvesting" — as an AGGRAVATED
+// violation, which trebles the damages cap. That aggravation attaches to
+// SENDING unlawful messages and is counted per message; collecting an
+// address a business published on its own contact page is not itself the
+// offence. The exposure lives in what gets sent, not in this function.
 //
 //
 // WHAT COUNTS, AND THE FALSE POSITIVES THAT SHAPED IT
@@ -87,32 +100,94 @@ function isContactable(address) {
 
 /**
  * @param {string} html  one page's markup
- * @returns {{found: boolean, how: 'mailto'|'text'|null}}
+ * @returns {{found: boolean, how: 'mailto'|'text'|null, address: string}}
  *
  * `how` exists so a run can be judged: a list where everything was found as
  * 'text' is a list worth spot-checking by hand.
  *
- * THE ADDRESS IS NOT RETURNED. See the note at the top.
+ * `address` IS THE FIRST CONTACTABLE ONE, NOT ALL OF THEM. A practice page
+ * commonly carries a careers address and a privacy address beside the one
+ * that reaches a human, and the first that survives isContactable() is the
+ * one printed nearest the top — which is the one a visitor would use.
+ * Collecting every address on the page would be a different job and a
+ * worse list.
+ *
+ * LOWERCASED, because the same mailbox appears as Info@ and info@ on two
+ * pages of one site and a de-duplicated list should hold it once.
  */
+/* ⚠ ENTITIES ARE DECODED BEFORE ANYTHING IS MATCHED — 6 December.
+ *
+ * A Dallas run returned `info@pauljohnsonattorney&#46;com` as a lead's
+ * address. It is in the CSV, it is in the mailto: link on the results
+ * screen, and it bounces.
+ *
+ * The site had written the dot as `&#46;`, which is the oldest email
+ * obfuscation there is: a browser shows `info@pauljohnsonattorney.com`
+ * and a regex over the raw markup sees something else. Several of these
+ * sites do it — `&#64;` for the @ is the other common one — and the
+ * address is always valid, always displayed correctly, and always wrong
+ * by the time it reaches a mail merge.
+ *
+ *     THE MARKUP IS NOT WHAT THE PAGE SAYS. A reader sees the decoded
+ *     text; only the scraper sees the source.
+ *
+ * NUMERIC ENTITIES AND THE FIVE NAMED ONES, not a full HTML entity table.
+ * The named entities that matter inside an address are &amp; and the
+ * handful a page might escape by accident; &nbsp; is deliberately NOT
+ * turned into a space — a run of them inside an address is obfuscation
+ * too, and a space would split the match rather than repair it.
+ *
+ * AFTER visibleOnly(), NOT BEFORE. Decoding first would turn an escaped
+ * `&lt;script&gt;` in the page's own text into a tag that the stripper
+ * then removes, taking real content with it. */
+const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", '#39': "'" };
+
+function decodeEntities(text) {
+  return String(text || '')
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => safeChar(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => safeChar(parseInt(dec, 10)))
+    .replace(/&([a-z]+);/gi, (whole, name) => {
+      const hit = NAMED[name.toLowerCase()];
+      return undefined === hit ? whole : hit;
+    });
+}
+
+/* A code point that is not a character an address can hold is left as it
+ * was. Decoding `&#0;` into a NUL, or a surrogate half into a replacement
+ * character, would turn a page that merely looks odd into one that
+ * produces an address nothing can refuse. */
+function safeChar(code) {
+  if (!Number.isFinite(code) || code < 32 || code > 0x10ffff) return '';
+  if (code >= 0xd800 && code <= 0xdfff) return '';
+
+  try { return String.fromCodePoint(code); } catch { return ''; }
+}
+
 function hasEmail(html) {
   const source = String(html || '');
 
   // mailto: first. It survives inside a <script> only in templating junk, so
   // it is checked against the visible markup like everything else.
-  const visible = visibleOnly(source);
+  const visible = decodeEntities(visibleOnly(source));
 
   const link = visible.match(MAILTO);
-  if (link && isContactable(decodeURIComponent(link[1]))) {
-    return { found: true, how: 'mailto' };
+  if (link) {
+    const address = decodeURIComponent(link[1]);
+
+    if (isContactable(address)) {
+      return { found: true, how: 'mailto', address: address.trim().toLowerCase() };
+    }
   }
 
   EMAIL.lastIndex = 0;
   let m;
   while ((m = EMAIL.exec(visible))) {
-    if (isContactable(m[0])) return { found: true, how: 'text' };
+    if (isContactable(m[0])) {
+      return { found: true, how: 'text', address: m[0].trim().toLowerCase() };
+    }
   }
 
-  return { found: false, how: null };
+  return { found: false, how: null, address: '' };
 }
 
-module.exports = { hasEmail, isContactable, visibleOnly };
+module.exports = { hasEmail, isContactable, visibleOnly, decodeEntities };

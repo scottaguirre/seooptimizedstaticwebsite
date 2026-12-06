@@ -56,9 +56,31 @@ const CHAINS = new Set([
   'bswphysicaltherapy.com', 'selectphysicaltherapy.com', 'athletico.com',
   'ivyrehab.com', 'pivotphysicaltherapy.com', 'crossoverhealth.com',
   '100percentchiropractic.com', 'thebackspacechiro.com',
+  /* ADDED 5 December, from a San Antonio run that spent a fetch on each.
+   *
+   * Both are national franchises and both answered the scanner with HTTP
+   * 403 — a corporate WAF refusing a plain fetch. That 403 is a HINT and
+   * not the rule: a one-room practice behind Cloudflare returns one too,
+   * which is why they are listed by name here rather than inferred from
+   * the status code. */
+  'fyzical.com', 'ptsolutions.com',
+  /* AND THREE MORE FROM THE SECOND RUN, same city, same reason.
+   *
+   * concentra.com is national occupational health and answered 403.
+   * getluna.com is national on-demand PT — it was graded 2/10 and dropped
+   * on looks, which is the slow way to reach an answer its domain already
+   * gives. */
+  'concentra.com', 'getluna.com',
   // hospital systems and pharmacy
   'cvs.com', 'walgreens.com', 'stdavids.com', 'ascension.org', 'baylorscottandwhite.com',
   'kaiserpermanente.org', 'onemedical.com',
+  /* SAN ANTONIO'S OWN, ADDED 5 December. Not national, but hospital systems
+   * and a university health science centre all the same: thirty-site
+   * operations with an in-house marketing department, which is the line
+   * this list is really drawing. Two of the three cost a fetch and the
+   * third was dropped for having no email — slowly, and for the wrong
+   * reason. */
+  'baptisthealthsystem.com', 'christushealth.org', 'uthscsa.edu',
 ]);
 
 /**

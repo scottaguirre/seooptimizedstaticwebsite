@@ -49,7 +49,7 @@ const {
    * because a navigation label and a page title answer different questions
    * — see the note beside these in utils/pageTitle.js. */
   NAV_BUILD_SITE, NAV_GH_SITES, NAV_CF_SITES, NAV_WP_BLOGS, NAV_CF_BLOGS,
-  NAV_CF_LOCAL, NAV_CF_BATCH, NAV_CF_BATCH_13,
+  NAV_CF_LOCAL, NAV_CF_BATCH, NAV_LEAD_SCOUT,
 } = require('./pageTitle');
 
 /**
@@ -526,22 +526,35 @@ function appSidebar(current = '') {
      * already was. Both products now read the same way down the sidebar. */
     { group: 'Websites', href: '/cloudflare-sites/new', icon: 'bi-globe', label: NAV_CF_SITES },
 
-    /* CLOUDFLARE LOCAL AUTOMATION — 17 November, and it is the PAIR of the
-     * GitHub row above rather than a second version of the row above it.
+    /* CLOUDFLARE LOCAL AUTOMATION CAME OFF THE SIDEBAR ON 4 DECEMBER —
+     * Edwin: "Remove the option from the sidebar (do not delete the actual
+     * code): Cloudflare Local Automation."
+     *
+     * HIDDEN, NOT DELETED, exactly like the two GitHub rows above it.
+     * /local-automation still serves the wizard with both meta tags and its
+     * own layout list; test-local-automation.js still proves all of it. The
+     * only thing gone is the way in from the column.
+     *
+     * WHAT IT WAS, so the row can be judged rather than just restored:
      *
      *   Build GitHub Websites        eleven pages -> GitHub Pages
      *   Cloudflare Local Automation  eleven pages -> Cloudflare
      *   Build Cloudflare Websites    a template site -> Cloudflare
      *
-     * THE TWO CLOUDFLARE ROWS BUILD DIFFERENT PRODUCTS, which is the whole
-     * reason this one is not called "Build Cloudflare Websites" as its
-     * shape would suggest. Edwin named it, and the name is what tells them
-     * apart on a screen where both are one word different.
+     * It was the PAIR of the GitHub row, not a second version of the row
+     * below it — the two Cloudflare rows build different products, which is
+     * why this one was never called "Build Cloudflare Websites" as its
+     * shape would suggest. Edwin named it on 17 November and kept the name
+     * when shown it broke his own "add the word Build" rule.
      *
-     * NO LIST ROW OF ITS OWN under Manage. These are Cloudflare sites and
-     * they land in My Cloudflare Websites with the rest — Edwin, the same
-     * afternoon: one list, one place to look. */
-    { group: 'Websites', href: '/local-automation', icon: 'bi-stars', label: NAV_CF_LOCAL },
+     * NAV_CF_LOCAL IS STILL IMPORTED AND STILL EXPORTED. The label is what
+     * the restore line needs and what test-local-automation.js asserts; a
+     * constant removed here would make putting the row back a rewrite
+     * rather than a paste. To restore:
+     *
+     *   { group: 'Websites', href: '/local-automation',
+     *     icon: 'bi-stars', label: NAV_CF_LOCAL },
+     */
 
     /* ADDED 20 November, AND ADDED HERE AT THE SAME TIME AS THE ROUTE.
      *
@@ -556,16 +569,28 @@ function appSidebar(current = '') {
      * file. */
     { group: 'Websites', href: '/batch-sites', icon: 'bi-filetype-csv', label: NAV_CF_BATCH },
 
-    /* THE SECOND BATCH DOOR — Edwin, 20 November. He was offered one screen
-     * that takes either file, since the CSV already carries a trade and a
-     * city per row, and chose two buttons: *"separate buttons"*.
+
+    /* THE SECOND BATCH ROW WENT ON 4 DECEMBER, and this note is what is
+     * left of it.
      *
-     * BESIDE THE ROW ABOVE, because they are the same job at two sizes —
-     * seven of one trade, or thirteen trades in one town.
+     * There were two: `/batch-sites` ("Build a Batch of 7 Sites") and
+     * `/batch-13-sites` ("Build 13 Local Websites"). Edwin asked for one:
+     * *"is there a way to replace the 2 options we have now… to just have
+     * one option… that does the same thing?"*
      *
-     * A DIFFERENT ICON, because two adjacent rows wearing one icon read as
-     * a duplicate rather than as a pair. */
-    { group: 'Websites', href: '/batch-13-sites', icon: 'bi-grid-3x3-gap', label: NAV_CF_BATCH_13 },
+     * THEY WERE ALWAYS ONE SCREEN MOUNTED TWICE. The CSV carries a trade
+     * and a city per row, so both files were the same parser reading two
+     * spreadsheets; the doors differed by a label and a cap. Merging them
+     * removed a row, a route, a template and a constant — and no parsing.
+     *
+     * THE ROUTE IS GONE TOO, unlike the GitHub rows above it, which were
+     * hidden and still answer. A second mount of the same screen has
+     * nothing to keep working for. To restore it, put back the second
+     * entry in DOORS in routes/csvBatchRoute.js and the line that was here:
+     *
+     *   { group: 'Websites', href: '/batch-13-sites',
+     *     icon: 'bi-grid-3x3-gap', label: NAV_CF_BATCH_13 },
+     */
 
     /* ADDED 23 October, on Edwin's instruction, and HERE rather than at the
      * end because the column reads as a sequence: build a site, find the
@@ -627,6 +652,19 @@ function appSidebar(current = '') {
      * before Blog Report, so the adjacency survives the regrouping and the
      * old test still passes unchanged. Reordering these two groups is the
      * only thing holding that, which is why it is written down. */
+    /* LEAD SCOUT — 6 December. In Tools, and not under Websites, which is
+     * the whole of what the grouping is for: every row under Websites
+     * builds one, and this one finds the businesses that need one. It sits
+     * with Keyword Research because they are the two rows that answer a
+     * question instead of producing a site.
+     *
+     * ABOVE Keyword Research, NOT BELOW IT, and that is load-bearing
+     * rather than taste — Blog Report has to stay the row immediately
+     * after Keyword Research, which test-app-header.js asserts by order.
+     * A row inserted between them breaks a request Edwin made on 23
+     * October, and the only visible symptom would be a sidebar that reads
+     * slightly wrong. */
+    { group: 'Tools', href: '/lead-scout', icon: 'bi-binoculars', label: NAV_LEAD_SCOUT },
     { group: 'Tools', href: '/keyword-research', icon: 'bi-search', label: 'Keyword Research' },
 
     { group: 'Manage', href: '/blog-report', icon: 'bi-clipboard-data', label: TOOL_BLOG_REPORT },
@@ -742,16 +780,42 @@ function appSidebarAssets() {
        MARGIN-TOP ON ALL BUT THE FIRST, via the sibling selector rather than
        :not(:first-child), because the first group may be preceded by an
        ungrouped row. */
+    /* READ AS HEADINGS, NOT AS FOOTNOTES — Edwin, 5 December: "what can we do
+       to make a ui separation between the section to build websites and the
+       section to build blogs?"
+
+       They were 55% white against rows at 80%, which inverts the hierarchy:
+       the label that divides the column was quieter than the things it
+       divides. 75% and a heavier weight puts them back on top without making
+       them compete with an active row. */
     .app-sidebar-group {
-      color: rgba(255,255,255,.55);
+      color: rgba(255,255,255,.75);
       font-size: .7rem;
+      font-weight: 600;
       letter-spacing: .09em;
       text-transform: uppercase;
       padding: 0 .75rem .35rem;
     }
 
+    /* AND A HAIRLINE ABOVE EACH ONE.
+
+       A 1px rule divides a column more than any amount of whitespace does,
+       and it costs nothing in markup — which is why it was preferred over
+       colour-coding the groups, the other option on the table. That one
+       needed a class per row and would have been loud in a column this
+       narrow.
+
+       ON THE SIBLING SELECTOR, NOT :not(:first-child), for the reason the
+       margin already used it: the first group may be preceded by an
+       ungrouped row, and a rule above the topmost heading would hang under
+       the header with nothing above it to separate.
+
+       .09 ALPHA. At .15 it reads as a table border; below .06 it disappears
+       on this navy at any brightness but full. */
     .app-sidebar-link + .app-sidebar-group {
-      margin-top: 1.1rem;
+      margin-top: 1.75rem;
+      padding-top: 1.1rem;
+      border-top: 1px solid rgba(255,255,255,.09);
     }
 
     .app-sidebar-link {

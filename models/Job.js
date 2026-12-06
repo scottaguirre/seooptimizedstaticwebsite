@@ -71,7 +71,16 @@ const jobSchema = new mongoose.Schema({
      * IT IS IN DIST_KINDS IN routes/generateRoute.js TOO, for the same
      * reason: it owns the build folder for its whole run, so it must not
      * overlap with a 'site' or a 'build'. */
-    enum: ['site', 'blog', 'build', 'cfedit', 'siteedit', 'sitebatch'],
+    /* 'leadscout' — one Lead Scout search: a city and a trade in, a
+     * LeadRun row and its Leads out. A JOB rather than a request because a
+     * run is minutes of fetching, screenshotting and grading, and nothing
+     * useful can be returned to a browser that is still waiting.
+     *
+     * IT OWNS NO BUILD FOLDER, unlike every kind above it, so it is NOT in
+     * DIST_KINDS and may run alongside a site build. It writes screenshots
+     * into its own run folder and rows into Mongo; dist/user_<id> is never
+     * touched. */
+    enum: ['site', 'blog', 'build', 'cfedit', 'siteedit', 'sitebatch', 'leadscout'],
     default: 'site',
     index: true,
   },
