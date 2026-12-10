@@ -42,7 +42,7 @@ const {
 } = require('./buildAssets');
 const { buildSocialLinks } = require('./buildSocialLinks');
 const { fetchPeopleAlsoAsk } = require('./fetchPeopleAlsoAsk');
-const { generateFaqAnswers } = require('./generateFaqAnswers');
+const { generateFaqAnswers, PAA_WANTED } = require('./generateFaqAnswers');
 const { addUsedQuestions } = require('./generateLocationFaq');
 const { generateServiceCards } = require('./buildServiceCards');
 const { generatePricing } = require('./buildPricingTable');
@@ -67,6 +67,8 @@ const { canonicalTag } = require('./canonicalUrl');
 const { siteBaseUrl } = require('./buildSitemap');
 const { imageExtension } = require('./uploadExtension');
 const { logoSize } = require('./logoSizes');
+const { FLAG: DROP_HTML, dropHtmlWanted } = require('./pageHref');
+const { siteTargetOf } = require('./cloudflareSites/wanted');
 const { writeWordmark } = require('./wordmarkLogo');
 const CM = require('./contentModel');
 
@@ -108,6 +110,60 @@ const {
 // dist/ lives at the project root. The route computed this relative to
 // routes/; from utils/ the path is the same one level up.
 const baseDistDir = path.join(__dirname, '..', 'dist');
+
+/**
+ * Read the customer's own assets out of the build folder before it is wiped.
+ *
+ * @returns {Array<{rel: string, bytes: Buffer}>}  possibly empty
+ *
+ * ONLY WHEN THERE IS A re-render AND NOTHING NEW WAS UPLOADED. A fresh
+ * build has nothing worth keeping, and a re-uploaded logo lands under a new
+ * hashed filename — carrying the old one would leave a file nothing
+ * references, which is the failure the note beside the reuse seeding
+ * already describes.
+ *
+ * NEVER THROWS. A logo is a picture; losing it must not lose the build.
+ * Every failure here leaves the array shorter and the existing guards
+ * downstream say what is missing.
+ */
+function carryUserAssets({ distDir, reuse, files }) {
+  const out = [];
+
+  if (!reuse) return out;
+  if ((files || []).some(f => /global\[logo\]/.test(String(f && f.fieldname)))) return out;
+
+  const stored = (reuse.global) || {};
+
+  for (const rel of [stored.logo, stored.favicon]) {
+    const name = String(rel || '').replace(/^\.?\//, '').trim();
+
+    /* INSIDE THE BUILD FOLDER, AND CHECKED. These strings come out of a
+     * stored JSON file, and `../../etc/passwd` would otherwise be read and
+     * written back by the restore below. */
+    if (!name || name.includes('..') || path.isAbsolute(name)) continue;
+
+    try {
+      const full = path.join(distDir, name);
+      if (!fs.existsSync(full)) continue;
+
+      out.push({ rel: name, bytes: fs.readFileSync(full) });
+    } catch (_) { /* a picture is not a reason to lose a build */ }
+  }
+
+  return out;
+}
+
+/** Put them back after the wipe, under the same names. */
+function restoreUserAssets(distDir, carried) {
+  for (const { rel, bytes } of carried || []) {
+    try {
+      const full = path.join(distDir, rel);
+
+      fs.mkdirSync(path.dirname(full), { recursive: true });
+      fs.writeFileSync(full, bytes);
+    } catch (_) { /* as above */ }
+  }
+}
 
 // Where multer drops uploads. resetUserDirs is told to leave it alone, so
 // this only needs to point at the same folder the route configured.
@@ -214,6 +270,47 @@ async function runGeneration(ctx) {
    * would be the second reading this codebase has already been bitten by. */
   const showReviews = keptOn(global?.showReviews);
 
+  /* THE FAQ AND THE CASE STUDY — 8 December, and they had no box at all.
+   *
+   * Edwin: *"there are not way to update or empty the FAQ fields and the
+   * case studies ... after press save and publish the change doesnt
+   * persist"*. The edit screen was the wrong place to look, and that is the
+   * finding rather than the complaint:
+   *
+   *   The FAQ answers were never editable — editableText.js collects
+   *   paragraphs, headings, trust points and reviews, and says so.
+   *
+   *   The case study IS editable and an edit DOES persist. What does not is
+   *   EMPTYING it: apply() refuses a blanked box, keeps the old text and
+   *   reports it, because the templates fill fixed slots and an empty
+   *   paragraph renders an empty <p>.
+   *
+   *     SO THE MISSING THING WAS NEVER AN EDIT BOX. IT WAS AN OFF
+   *     SWITCH. Pricing, badges and reviews each had one; these two did
+   *     not, so blanking the boxes was the only thing that LOOKED like a
+   *     delete, and it is the one thing that is refused.
+   *
+   * GATED ONCE, IN FRONT OF THE SPEND, like showReviews above and
+   * deliberately unlike pricing and badges. An unticked box produces no FAQ
+   * and no case study at all rather than a `false` that two files have to
+   * agree about:
+   *
+   *   faqs === []       ->  buildFaqSection([])   returns ''
+   *                     ->  CM.faqSection([])     returns null, so the
+   *                         WordPress export has no FAQ either
+   *   caseStudy === null->  buildCaseStudySection(null) returns ''
+   *
+   * THE ABSENCE IS THE DECISION. buildAboutUsPage already defaults both to
+   * nothing, so neither needs a second reading down there — which is the
+   * drift utils/sectionToggle.js exists because of.
+   *
+   * UNTICKING THE FAQ ALSO SKIPS A PAID LOOKUP. The questions come from a
+   * People Also Ask request; a gate that only hid the section would still
+   * buy them. */
+  const showFaq = keptOn(global?.showFaq);
+
+  const showCaseStudy = keptOn(global?.showCaseStudy);
+
   const userId = ctx.user._id.toString();
   const { distDir, assetsDir, cssDir, jsDir, entryDir } = getUserDirs(baseDistDir, userId);
 
@@ -315,6 +412,40 @@ async function runGeneration(ctx) {
     // =========================================================
     await report({ stage: 'Setting up your build folder', current: '' });
 
+    /* ⚠ THE LOGO IS CARRIED OVER THE WIPE — 8 December.
+     *
+     * Edwin: *"when I updated the content of a new built from Rank Fast
+     * mode after saving it the logo disappear"*. A broken-image icon where
+     * the logo had been, before webpack had even run.
+     *
+     * resetUserDirs() below does `fs.rmSync(distDir, { recursive: true })`
+     * — the whole build folder, assets and all. On a first build that is
+     * right: everything in there is about to be written again.
+     *
+     * ON A RE-RENDER IT IS NOT, AND ONLY FOR ONE FILE. Every other image is
+     * copied fresh out of src/predefined-images on every build. The logo
+     * and the favicon derived from it are the only things in that folder
+     * that came from the CUSTOMER, and after the wipe there is nothing left
+     * to copy them from: the multer upload was cleaned up when the original
+     * job finished, months ago.
+     *
+     * So the rebuild seeded the <img src> from the stored model — the exact
+     * filename the previous build wrote — and pointed it at a file it had
+     * just deleted.
+     *
+     *     THE PATH SURVIVED AND THE FILE DID NOT. The markup was right,
+     *     the model was right, and the picture was gone.
+     *
+     * WHY THE CLOUDFLARE PATH NEVER SHOWED THIS. A published site has a
+     * store, and rebuildJob restores its assets after the wipe. A build
+     * folder has no store — /edit-site is the one re-render with nowhere to
+     * restore from, which is why this only ever happened before webpack.
+     *
+     * IN MEMORY, NOT A TEMP DIRECTORY. Two small files, held across one
+     * synchronous call. A temp directory would need cleaning up on every
+     * throw between here and there. */
+    const carried = carryUserAssets({ distDir, reuse, files: ctx.files || [] });
+
     resetUserDirs({
       distDir,
       assetsDir,
@@ -326,6 +457,9 @@ async function runGeneration(ctx) {
 
     // Copy bootstrap css/js out of src/ into this user's folder once
     copyVendorAssets({ cssDir, jsDir });
+
+    /* And the customer's own logo back, if there was one to carry. */
+    restoreUserAssets(distDir, carried);
 
 
     // =========================================================
@@ -525,6 +659,31 @@ async function runGeneration(ctx) {
 
 
     const globalValues = {
+
+      /* ⚠ DOES THIS SITE'S URLs CARRY .html — 8 December.
+       *
+       * Decided ONCE, here, from the destination, and read by the four
+       * places that write a URL: the sitemap, the canonical, the nav menu
+       * and the interlinks. Each of them deciding for itself is the drift
+       * utils/sectionToggle.js exists because of, and with four writers it
+       * only takes one disagreeing to orphan every page on the site —
+       * which is exactly what was happening.
+       *
+       * TRUE ONLY FOR CLOUDFLARE. Cloudflare Pages 308s /foo.html to /foo;
+       * nothing else this app publishes to does. A downloaded ZIP and the
+       * WordPress export both need the extension, and stripping it
+       * everywhere would fix one destination by breaking two.
+       *
+       * THE DESTINATION ALONE WAS NOT ENOUGH — 9 December. siteTarget is
+       * only set when the build goes out through the app's Cloudflare door.
+       * Edwin builds in Rank Fast and uploads to Cloudflare Pages himself,
+       * so that field was empty on every site he has made and this flag was
+       * false on all of them — the fix never once fired for the workflow it
+       * was written for. The wizard now asks as well, and the two are OR'd.
+       *
+       * The whole finding — and the Search Console lines that proved it —
+       * is written at the top of utils/pageHref.js. */
+      [DROP_HTML]: dropHtmlWanted(ctx.body, 'cloudflare' === siteTargetOf(ctx.body)),
 
       showAboutForm,
       showPricingTable,
@@ -1053,20 +1212,42 @@ async function runGeneration(ctx) {
      * the model, so a reused FAQ has to short-circuit the fetch as well —
      * otherwise the cheaper half of this still costs a third-party request
      * on every edit, to produce questions that are then thrown away. */
-    const storedFaqs = reuse ? reuse.faqs() : null;
+    /* ⚠ THE STORED FAQ IS NOT READ WHEN THE BOX IS UNTICKED. Reading it and
+     * then discarding it would be harmless today and wrong the moment
+     * somebody reuses `storedFaqs` for anything else — and it would make
+     * the log line below claim a reuse that is about to be thrown away. */
+    const storedFaqs = (showFaq && reuse) ? reuse.faqs() : null;
 
     console.log(
-      storedFaqs ? '❓ Reusing the stored FAQ'
+      !showFaq ? '❓ Skipping FAQ (unticked)'
+        : storedFaqs ? '❓ Reusing the stored FAQ'
         : isSample ? '❓ Skipping FAQ (design sample)'
         : '❓ Fetching People Also Ask questions...'
     );
 
-    const paaQuestions = (storedFaqs || isSample) ? [] : await fetchPeopleAlsoAsk({
+    const paaQuestions = (!showFaq || storedFaqs || isSample) ? [] : await fetchPeopleAlsoAsk({
       keyword: globalValues.useNearMe === 'true'
         ? `${globalValues.businessType} near me`
         : globalValues.businessType,
       businessType: globalValues.businessType,
       location: globalValues.location,
+
+      /* ONE QUERY, NOT TWO — 8 December, and it is a consequence rather
+       * than a saving pursued for its own sake.
+       *
+       * The section was eight questions and Edwin asked for six. Six means
+       * four from PAA after the fixed pair, and Google exposes about four
+       * per SERP — so the second query, which existed only to reach six
+       * PAA questions and merge them, has nothing left to do.
+       *
+       *     THE CREDIT WAS BEING SPENT ON QUESTIONS THAT ARE NOW
+       *     TRIMMED OFF ANYWAY.
+       *
+       * One ValueSERP credit per uncached build instead of two, and no
+       * question is lost. PAA_WANTED is derived from FAQ_TOTAL rather than
+       * typed here, so the two cannot disagree. */
+      secondQuery: false,
+      maxQuestions: PAA_WANTED,
     });
 
     const faqs = storedFaqs || (paaQuestions.length
@@ -1164,15 +1345,16 @@ async function runGeneration(ctx) {
     /* INSIDE THE isSample GATE, for the same reason pricing is inside its
      * own: a case study is a claim about work done, and a design sample does
      * not get to make one just because an earlier build did. */
-    const storedCaseStudy = (!isSample && reuse) ? reuse.caseStudy() : null;
+    const storedCaseStudy = (showCaseStudy && !isSample && reuse) ? reuse.caseStudy() : null;
 
     console.log(
-      storedCaseStudy ? '📄 Reusing the stored case study'
+      !showCaseStudy ? '📄 Skipping case study (unticked)'
+        : storedCaseStudy ? '📄 Reusing the stored case study'
         : isSample ? '📄 Skipping case study (design sample)'
         : '📄 Generating case study...'
     );
 
-    const caseStudy = isSample ? null : (storedCaseStudy || await generateCaseStudy({
+    const caseStudy = (!showCaseStudy || isSample) ? null : (storedCaseStudy || await generateCaseStudy({
       businessType: globalValues.businessType,
       businessName: globalValues.businessName,
       location: globalValues.location,

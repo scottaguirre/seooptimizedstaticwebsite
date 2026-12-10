@@ -216,6 +216,20 @@ const TRADE_VOCAB = {
     symptoms: 'a site that loads slowly on a phone, forms nobody fills in, a design that no longer matches the business, no way to edit the copy',
     work: 'discovery, wireframes, design, build, content migration, testing on real devices, launch and handover',
   },
+  /* RECORDING STUDIO — 8 December. test-business-shape.js refused the type
+   * until this existed, which is the test doing its job: without an entry
+   * the pages are written out of "materials, components, fittings", and a
+   * studio described in those words reads like a hardware shop.
+   *
+   * `parts` IS THE SIGNAL CHAIN AND THE ROOM, because that is what a
+   * musician is actually buying. `symptoms` is what makes somebody book a
+   * studio instead of carrying on at home — none of them is a fault in a
+   * machine, which is what this field holds for every trade above. */
+  'audio recording': {
+    parts: 'live rooms, isolation booths, control rooms, consoles, microphones, preamps, compressors, monitors, headphone mixes, session files, stems, masters',
+    symptoms: 'a home demo that falls apart on a car stereo, a vocal with the room all over it, drums that will not sit in the track, a mix that sounds right on headphones and nowhere else, a release that is quieter than everything around it',
+    work: 'pre-production, setting up and tracking a session, overdubs, comping takes, mixing, revisions, mastering for release, delivering stems and masters',
+  },
   'software development': {
     parts: 'requirements, data models, APIs, test suites, deployment pipelines, version control, documentation',
     symptoms: 'a manual process that eats hours a week, two systems that do not talk to each other, a spreadsheet doing a database\'s job',

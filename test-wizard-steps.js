@@ -120,9 +120,22 @@ function mainFormHtml(siteMode, businessType = 'Plumbing', designs = null, targe
    * failed with "asksForDomain is not defined" — which is this helper
    * working exactly as its note above says: a stub that goes missing THROWS
    * rather than quietly measuring a shorter string. */
+  /* canHaveCaseStudy JOINED THE SCOPE ON 8 DECEMBER, with the FAQ and case
+   * study opt-out boxes. Five tests in this file failed with
+   * "canHaveCaseStudy is not defined" — the third time this note has been
+   * written, and each time it is the helper doing its job: a stub that goes
+   * missing THROWS rather than quietly measuring a shorter string. */
+  /* publishesToCloudflare JOINED THE SCOPE ON 10 DECEMBER, when the .html
+   * box's default became conditional on the destination. Five tests in this
+   * file failed with "publishesToCloudflare is not defined" — the FOURTH
+   * time this note has been written, and each time it is the helper doing
+   * its job: a stub that goes missing THROWS rather than quietly measuring
+   * a shorter string. */
   const render = new Function(
     'state', 'isLocalOptions', 'canHavePricingTable', 'canHaveBadges',
+    'canHaveCaseStudy',
     'OFFERED_DESIGNS', 'escapeHtml', 'asksForDomain', 'picksPoolDomain',
+    'publishesToCloudflare',
     `return ${RAW.slice(open, end + 1)};`
   );
 
@@ -135,6 +148,10 @@ function mainFormHtml(siteMode, businessType = 'Plumbing', designs = null, targe
     () => siteMode === 'localoptions',
     () => true,
     () => true,
+    /* canHaveCaseStudy: true, like the two capability stubs above it. A test
+     * that cares which shapes are refused one asserts on the SOURCE, the way
+     * the badges tests do, rather than on a render with the gate stubbed. */
+    () => true,
     siteMode === 'localoptions' ? offered : [],
     (v) => String(v == null ? '' : v)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -145,7 +162,12 @@ function mainFormHtml(siteMode, businessType = 'Plumbing', designs = null, targe
      * Cloudflare, the picker when it publishes itself anywhere else, the
      * text box otherwise. */
     () => !(siteMode === 'localoptions' && target === 'cloudflare'),
-    () => siteMode === 'localoptions' && target !== 'cloudflare'
+    () => siteMode === 'localoptions' && target !== 'cloudflare',
+
+    /* publishesToCloudflare: the destination alone, with no mode in it —
+     * the .html default is about where the files GO, not how they are
+     * built. Same rule the file itself defines. */
+    () => target === 'cloudflare'
   );
 
   /* HTML COMMENTS STRIPPED, because they are part of the output string and
@@ -590,6 +612,38 @@ test('the one badge class is the light one', () => {
 
 const FORM_HTML = fs.readFileSync(
   path.join(__dirname, 'src/views/form.html'), 'utf8');
+
+test('⚠ NO COMMENT LEAKS ONTO THE FORM', () => {
+  /* WHAT THIS CAUGHT, 10 December, AFTER THE CUSTOMER DID.
+   *
+   * The note above the .html checkbox is a long HTML comment. Two separate
+   * edits each closed it with --> and opened a fresh <!-- partway down, and
+   * the second one left the last two paragraphs — "NOT ON A DESIGN SAMPLE
+   * ... never affected by any of this." — outside any comment at all.
+   *
+   * They rendered. On the form. In grey text under a checkbox, ending in a
+   * bare "-->", on the step Edwin was filling in at the time. Nothing threw,
+   * nothing failed, and the page was otherwise perfect.
+   *
+   *     AN HTML COMMENT IS NOT A BLOCK YOU CAN EDIT THE MIDDLE OF WITHOUT
+   *     COUNTING THE DELIMITERS. This file is 270KB of template literal and
+   *     comments explaining it; that mistake will be made again.
+   *
+   * THE CHECK IS ON THE RENDERED STRING, not on the source. mainFormHtml()
+   * strips balanced comments the same way a browser would ignore them, so
+   * anything left is text a customer can read. */
+  for (const mode of ['rankfast', 'lead', 'sample', 'localoptions']) {
+    const html = mainFormHtml(mode);
+
+    for (const marker of ['-->', '<!--']) {
+      assert.ok(!html.includes(marker),
+        `the ${mode} form renders a stray "${marker}" — a comment was closed `
+        + `or opened in the middle of another one, and the text between them `
+        + `is now visible on the page:\n\n`
+        + html.slice(Math.max(0, html.indexOf(marker) - 220), html.indexOf(marker) + 40));
+    }
+  }
+});
 
 test('NO PAGE RULE FLATTENS THE SPACE ABOVE THE BUTTONS', () => {
   /* form.html carried `.card .mt-4 { margin-top: 0 !important }`. Every
@@ -1277,6 +1331,27 @@ test('the description names what the two images actually say', () => {
 
   assert.ok(/Award winning/.test(block.slice(0, 600)), 'the award claim is not named');
   assert.ok(/Licensed and insured/.test(block.slice(0, 600)), 'the licensed claim is not named');
+});
+
+test('⚠ NO BOOTSTRAP *-emphasis COLOUR, BECAUSE EVERY PAGE HERE IS NAVY', () => {
+  /* 8 December. The costs-disclaimer warning under "no fee unless we
+   * recover" was `text-warning-emphasis`, and Edwin could not read it:
+   * dark brown on #082d5b.
+   *
+   * Bootstrap 5.3's *-emphasis colours are DARKENED variants, meant to
+   * carry on a white card. Every page in this app sits on navy, so the
+   * class does the opposite of what its name promises — it de-emphasises.
+   *
+   *     THE NAME DESCRIBES WHAT IT DOES ON THE BACKGROUND BOOTSTRAP
+   *     ASSUMED, NOT ON OURS.
+   *
+   * Asserted as an absence across the whole file rather than on the one
+   * line, because the next person reaching for a muted accent will reach
+   * for the same family. The plain classes (.text-warning, .text-info)
+   * are the readable ones here. */
+  assert.ok(!/-emphasis/.test(JS),
+    'a Bootstrap *-emphasis colour is back in the wizard — it is a darkened '
+    + 'variant and this page is #082d5b, so it renders near-invisible');
 });
 
 test('ONE SUMMARY HELPER, READ BY EVERY OPT-OUT ROW', () => {

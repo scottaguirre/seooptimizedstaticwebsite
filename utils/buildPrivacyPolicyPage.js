@@ -7,6 +7,7 @@ const CM = require('./contentModel');
 const { buildNavMenu } = require('./buildNavMenu');
 const { normalizeDomain}  = require('./normalizeDomain');
 const { canonicalTag } = require('./canonicalUrl');
+const { fillLegalLinks } = require('./legalLinks');
 const { escapeAttr } = require('./helpers');
 
 const basePath = '';
@@ -31,6 +32,20 @@ const buildPrivacyPolicyPage = function (
         // ✅ Build & inject Services / Locations menus (and remove wrappers if empty)
         const context = 'privacypolicy';
         privacyPolicy = buildNavMenu(privacyPolicy, globalValues, pages, basePath, slugify(globalValues.location), globalValues.location, context);
+
+        /* ⚠ THE THREE LEGAL PAGES CROSS-LINK EACH OTHER — 9 December.
+         *
+         * Those hrefs were written into the template by hand as
+         * privacy-policy.html, terms-of-use.html and accessibility.html,
+         * so this page's footer carried the extension on a build where
+         * every other link had dropped it. They are now the same
+         * {{LEGAL_*}} placeholders every other template uses, resolved
+         * here through the one helper that reads the .html flag.
+         *
+         * These pages are noindex, so this is not an indexing fix — it is
+         * three links that sent a reader through a redirect, and one fewer
+         * place where the same decision is made a different way. */
+        privacyPolicy = fillLegalLinks(privacyPolicy, globalValues, basePath);
 
 
         // ONE definition of this page's title and description, used by the

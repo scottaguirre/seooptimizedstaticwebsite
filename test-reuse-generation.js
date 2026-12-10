@@ -98,10 +98,23 @@ section('RULE 1 — A STORED SECTION STAYS BEHIND ITS GATE');
  * the business shape was corrected, is still the wrong thing to render —
  * and because it costs nothing, nothing downstream would have stopped it.
  */
+/* THE FAQ AND THE CASE STUDY GAINED GATES ON 8 DECEMBER.
+ *
+ * storedFaqs was in UNGATED below, with the reason "the FAQ section is on
+ * the page in every mode". That stopped being true the moment the FAQ got
+ * an opt-out box, and the entry moving up here rather than being edited in
+ * place is the point: an exemption whose reason has expired is the thing
+ * this list exists to make somebody look at.
+ *
+ * The case study now carries TWO conditions — the box and the sample rule.
+ * Its entry names both, because a test that pinned only one would pass
+ * with the other deleted. */
 const GATED = [
   { name: 'pricing',   gate: 'wantPricing',  decl: 'const storedPricing = (wantPricing && reuse)' },
   { name: 'reviews',   gate: 'showReviews',  decl: 'const storedReviews = (showReviews && reuse)' },
-  { name: 'caseStudy', gate: '!isSample',    decl: 'const storedCaseStudy = (!isSample && reuse)' },
+  { name: 'faqs',      gate: 'showFaq',      decl: 'const storedFaqs = (showFaq && reuse)' },
+  { name: 'caseStudy', gate: 'showCaseStudy && !isSample',
+    decl: 'const storedCaseStudy = (showCaseStudy && !isSample && reuse)' },
 ];
 
 for (const { name, gate, decl } of GATED) {
@@ -127,8 +140,6 @@ test('AND NO STORED SECTION IS READ WITHOUT ITS GATE', () => {
    *
    *   storedContent  service-page copy. Every service page has copy; there
    *                  is no box to untick.
-   *   storedFaqs     the FAQ section is on the page in every mode. See the
-   *                  note above fetchPeopleAlsoAsk.
    *   storedCards    generateServiceCards is called unconditionally — no
    *                  mode check, no checkbox, no business-shape capability.
    *                  There is no gate to sit behind. (This entry is here
@@ -148,13 +159,25 @@ test('AND NO STORED SECTION IS READ WITHOUT ITS GATE', () => {
    *                  generates nothing, fetches nothing and charges nothing;
    *                  the worst a wrong answer costs is a logo redrawn from a
    *                  name we already have. */
-  const UNGATED = ['storedContent', 'storedFaqs', 'storedCards', 'storedLogoSource'];
+  /* storedFaqs LEFT THIS LIST ON 8 DECEMBER — it has a gate now, and is
+   * pinned in GATED above. */
+  const UNGATED = ['storedContent', 'storedCards', 'storedLogoSource'];
 
   for (const decl of decls) {
     const varName = decl.match(/const (stored[A-Za-z]+)/)[1];
     if (UNGATED.includes(varName)) continue;
 
-    assert.ok(/\(\s*!?[A-Za-z]+ && reuse\s*\)/.test(decl),
+    /* ⚠ ONE GATE OR SEVERAL. The original pattern matched exactly one
+     * condition, and the case study grew a second on 8 December —
+     * `(showCaseStudy && !isSample && reuse)` — which the single-condition
+     * form reads as no gate at all.
+     *
+     *     A PATTERN THAT ONLY RECOGNISES THE SHAPE IT WAS WRITTEN FOR
+     *     REPORTS A TIGHTER GUARD AS A MISSING ONE.
+     *
+     * `+` still requires at least one, so a bare `reuse ? ... : null` is
+     * caught exactly as before. */
+    assert.ok(/\(\s*(?:!?[A-Za-z]+\s*&&\s*)+reuse\s*\)/.test(decl),
       `${varName} reads a stored section with no gate in front of it:\n`
       + `          ${decl}\n`
       + '        Either put its gate in the condition, or add it to UNGATED '

@@ -921,6 +921,89 @@ test('and the link is relative to the page it is on', () => {
   assert.ok(!page.includes(`<a href="/">${INPUT.business.name}</a>`), 'the link is absolute');
 });
 
+/* ------------------------------------------------------------------------
+ * ⚠ DEMONSTRATION SITES, AND KEEPING THEM OUT OF GOOGLE — 10 December
+ *
+ * A demo is built from a Lead Scout result: it carries a real business's
+ * name, address and phone, on a domain they do not own, and it is sent to
+ * them as an example of what we would build.
+ *
+ *     A DEMO THAT RANKS IS NOT A DEMO. It is a second site about
+ *     somebody's business, published by somebody they never asked.
+ *
+ * Thirteen of those indexed at once is a different thing from thirteen
+ * private mockups.
+ * ------------------------------------------------------------------------ */
+
+test('⚠ EVERY PAGE OF A DEMO CARRIES noindex', () => {
+  /* EVERY page, counted — not "some page has one". The tag is applied to
+   * the finished files rather than inside each structure's page builders,
+   * precisely so one builder forgetting cannot leave a single page
+   * indexable. One page puts the business's name and address into Google
+   * just as surely as eleven do. */
+  const demo = renderSite({ ...INPUT, noindex: true });
+  const pages = Object.keys(demo).filter(p => p.endsWith('.html'));
+
+  assert.ok(pages.length >= 7, `only ${pages.length} pages were rendered`);
+
+  for (const path of pages) {
+    assert.ok(demo[path].includes('<meta name="robots" content="noindex">'),
+      `${path} has no noindex and would be indexed`);
+
+    assert.strictEqual((demo[path].match(/name="robots"/g) || []).length, 1,
+      `${path} carries the robots tag twice — the 404 already had its own, and `
+      + 'two is a sign nobody knows which one is doing the work');
+  }
+});
+
+test('AND AN ORDINARY SITE CARRIES NONE, APART FROM THE 404', () => {
+  /* THE OTHER HALF, and the one that matters to every paying customer. A
+   * flag that quietly noindexed real sites would be the most expensive bug
+   * this file could miss. The 404 is the exception, and always was. */
+  const normal = renderSite(INPUT);
+
+  for (const path of Object.keys(normal).filter(p => p.endsWith('.html'))) {
+    if ('404.html' === path) {
+      assert.ok(normal[path].includes('content="noindex"'), 'the 404 lost its own noindex');
+      continue;
+    }
+
+    assert.ok(!/name="robots"/.test(normal[path]),
+      `${path} is noindexed on an ordinary build`);
+  }
+});
+
+test('⚠ A DEMO STILL LETS THE CRAWLER IN, WHICH IS THE WHOLE POINT', () => {
+  /* THE MISTAKE THIS TEST EXISTS TO PREVENT is `Disallow: /`, which reads
+   * like the strongest available answer and is the one that fails. Google:
+   *
+   *     "If the page is blocked by a robots.txt file or the crawler can't
+   *     access the page, the crawler will never see the noindex rule, and
+   *     the page can still appear in search results."
+   *
+   * Blocking the crawler is how a noindexed page gets indexed anyway. */
+  const demo = renderSite({ ...INPUT, noindex: true });
+
+  assert.ok(!/Disallow/i.test(demo['robots.txt']),
+    'robots.txt blocks the crawler, so the noindex on every page can never be '
+    + 'read — and the pages become indexable again, on links alone');
+
+  assert.match(demo['robots.txt'], /Allow: \//);
+
+  /* AND NO SITEMAP, because a sitemap is an invitation to index and every
+   * page it would list says not to. Two signals disagreeing is the state
+   * that cost this project a week in December. */
+  assert.ok(!('sitemap.xml' in demo), 'a demo ships a sitemap full of noindexed pages');
+  assert.ok(!/Sitemap:/i.test(demo['robots.txt']),
+    'robots.txt names a sitemap file that is not in the build');
+
+  /* AND AN ORDINARY SITE IS UNTOUCHED. */
+  const normal = renderSite(INPUT);
+
+  assert.ok('sitemap.xml' in normal, 'an ordinary site lost its sitemap');
+  assert.match(normal['robots.txt'], /Sitemap:/);
+});
+
 /* ------------------------------------------------------------------------ */
 
 console.log(`\n${passed} passed, ${failed} failed`);

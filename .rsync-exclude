@@ -45,3 +45,23 @@ Claude outputs/
 # in the app requires them, and a production box is not the place for
 # investigation. They stay in the repo; they just do not travel.
 tools/
+
+# ⚠ LEAD SCOUT'S OWN FILES — SCREENSHOTS AND SCOUTED LOGOS.
+#
+# `leads/<run>/shots/` is written BY THE SERVER, during a scout run, and
+# exists nowhere else. It was not listed here, and rsync runs with --delete:
+#
+#     A FOLDER THAT EXISTS ONLY ON THE SERVER AND IS NOT EXCLUDED IS A
+#     FOLDER EVERY DEPLOY DELETES.
+#
+# Every deploy wiped every screenshot and every logo lifted off a lead's
+# website, for every run ever made. Mongo keeps the FILENAME, so nothing
+# looked broken: the results screen still listed the lead, the demo preview
+# still said "theirs", and the build quietly drew a wordmark because the file
+# it wanted was gone. Found 10 December, after two demos came out with drawn
+# logos that the preview had promised were real.
+#
+# Same reason as builds/ and dist/ above — server-side state, not repo
+# content — but with a worse failure, because that state cannot be
+# regenerated without paying DataForSEO for the search again.
+leads/

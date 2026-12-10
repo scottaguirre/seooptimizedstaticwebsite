@@ -119,6 +119,15 @@ const BUSINESS_TYPES = [
     servicesLabel: 'Swimming Pool',
     label: 'Swimming Pool Contractor', shape: 'home',
     category: 'swimming pool contractor', title: 'Swimming Pool Contractor',
+    /* ⚠ SPELLED OUT BECAUSE THE CATEGORY ALREADY NAMES A BUSINESS.
+     *
+     * entityFor() builds `${category} ${ENTITY_SUFFIX[shape]}`, and home's
+     * suffix is "company" — so without this it reads "a local swimming
+     * pool contractor company". The same doubling the opening sentence
+     * used to produce as "a local Fence Company company", arriving by the
+     * other route. THE ONLY HOME CATEGORY THAT ENDS IN A BUSINESS WORD;
+     * test-business-shape.js checks the rest do not. */
+    entity: 'swimming pool contractor',
     aliases: ['pool contractor', 'pool service', 'swimming pool'],
   },
   {
@@ -176,6 +185,14 @@ const BUSINESS_TYPES = [
     servicesLabel: 'French Drain',
     label: 'French Drain Installation', shape: 'home',
     category: 'french drain installation', title: 'French Drain Installer',
+    /* ⚠ A PROPER NOUN, AND `category` IS LOWER CASE BY DESIGN.
+     *
+     * The category is also the TRADE_VOCAB key and the image folder name,
+     * so it stays lower case. entityFor() would hand that straight into
+     * "is a local french drain installation company" — mid-sentence, where
+     * nothing title-cases it back. A French drain is named after a man
+     * called French. */
+    entity: 'French drain installation company',
     aliases: ['french drain', 'french drains', 'drainage'],
   },
   {
@@ -186,6 +203,10 @@ const BUSINESS_TYPES = [
   {
     label: 'HVAC', shape: 'home',
     category: 'hvac', title: 'HVAC Technician',
+    /* ⚠ AN ACRONYM, for the same reason as the French drain above: the
+     * category is the folder name and the vocab key, so it is lower case,
+     * and "is a local hvac company" is how that reached the page. */
+    entity: 'HVAC company',
     aliases: ['heating and cooling', 'heating and air', 'hvac repair'],
   },
   {
@@ -398,6 +419,40 @@ const BUSINESS_TYPES = [
     label: 'SEO Agency', shape: 'project',
     category: 'seo', title: 'SEO Consultant', entity: 'SEO agency',
     aliases: ['seo', 'search engine optimization', 'seo services'],
+  },
+
+  /* RECORDING STUDIO — 8 December, with the photographs.
+   *
+   * 'project', NOT 'home', and the shape is the decision here rather than a
+   * detail of it. A studio is booked for a piece of work that finishes: a
+   * record, a voiceover, a mix. Nobody calls one at midnight because
+   * something burst, and the trust points a trade needs — licensed, insured,
+   * emergency callout — say nothing a musician wants to know. It belongs
+   * with Web Design and Coding, which are booked the same way.
+   *
+   * `title` IS 'Recording Engineer' AND NOT 'Recording Studio'. The field
+   * names the PERSON, and the About Us page prints it in a sentence; a
+   * studio is the room, an engineer is who runs it.
+   *
+   * `servicesLabel` IS 'Recording Studio' so the services heading reads
+   * "Recording Studio Services We Offer". 'Recording Services We Offer'
+   * would also cover a video crew and a court reporter.
+   *
+   * THE ALIASES ARE WHAT A MAPS LISTING ACTUALLY SAYS. Lead Scout reads
+   * business names off Google Maps, and these places call themselves
+   * "Sound Arts Recording Studio", "X Audio", "Y Mastering" — so the
+   * free-text path has to resolve all of them rather than the one phrase
+   * that happens to be the dropdown label. */
+  {
+    servicesLabel: 'Recording Studio',
+    label: 'Recording Studio', shape: 'project',
+    category: 'audio recording', title: 'Recording Engineer',
+    entity: 'recording studio',
+    aliases: ['recording studio', 'record studio', 'sound studio',
+              'audio recording', 'audio engineer', 'recording engineer',
+              'music studio', 'mastering studio', 'mixing studio',
+              'mastering engineer', 'sound recording', 'podcast studio',
+              'voiceover studio', 'rehearsal studio'],
   },
 ];
 

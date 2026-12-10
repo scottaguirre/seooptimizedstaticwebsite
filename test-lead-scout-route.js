@@ -71,6 +71,12 @@ const calls = {
   jobCreate: [],
   leadFind: [],
   leadUpdate: [],
+  domainFind: [],
+  runUpdate: [],
+  runDelete: [],
+  leadCount: [],
+  leadDelete: [],
+  suggest: [],
   saved: 0,
 };
 
@@ -82,6 +88,11 @@ function chain(rows) {
   const self = {
     sort() { return self; },
     limit() { return self; },
+    /* select() JOINED ON 10 DECEMBER with the demo screen, which reads the
+     * domain pool. A chain missing a link throws "not a function" from
+     * inside the route, which reads as a broken route rather than as a stub
+     * that has fallen behind the code it stands in for. */
+    select() { return self; },
     lean: async () => rows,
   };
   return self;
@@ -115,11 +126,73 @@ const LeadRunStub = {
     RUNS.push(row);
     return row;
   },
+
+  /* THE DEMO SCREEN'S SERVICE-NAME CACHE writes through this. Recorded
+   * rather than ignored, because "it was stored" is the half of
+   * demoServices.js that keeps the second preview free. */
+  async updateOne(q, u) { calls.runUpdate.push({ q, u }); return { modifiedCount: 1 }; },
+
+  async deleteOne(q) {
+    calls.runDelete.push(q);
+    RUNS = RUNS.filter(r => String(r._id) !== String(q._id));
+    return { deletedCount: 1 };
+  },
+};
+
+/* ⚠ THE SERVICE NAMES, STUBBED — THIS IS AN OpenAI CALL.
+ *
+ * Left real, every preview test below would need an API key and would
+ * charge for one. `SERVICES` is what the stub answers with; set it to null
+ * to make the call throw, which is how the "a menu that could not be named
+ * still builds" test gets its failure.
+ *
+ * SHAPED LIKE THE REAL REPLY: `{ services, dropped, usage }` and NOT a
+ * bare array. The first version of demoServices.js read it as an array, so
+ * every trade came back unnamed and the screen stated a reason that was
+ * not the real one. A stub shaped like the wrong thing would have agreed
+ * with it. */
+let SERVICES = ['Water Heater Repair', 'Drain Cleaning', 'Leak Detection'];
+
+const suggestStub = {
+  async suggestServices(ctx, opts = {}) {
+    calls.suggest.push({ ctx, opts });
+
+    if (!SERVICES) throw new Error('suggestServices: no');
+
+    return { services: SERVICES.slice(0, opts.count || 20), dropped: [], usage: null };
+  },
 };
 
 const LeadStub = {
   find(q) { calls.leadFind.push(q); return chain(LEADS); },
   async updateMany(q, u) { calls.leadUpdate.push({ q, u }); return { modifiedCount: 0 }; },
+
+  async countDocuments(q) {
+    calls.leadCount.push(q);
+
+    /* THE DEMO FILTER COUNTED HONESTLY, because the confirm screen says a
+     * different sentence when demos exist and that sentence is the one
+     * somebody reads before pressing a red button. */
+    if (q && q.demo) return LEADS.filter(l => l.demo).length;
+
+    return LEADS.length;
+  },
+
+  async deleteMany(q) {
+    calls.leadDelete.push(q);
+    const n = LEADS.length;
+    LEADS = [];
+    return { deletedCount: n };
+  },
+};
+
+/* THE WEBSITE DOMAIN POOL, for the demo screen. Empty by default so the
+ * test that asserts the "no domains" answer does not have to undo a
+ * fixture it never asked for. */
+let DOMAINS = [];
+
+const DomainStub = {
+  find(q) { calls.domainFind.push(q); return chain(DOMAINS); },
 };
 
 const JobStub = {
@@ -144,6 +217,14 @@ Module._load = function patched(request, parent, isMain) {
   if (request.endsWith('models/LeadRun')) return LeadRunStub;
   if (request.endsWith('models/Lead')) return LeadStub;
   if (request.endsWith('models/Job')) return JobStub;
+  if (request.endsWith('models/Domain')) return DomainStub;
+
+  /* ⚠ AND THE SERVICE NAMES. See the stub's own note: left real, every
+   * preview below is a paid OpenAI request. Patched by PATH rather than by
+   * name so utils/leadScout/demoServices.js gets it too — it requires
+   * '../suggestServices', which ends the same way. */
+  if (request.endsWith('utils/suggestServices')
+    || request.endsWith('/suggestServices')) return suggestStub;
 
   return realLoad(request, parent, isMain);
 };
@@ -164,9 +245,20 @@ const LOCALS = {
 function hit(method, url, body, locals = LOCALS) {
   return new Promise((resolve, reject) => {
     const headers = {};
+    /* ⚠ THE QUERY STRING, PARSED THE WAY express DOES IT BEFORE ROUTING.
+     *
+     * A Router does not populate req.query — the app does, upstream — so a
+     * handler reading req.query.q saw undefined here and answered with an
+     * empty list, against code that works in the app. The harness was
+     * wrong, not the handler, so the harness is what changed. */
+    const [pathname, search] = String(url).split('?');
+    const query = Object.fromEntries(new URLSearchParams(search || ''));
+
     const req = {
       method,
       url,
+      path: pathname,
+      query,
       headers: { 'content-type': 'application/json' },
       body: body || {},
       user: { _id: 'u1' },
@@ -219,7 +311,9 @@ function reset() {
   calls.saved = 0;
   RUNS = [];
   LEADS = [];
+  DOMAINS = [];
   ACTIVE = 0;
+  SERVICES = ['Water Heater Repair', 'Drain Cleaning', 'Leak Detection'];
   process.env.DATAFORSEO_LOGIN = 'login';
   process.env.DATAFORSEO_PASSWORD = 'secret';
 }
@@ -269,6 +363,34 @@ function lead(extra = {}) {
   }, extra);
 }
 
+/* ⚠ A LEAD THE DEMO BUILD CAN ACTUALLY USE.
+ *
+ * lead() carries no  and no  — the results screen never needed
+ * them, so the fixture never had them. demoEntries() needs both: the trade
+ * has to be one with photographs on disk, and the place has to read as
+ * "City, ST" because splitPlace() takes the state off the last comma.
+ *
+ * WRITTEN OUT HERE RATHER THAN ADDED TO lead(), so the forty tests above
+ * keep the fixture they were written against.
+ *
+ * AND READ OFF THE DISK, not typed. "plumbing" is a folder in
+ * src/predefined-images today; a suite that hardcoded a trade would go red
+ * the day somebody reorganised those, for a reason that has nothing to do
+ * with what it tests. */
+function buildableLead(extra = {}) {
+  const trades = fs.readdirSync(path.join(__dirname, 'src', 'predefined-images', 'local-website-options'))
+    .filter(name => !name.startsWith('.'))
+    .sort();
+
+  assert.ok(trades.length, 'there are no trade image sets, so nothing can be built');
+
+    /* THE CITY AS THE FORM TELLS PEOPLE TO TYPE IT, which is the format a
+   * real lead carries. The first version of this helper said 'Houston, TX'
+   * — the shape the batch wants, not the shape the data has — and a suite
+   * written against it proves nothing about a real run. */
+  return lead(Object.assign({ trade: trades[0], city: 'Houston,Texas,United States' }, extra));
+}
+
 (async () => {
 
 /* ===================================================================== */
@@ -309,6 +431,22 @@ await atest('AND IT LISTS ONLY THIS USER\'S RUNS', async () => {
   assert.deepStrictEqual(calls.runFind[0], { user: 'u1' },
     'the list is not scoped to the signed-in user');
   assert.strictEqual(r.status, 200);
+});
+
+await atest('AND THE FLOOR STARTS AT 0, SO NOTHING IS DROPPED UNSEEN', async () => {
+  /* 7 December. The floor was 6 and a Dallas run went from 19 rows to 6
+   * the moment grading started working. The 6 was correct; the point is
+   * that Edwin could not see the other 13 or why they went.
+   *
+   *     A FILTER NOBODY HAS CHECKED IS A FILTER NOBODY SHOULD TRUST.
+   *
+   * At 0 every graded site is listed with its score, so the rubric has to
+   * earn the floor back by agreeing with him first. */
+  const r = await get('/lead-scout');
+
+  assert.match(r.body, /<option value="0" selected>/,
+    'the form drops sites by default, on a rubric nobody has checked');
+  assert.ok(!/<option value="6" selected>/.test(r.body), 'the old default is still selected');
 });
 
 await atest('AND THE DEFAULT DEPTH IS THE PIPELINE\'S, NOT A NUMBER TYPED HERE', async () => {
@@ -399,19 +537,104 @@ await atest('A GOOD POST WRITES THE RUN, THEN THE JOB, THEN JOINS THEM', async (
   assert.ok(calls.saved >= 1, 'the job id was never saved back onto the run');
 });
 
+await atest('⚠ THE CITY IS NORMALISED BEFORE ANYTHING IS SEARCHED', async () => {
+  /* Edwin, 10 December: *"Could you also fix the long wording I need to
+   * type such as Houston,Texas,United States?"*
+   *
+   * THE BOX SUGGESTS AND DOES NOT CONSTRAIN — a datalist can be ignored,
+   * and a browser without one shows a plain text field — so the normalising
+   * has to happen HERE, where it cannot be skipped. */
+  reset();
+
+  await post('/lead-scout', { city: 'Houston, TX', trade: 'plumbing' });
+
+  assert.strictEqual(calls.runCreate.length, 1, 'the run was not created');
+  assert.deepStrictEqual(calls.runCreate[0].cities, ['Houston,Texas,United States'],
+    'the run stored what was typed instead of what was searched');
+});
+
+await atest('AND THE LONG FORM STILL GOES THROUGH UNCHANGED', async () => {
+  /* Every run made before today was typed this way, and the runs list
+   * offers them back to be repeated. */
+  reset();
+
+  await post('/lead-scout', { city: 'Houston,Texas,United States', trade: 'plumbing' });
+
+  assert.deepStrictEqual(calls.runCreate[0].cities, ['Houston,Texas,United States']);
+});
+
+await atest('⚠ AND A CITY THAT CANNOT BE RESOLVED IS REFUSED, NOT SEARCHED', async () => {
+  /* A location DataForSEO does not recognise does not fail — it comes back
+   * as a search that found nothing, which reads exactly like a town with no
+   * leads in it, AFTER the search has been paid for. */
+  reset();
+
+  const out = await post('/lead-scout', { city: 'Nowhereville, TX', trade: 'plumbing' });
+
+  assert.strictEqual(out.status, 400);
+  assert.strictEqual(calls.runCreate.length, 0, 'a run was queued for a town that does not exist');
+  assert.match(out.body, /no US town/i);
+});
+
+await atest('AND AN AMBIGUOUS ONE NAMES THE CHOICES', async () => {
+  /* There is a Houston in Texas and one in Missouri. Guessing costs a paid
+   * search against the wrong town; refusing with the choices costs a
+   * click. */
+  reset();
+
+  const out = await post('/lead-scout', { city: 'Houston', trade: 'plumbing' });
+
+  assert.strictEqual(out.status, 400);
+  assert.strictEqual(calls.runCreate.length, 0, 'a state was guessed');
+  assert.match(out.body, /more than one/i);
+  assert.match(out.body, /Houston, TX/, 'the choices were not offered');
+});
+
+await atest('THE SUGGESTIONS COME BACK AS JSON, BIGGEST FIRST', async () => {
+  reset();
+
+  const out = await get('/lead-scout/cities?q=hou');
+
+  assert.strictEqual(out.status, 200);
+
+  /* THE HARNESS HANDS BACK WHAT res.json() WAS GIVEN — the object, not a
+   * string. Parsing it again is how this test first failed. */
+  const cities = out.body.cities;
+
+  assert.ok(cities.length, 'nothing was suggested');
+  assert.strictEqual(cities[0].label, 'Houston, TX');
+
+  /* ⚠ THE LABEL IS WHAT THE BOX WILL SUBMIT, so it has to be something
+   * the POST above can read back. A suggestion that cannot round-trip is
+   * a suggestion that fails the moment somebody picks it. */
+  reset();
+  await post('/lead-scout', { city: cities[0].label, trade: 'plumbing' });
+
+  assert.deepStrictEqual(calls.runCreate[0].cities, [cities[0].value],
+    'the suggestion did not survive being chosen');
+});
+
+await atest('AND A SHORT QUERY ASKS THE GAZETTEER FOR NOTHING', async () => {
+  reset();
+
+  const out = await get('/lead-scout/cities?q=h');
+
+  assert.deepStrictEqual(out.body.cities, []);
+});
+
 await atest('DEPTH IS CLAMPED, BECAUSE IT IS BILLED', async () => {
   /* `depth` reaches DataForSEO, which prices per listing. A posted 70000 is
    * not an invalid number, it is an invoice. */
   reset();
-  await post('/lead-scout', { city: 'a', trade: 'b', depth: '70000' });
+  await post('/lead-scout', { city: 'Austin, TX', trade: 'b', depth: '70000' });
   assert.strictEqual(calls.runCreate[0].depth, 700);
 
   reset();
-  await post('/lead-scout', { city: 'a', trade: 'b', depth: '-5' });
+  await post('/lead-scout', { city: 'Austin, TX', trade: 'b', depth: '-5' });
   assert.strictEqual(calls.runCreate[0].depth, 10);
 
   reset();
-  await post('/lead-scout', { city: 'a', trade: 'b', depth: 'forty' });
+  await post('/lead-scout', { city: 'Austin, TX', trade: 'b', depth: 'forty' });
   assert.strictEqual(calls.runCreate[0].depth, DEFAULTS.depth,
     'an unreadable depth did not fall back to the default');
 });
@@ -420,7 +643,7 @@ await atest('⚠ AND AN ABSENT look IS THE DEFAULT, NOT ZERO', async () => {
   /* THE BUG THIS FILE WAS WRITTEN AFTER — see the header. `|| 0` turned a
    * missing field into the most expensive setting the dial has. */
   reset();
-  await post('/lead-scout', { city: 'a', trade: 'b' });
+  await post('/lead-scout', { city: 'Austin, TX', trade: 'b' });
 
   assert.strictEqual(calls.runCreate[0].look, DEFAULTS.look,
     'a form that posted no floor asked for every graded site');
@@ -434,7 +657,7 @@ await atest('WHILE A DELIBERATE ZERO STILL MEANS EVERYTHING', async () => {
    *     THE TWO HALVES MUST BE ASSERTED TOGETHER. Either one alone
    *     passes for a route that ignores the field entirely. */
   reset();
-  await post('/lead-scout', { city: 'a', trade: 'b', look: '0' });
+  await post('/lead-scout', { city: 'Austin, TX', trade: 'b', look: '0' });
 
   assert.strictEqual(calls.runCreate[0].look, 0,
     'an explicit floor of 0 was read as a blank');
@@ -770,15 +993,17 @@ await atest('AND A REAL ONE IS SERVED FROM THIS RUN\'S FOLDER', async () => {
   const file = 'example-com.png';
   fs.writeFileSync(path.join(dir, file), Buffer.from('89504e470d0a1a0a', 'hex'));
 
-  try {
-    const r = await get(`/lead-scout/${ID}/shots/${file}`);
+  const r = await get(`/lead-scout/${ID}/shots/${file}`);
 
-    /* The handler streams, so `send` is never called and the promise does
-     * not settle on the body — the header is what this asserts. */
-    assert.strictEqual(r.headers['content-type'], 'image/png');
-  } finally {
-    fs.unlinkSync(path.join(dir, file));
-  }
+  /* The handler streams, so `send` is never called and the promise does
+   * not settle on the body — the header is what this asserts. */
+  assert.strictEqual(r.headers['content-type'], 'image/png');
+
+  /* ⚠ NOT CLEANED UP HERE. The handler STREAMS the file, so the response
+   * headers arrive before the stream has opened it — removing it in a
+   * `finally` raced the open and crashed the suite with an unhandled
+   * ENOENT on a ReadStream. The fixture folder is removed once, at the
+   * end, where nothing is still reading from it. */
 });
 
 await atest('⚠ AND AN SVG LOGO IS SERVED UNDER A POLICY THAT RUNS NOTHING', async () => {
@@ -794,18 +1019,16 @@ await atest('⚠ AND AN SVG LOGO IS SERVED UNDER A POLICY THAT RUNS NOTHING', as
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'x-logo.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
 
-  try {
-    const r = await get(`/lead-scout/${ID}/shots/x-logo.svg`);
+  const r = await get(`/lead-scout/${ID}/shots/x-logo.svg`);
 
-    assert.strictEqual(r.headers['content-type'], 'image/svg+xml');
-    assert.ok(/default-src 'none'/.test(r.headers['content-security-policy'] || ''),
-      'an SVG from a stranger is served with no content policy');
-    assert.ok(/sandbox/.test(r.headers['content-security-policy'] || ''),
-      'the sandbox directive is missing, so the file keeps this origin');
-    assert.strictEqual(r.headers['x-content-type-options'], 'nosniff');
-  } finally {
-    fs.unlinkSync(path.join(dir, 'x-logo.svg'));
-  }
+  assert.strictEqual(r.headers['content-type'], 'image/svg+xml');
+  assert.ok(/default-src 'none'/.test(r.headers['content-security-policy'] || ''),
+    'an SVG from a stranger is served with no content policy');
+  assert.ok(/sandbox/.test(r.headers['content-security-policy'] || ''),
+    'the sandbox directive is missing, so the file keeps this origin');
+  assert.strictEqual(r.headers['x-content-type-options'], 'nosniff');
+
+  /* CLEANED UP AT THE END — see the note on the test above. */
 });
 
 await atest('AND A MISSING ONE IS A 404, NOT A STREAM ERROR', async () => {
@@ -853,20 +1076,436 @@ test('AND THE JOB KIND IS REGISTERED, OR EVERY RUN SITS AT queued', () => {
   assert.match(job, /'leadscout'/, 'leadscout is not a kind Job will accept');
 });
 
-test('AND THE DEMO BUILD IS NOT WIRED YET, WHICH IS DELIBERATE', () => {
-  /* The tick box saves a selection and nothing more. Building and emailing
-   * are the next two steps and neither is written — so this asserts the
-   * ABSENCE, and will fail the day they land, which is when somebody
-   * should read this test again rather than delete it. */
+await atest('⚠ THE SCREEN SAYS THESE SITES STAY OUT OF GOOGLE', async () => {
+  /* ⚠ EVERY DEMO CARRIES A REAL BUSINESS'S NAME, ADDRESS AND PHONE, on a
+   * domain they do not own, and is sent to them as an example. The two
+   * things worth testing hardest are that nothing is built without being
+   * shown first, and that nothing built here can be found in Google. */
+  reset();
+  RUNS = [doneRun()];
+  LEADS = [buildableLead()];
+  DOMAINS = [{ domain: '1-1b.com' }];
+
+  const out = await post(`/lead-scout/${ID}/demos`, { lead: 'd'.repeat(24) });
+
+  assert.strictEqual(out.status, 200);
+
+  /* SAID ON THE SCREEN, not only in the code. The person pressing the
+   * button is the one who has to be able to defend it. */
+  assert.match(out.body, /noindex/,
+    'the screen does not say the demos are kept out of search');
+
+  assert.match(out.body, /Design/, 'there is no design picker');
+  assert.match(out.body, /1-1b\.com/, 'the domain pool is not offered');
+
+  /* ⚠ AND THE PICKER OFFERS THEMES, NOT NUMBERED LAYOUTS.
+   *
+   * It offered `designsFor(DESIGN_MODE)` — ids 1 to 20 — until
+   * 10 December, so the value posted was "4" and a sample reads
+   * `global[styleKey]`. Nothing failed: the theme fell back and the site
+   * published looking finished in a design nobody had picked.
+   *
+   * THE LABEL IS STILL "Design 5" because that is what the wizard's own
+   * tiles say; it is the VALUE that had to change. */
+  assert.match(out.body, /<option value="style5">Design 5<\/option>/,
+    'the design picker does not offer the Rank Fast themes');
+  assert.ok(!/<option value="5">/.test(out.body),
+    'the picker still offers a numbered Local Website Options layout');
+
+  /* AND THE PRICE OF THE PRODUCT IT ACTUALLY BUILDS. */
+  assert.match(out.body, /100 credits each/,
+    'the screen does not say what a demo costs, or says the wrong price');
+});
+
+await atest('AND NOTHING TICKED IS SAID PLAINLY, NOT SHOWN AS AN EMPTY TABLE', async () => {
+  reset();
+  RUNS = [doneRun()];
+  LEADS = [];
+  DOMAINS = [{ domain: '1-1b.com' }];
+
+  const out = await post(`/lead-scout/${ID}/demos`, {});
+
+  assert.strictEqual(out.status, 200);
+  assert.match(out.body, /No leads are ticked/i);
+});
+
+await atest('AND AN EMPTY DOMAIN POOL IS A SENTENCE, NOT A BROKEN PICKER', async () => {
+  /* csvBatch.js refuses a row with no domain left, so an empty pool would
+   * otherwise reach the preview as one failure per lead — every one of them
+   * blaming the lead for a fault of the account. */
+  reset();
+  RUNS = [doneRun()];
+  LEADS = [lead()];
+  DOMAINS = [];
+
+  const out = await post(`/lead-scout/${ID}/demos`, { lead: 'd'.repeat(24) });
+
+  assert.strictEqual(out.status, 200);
+  assert.match(out.body, /no website domains in the pool/i);
+});
+
+await atest('⚠ THE PREVIEW BUILDS noindex SUBMISSIONS, AND PRICES THEM', async () => {
+  reset();
+  RUNS = [doneRun()];
+  LEADS = [buildableLead()];
+  DOMAINS = [{ domain: '1-1b.com' }];
+
+  const out = await post(`/lead-scout/${ID}/demos/preview`,
+    { styleKey: 'style4', domain: '1-1b.com' });
+
+  assert.strictEqual(out.status, 200);
+  assert.strictEqual(out.body.rows.length, 1, 'the ticked lead produced no row');
+
+  const entry = out.body.rows[0].entry;
+
+  assert.strictEqual(entry['global[noindex]'], 'true',
+    'this demo would be published into Google');
+
+  /* ⚠ A ONE-PAGE SAMPLE IN A RANK FAST THEME, which is what this screen
+   * builds since 10 December. Before that it posted `global[design]` and a
+   * numbered Local Website Options layout, so every demo was an
+   * eleven-page site at 800 credits in whatever theme the fallback chose.
+   * Edwin: *"it should be one page design not the whole website spending
+   * more credit"*. */
+  assert.strictEqual(entry['global[siteMode]'], 'sample',
+    'the preview is building the 800-credit product');
+  assert.strictEqual(entry['global[styleKey]'], 'style4',
+    'the chosen design did not arrive');
+  assert.ok(!('global[design]' in entry),
+    'global[design] is still posted — the wrong design family');
+
+  assert.strictEqual(entry['global[cloudflare][domain]'], '1-1b.com');
+  assert.ok(Number.isFinite(out.body.needed), 'the preview did not price the batch');
+
+  /* AND PRICED AS ONE PAGE. One ticked lead, so `needed` is one site. */
+  assert.strictEqual(out.body.needed, 100,
+    `a demo was quoted ${out.body.needed} credits`);
+});
+
+await atest('⚠ AND AN ADDRESS WITH NO STREET DOES NOT START WITH A COMMA', async () => {
+  /* A SERVICE-AREA BUSINESS HAS NO STREET, and the preview glued the parts
+   * together regardless: ", Austin TX" for a lead whose whole address is a
+   * town. The PAGE was always right — localAddress() composes with
+   * .filter(Boolean) — so the preview was the only thing saying it.
+   *
+   *     THE WORST PLACE FOR IT TO BE WRONG. This table exists so nobody
+   *     spends credits to find out what a demo says about somebody's
+   *     business, and a stray comma is the kind of thing that makes
+   *     somebody check the wrong thing. */
+  reset();
+  RUNS = [doneRun()];
+
+  const one = buildableLead();
+
+  /* The address with its street taken off, which is what Google returns
+   * for a business that hides it. */
+  one.address = 'Austin, TX';
+
+  LEADS = [one];
+  DOMAINS = [{ domain: '1-1b.com' }];
+
+  const out = await post(`/lead-scout/${ID}/demos`, { lead: 'd'.repeat(24) });
+
+  assert.strictEqual(out.status, 200);
+
+  /* READ OFF THE RENDERED SCREEN, because the composition is in the
+   * browser script and that is where it was wrong. */
+  assert.ok(!/>\s*,\s*Austin/.test(out.body),
+    'the preview would print a leading comma');
+  assert.ok(!/'\s*,\s*'\s*\+\s*esc\(row\.city\)/.test(out.body),
+    'the address parts are still glued together unconditionally');
+  assert.match(out.body, /filter\(Boolean\)\.join\(', '\)/,
+    'the empty parts are not being dropped');
+});
+
+await atest('AND THE MENU LISTS THE SERVICES, AS A REAL ARRAY', async () => {
+  /* THE NAV IS ALL THE SERVICE ROWS DO on a sample — runGeneration reads
+   * `Object.entries(isSample ? {} : pages)`, so they build no pages. They
+   * are also most of what makes the page look like the business's own
+   * rather than a template with their name on it. */
+  reset();
+  RUNS = [doneRun()];
+  LEADS = [buildableLead()];
+  DOMAINS = [{ domain: '1-1b.com' }];
+
+  const out = await post(`/lead-scout/${ID}/demos/preview`,
+    { styleKey: 'style4', domain: '1-1b.com' });
+
+  const entry = out.body.rows[0].entry;
+
+  assert.ok(Array.isArray(entry.pages), 'pages is not an array');
+  assert.deepStrictEqual(entry.pages.map(p => p.filename), SERVICES,
+    'the service names did not reach the nav');
+
+  /* ⚠ NOT FLAT BRACKET KEYS. generateBatchRoute expands the flat shape for
+   * `global` and for nothing else, so `pages[0][filename]` would survive
+   * as a string nobody reads and the nav would come out bare on a site
+   * that published without complaint. */
+  assert.deepStrictEqual(Object.keys(entry).filter(k => k.startsWith('pages[')), [],
+    'a flat pages[...] key is being posted');
+
+  /* AND SHOWN IN THE PREVIEW, beside the address, for the same reason the
+   * address is shown: nobody should spend credits to find out what a demo
+   * says about somebody's business. */
+  assert.deepStrictEqual(out.body.rows[0].services, SERVICES,
+    'the preview table cannot show the menu');
+});
+
+await atest('AND THE NAMES ARE FETCHED ONCE AND STORED', async () => {
+  /* THE DESIGN AND DOMAIN PICKERS BOTH RE-PREVIEW ON CHANGE. One OpenAI
+   * request per click would be the cost of it; a different list each time
+   * would be worse — a preview that does not predict the build. */
+  reset();
+  RUNS = [doneRun()];
+
+  /* ⚠ THE LEAD'S OWN TRADE, NOT THE RUN'S. `trades` on a run is what was
+   * SEARCHED FOR; the key here is what the lead came back as, which is
+   * what a demo of it has to advertise. Read off the fixture rather than
+   * typed, because a fixture that says one thing and a test that says
+   * another is how 20 tests once passed against data that did not exist. */
+  const one = buildableLead();
+  const TRADE = one.trade;
+
+  LEADS = [one];
+  DOMAINS = [{ domain: '1-1b.com' }];
+
+  await post(`/lead-scout/${ID}/demos/preview`, { styleKey: 'style4', domain: '1-1b.com' });
+
+  assert.strictEqual(calls.suggest.length, 1, 'the names were not fetched');
+  assert.strictEqual(calls.suggest[0].ctx.businessType, TRADE,
+    'the names were asked for under the wrong trade');
+  assert.strictEqual(calls.runUpdate.length, 1, 'the names were not stored');
+  assert.deepStrictEqual(
+    calls.runUpdate[0].u.$set.demoServices,
+    { [TRADE]: SERVICES },
+    'stored under something other than the trade');
+
+  /* THE SECOND PREVIEW COSTS NOTHING — the run now carries them. */
+  RUNS = [doneRun({ demoServices: { [TRADE]: SERVICES } })];
+
+  const again = await post(`/lead-scout/${ID}/demos/preview`,
+    { styleKey: 'style9', domain: '1-1b.com' });
+
+  assert.strictEqual(calls.suggest.length, 1,
+    'the second preview paid for the names again');
+  assert.deepStrictEqual(again.body.rows[0].services, SERVICES,
+    'the stored names were not used');
+});
+
+await atest('AND A MENU THAT CANNOT BE NAMED STILL BUILDS, AND SAYS SO', async () => {
+  /* suggestServices IS A CALL TO SOMEBODY ELSE'S SERVICE. If it fails, the
+   * honest outcome is a plainer demo that costs what it was going to cost
+   * — not a screen that refuses to build anything because a menu could not
+   * be named. ⚠ AND NOT stubServices() AS A FALLBACK: that returns a
+   * plumber's list for every trade, so an eye doctor's demo would
+   * advertise water heater repair. */
+  reset();
+  RUNS = [doneRun()];
+
+  const bad = buildableLead();
+
+  LEADS = [bad];
+  DOMAINS = [{ domain: '1-1b.com' }];
+  SERVICES = null;
+
+  const out = await post(`/lead-scout/${ID}/demos/preview`,
+    { styleKey: 'style4', domain: '1-1b.com' });
+
+  assert.strictEqual(out.status, 200, 'a failed menu took the whole screen down');
+  assert.strictEqual(out.body.rows.length, 1, 'the demo was refused over its menu');
+  assert.deepStrictEqual(out.body.rows[0].entry.pages, [],
+    'something was put in the nav after the call failed');
+  assert.deepStrictEqual(out.body.unnamed, [bad.trade],
+    'the screen is not told which demos will look plain');
+  assert.strictEqual(calls.runUpdate.length, 0,
+    'an empty list was stored, so the next visit will not retry');
+});
+
+await atest('⚠ AND A DESIGN NOBODY OFFERED IS NOT TRUSTED', async () => {
+  /* THE FAILURE THIS PREVENTS HAS SHIPPED ONCE. A door offered a layout the
+   * build could not look up, buildOptionsFor returned the default, and
+   * Design 4 built Design 1 while nothing failed. These values come off a
+   * form, so they are whatever was posted. */
+  reset();
+  RUNS = [doneRun()];
+  LEADS = [buildableLead()];
+  DOMAINS = [{ domain: '1-1b.com' }];
+
+  const out = await post(`/lead-scout/${ID}/demos/preview`, {
+    styleKey: '../../etc/passwd',
+    domain: 'somebody-elses.com',
+  });
+
+  assert.strictEqual(out.status, 200);
+
+  const entry = out.body.rows[0].entry;
+
+  assert.notStrictEqual(entry['global[styleKey]'], '../../etc/passwd',
+    'a design that is not on the list reached the build');
+  assert.strictEqual(entry['global[styleKey]'], 'style',
+    'an unknown design did not fall back to the first theme');
+  assert.strictEqual(entry['global[cloudflare][domain]'], '1-1b.com',
+    'a domain that is not in the pool reached the build');
+});
+
+await atest('⚠ DELETING A RUN TAKES ITS LEADS AND ITS FILES WITH IT', async () => {
+  /* Edwin, 10 December: *"there should be a way to delete a row on these
+   * results"*. A run is three things — the row, its leads, and the
+   * screenshots and logos on disk — and removing one of the three leaves
+   * either a screen with nothing on it or files nothing can reach. */
+  reset();
+  RUNS = [doneRun()];
+  LEADS = [buildableLead()];
+
+  const dir = shotDirFor(ID);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'example-com.png'), 'x');
+
+  const out = await post(`/lead-scout/${ID}/delete`, {});
+
+  assert.strictEqual(out.status, 302, 'the delete did not redirect back to the list');
+
+  assert.strictEqual(calls.leadDelete.length, 1, 'the leads were not deleted');
+  assert.strictEqual(calls.runDelete.length, 1, 'the run row was not deleted');
+
+  /* ⚠ SCOPED TO THE OWNER IN THE QUERY, not checked afterwards — the same
+   * rule every other :id route in this app follows. */
+  assert.ok(calls.leadDelete[0].user, 'the lead delete is not scoped to the user');
+  assert.ok(calls.runDelete[0].user, 'the run delete is not scoped to the user');
+
+  assert.ok(!fs.existsSync(dir), 'the screenshots and logos were left on disk');
+
+  /* AND THE PARENT, not just the shots folder — otherwise one empty
+   * directory accumulates per deleted run, for ever. */
+  assert.ok(!fs.existsSync(path.dirname(dir)), 'an empty run folder was left behind');
+});
+
+await atest('AND THE LEADS GO BEFORE THE ROW DOES', async () => {
+  /* A run row without its leads is a screen that loads and says nothing; a
+   * run deleted before its leads leaves rows no screen can reach. If this
+   * fails half way the run is still listed and the delete can be pressed
+   * again, which is the recoverable order. */
+  reset();
+  RUNS = [doneRun()];
+  LEADS = [buildableLead()];
+
+  const order = [];
+  const realLeadDelete = LeadStub.deleteMany;
+  const realRunDelete = LeadRunStub.deleteOne;
+
+  LeadStub.deleteMany = async (q) => { order.push('leads'); return realLeadDelete(q); };
+  LeadRunStub.deleteOne = async (q) => { order.push('run'); return realRunDelete(q); };
+
+  try {
+    await post(`/lead-scout/${ID}/delete`, {});
+  } finally {
+    LeadStub.deleteMany = realLeadDelete;
+    LeadRunStub.deleteOne = realRunDelete;
+  }
+
+  assert.deepStrictEqual(order, ['leads', 'run'],
+    'the run row was deleted before its leads');
+});
+
+await atest('⚠ BUT NOT WHILE THE SEARCH IS STILL RUNNING', async () => {
+  /* The job writes leads and screenshots as it goes. Deleted mid-run, the
+   * rows and the folder go and the job carries on recreating both — a run
+   * that was deleted, is not listed, and is still writing to disk. */
+  for (const status of ['queued', 'running']) {
+    reset();
+    RUNS = [doneRun({ status })];
+    LEADS = [buildableLead()];
+
+    const out = await post(`/lead-scout/${ID}/delete`, {});
+
+    assert.strictEqual(out.status, 400, `a ${status} run was deleted`);
+    assert.strictEqual(calls.runDelete.length, 0, `a ${status} run row was removed`);
+    assert.strictEqual(calls.leadDelete.length, 0, `a ${status} run's leads were removed`);
+  }
+});
+
+await atest('AND THE CONFIRM SCREEN SAYS WHAT GOES AND WHAT STAYS', async () => {
+  /* ⚠ THE DEMOS STAY, and saying so is the point of the screen. Somebody
+   * who has built demos will not press a red button unless they are told
+   * the published websites survive it — and they do: a demo is a
+   * CloudflareSite with its own address and its own delete flow, which
+   * unpublishes it from Cloudflare first. */
+  reset();
+  RUNS = [doneRun()];
+
+  const withDemo = buildableLead();
+  withDemo.demo = 'e'.repeat(24);
+
+  LEADS = [buildableLead(), withDemo];
+
+  const out = await get(`/lead-scout/${ID}/delete`);
+
+  assert.strictEqual(out.status, 200);
+  assert.match(out.body, /cannot be undone/i, 'the screen does not say it is permanent');
+  assert.match(out.body, /demo website/i, 'the screen does not mention the demos');
+  assert.match(out.body, /stays up|stay up/i, 'the screen does not say the demos survive');
+  assert.match(out.body, /Keep it/, 'there is no way out of the screen');
+
+  /* AND IT DELETES NOTHING ITSELF. A confirm page that acted would be
+   * reachable from a link, which means reachable by anything that follows
+   * links. */
+  assert.strictEqual(calls.runDelete.length, 0, 'the GET deleted the run');
+  assert.strictEqual(calls.leadDelete.length, 0, 'the GET deleted the leads');
+});
+
+await atest('AND ANOTHER ACCOUNT CANNOT DELETE A RUN', async () => {
+  reset();
+  RUNS = [doneRun({ user: 'someone-else' })];
+  LEADS = [buildableLead()];
+
+  const out = await post(`/lead-scout/${ID}/delete`, {});
+
+  assert.strictEqual(out.status, 404);
+  assert.strictEqual(calls.runDelete.length, 0, "another account's run was deleted");
+  assert.strictEqual(calls.leadDelete.length, 0, "another account's leads were deleted");
+});
+
+await atest('AND ANOTHER ACCOUNT CANNOT PREVIEW A RUN', async () => {
+  reset();
+  RUNS = [doneRun({ user: 'somebody-else' })];
+  LEADS = [buildableLead()];
+  DOMAINS = [{ domain: '1-1b.com' }];
+
+  const out = await post(`/lead-scout/${ID}/demos/preview`, { design: '4', domain: '1-1b.com' });
+
+  assert.strictEqual(out.status, 404);
+  assert.deepStrictEqual(out.body.rows, []);
+});
+
+test('AND EMAILING IS STILL NOT WIRED, WHICH IS DELIBERATE', () => {
+  /* ⚠ THIS TEST USED TO SAY "the demo build is not wired yet", and its own
+   * comment said it would fail the day that landed, and that somebody
+   * should read it again rather than delete it. That day was 10 December.
+   *
+   * The build half is now wired and asserted above. The EMAIL half is not,
+   * and it is the half worth keeping an absence test on: sending to a list
+   * of addresses this tool scraped is a step nobody has reviewed, and it is
+   * one import away at any time. */
   const src = fs.readFileSync(path.join(__dirname, 'routes', 'leadScoutRoute.js'), 'utf8');
 
   assert.ok(!/sendMail|nodemailer|sendEmail/i.test(src),
     'this route can send email, which nothing has reviewed');
-  assert.ok(!/registerGenerator|generateRoute|PRICING/.test(src),
-    'this route builds sites, which belongs behind the tick box');
 });
 
 /* ===================================================================== */
+
+/* ⚠ THE FIXTURE'S FILES, REMOVED ONCE, HERE.
+ *
+ * Two tests above write into `leads/aaaaaaaaaaaaaaaaaaaaaaaa/shots/` to
+ * exercise the screenshot route. Left behind, that folder is in the repo —
+ * and rsync SHIPPED IT TO THE SERVER, where a fixture run id sat in
+ * production looking like a real search. See the note in test-lead-scout.js
+ * about `leads/` and --delete.
+ *
+ * AT THE END RATHER THAN PER TEST, because the route streams: the response
+ * is asserted before the file has been opened, so a per-test delete races
+ * the stream. */
+fs.rmSync(path.join(process.cwd(), 'leads', ID), { recursive: true, force: true });
 
 console.log(`\n${passed} passed, ${failed} failed\n`);
 process.exit(failed ? 1 : 0);

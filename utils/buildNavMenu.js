@@ -14,6 +14,7 @@
 // LOCATIONS appears only when the user asked for location pages.
 
 const { slugify } = require('./slugify.js');
+const { urlFile } = require('./pageHref');
 const { formatCityForSchema } = require('./formatCityForSchema');
 
 /** `pages` may arrive as an object keyed by index rather than an array. */
@@ -41,6 +42,29 @@ const buildNavMenu = function (template, globalValues, pages, basePath, mainLoca
   const isSample = globalValues.siteMode === 'sample';
   const href = (realHref) => (isSample ? './' : realHref);
 
+  /* ⚠ EVERY LINK BELOW DROPS .html ON A CLOUDFLARE BUILD — 8 December.
+   *
+   * Cloudflare Pages 308s /foo.html to /foo. With .html in the nav, every
+   * internal link on the site pointed at a redirect, and the URL Google
+   * ends up indexing had no link anywhere pointing at it:
+   *
+   *     Referring page    None detected
+   *
+   * That line, on a page that fetched successfully and allowed indexing,
+   * is what an orphan looks like. A redirect does not hide a page — it
+   * moves the link onto a URL that is not the one being indexed.
+   *
+   * `asUrl()` IS APPLIED BEFORE href(), not after: href() answers "is this
+   * a sample", asUrl() answers "does the extension stay on", and a sample
+   * returns './' which has no extension to strip.
+   *
+   * ⚠ NOT CALLED `page`. It was, and the multi-service branch below does
+   * `pagesArr.map(page => ...)` — the loop variable shadowed the helper and
+   * threw "page is not a function" on any site with more than one service.
+   * The single-service branch above it worked fine, so a one-service build
+   * would have passed and every real site would have failed. */
+  const asUrl = (file) => urlFile(file, globalValues);
+
   const isAbout    = context === 'aboutus';
   const isContact  = context === 'contact';
   const isService  = context === 'services';
@@ -60,7 +84,7 @@ const buildNavMenu = function (template, globalValues, pages, basePath, mainLoca
     // straight to it.
     const only = pagesArr[0];
     const slug = slugify(only.filename || '');
-    const linkHref = href(`${basePath}${slug}-${mainLocationSlug}.html`);
+    const linkHref = href(`${basePath}${asUrl(`${slug}-${mainLocationSlug}.html`)}`);
     const active = isService && slug === currentSlug ? 'active' : '';
 
     items += `
@@ -71,7 +95,7 @@ const buildNavMenu = function (template, globalValues, pages, basePath, mainLoca
   } else if (pagesArr.length > 1) {
     const links = pagesArr.map(page => {
       const slug = slugify(page.filename || '');
-      const linkHref = href(`${basePath}${slug}-${mainLocationSlug}.html`);
+      const linkHref = href(`${basePath}${asUrl(`${slug}-${mainLocationSlug}.html`)}`);
       const active = isService && slug === currentSlug ? 'active' : '';
 
       return `
@@ -98,7 +122,7 @@ const buildNavMenu = function (template, globalValues, pages, basePath, mainLoca
   if (globalValues.wantsLocationPages && locationPages.length) {
     const links = locationPages.map(loc => {
       const locSlug = slugify(loc.slug || loc.display || '');
-      const linkHref = href(`${basePath}location-${locSlug}.html`);
+      const linkHref = href(`${basePath}${asUrl(`location-${locSlug}.html`)}`);
       const active = isLocation && locSlug === currentSlug ? 'active' : '';
 
       // Show the city only: "Round Rock", not "Round Rock, TX"
@@ -125,9 +149,36 @@ const buildNavMenu = function (template, globalValues, pages, basePath, mainLoca
 
   /* ----------------------------------------------------------- CONTACT */
 
+  /* ⚠ `nav-contact` EXISTS BECAUSE THE href STOPPED BEING A STABLE HOOK.
+   *
+   * Designs 5, 7, 8 and 9 draw this link as a filled button, and all four
+   * selected it with `[href$="contact.html"]` — 62 selectors between them.
+   * style5.css said why, in as many words: *"SELECTED BY ITS href, NOT BY A
+   * CLASS, and that is the whole reason this is possible without touching
+   * anything shared ... THE MARKUP ALREADY SAYS WHICH LINK THIS IS. It says
+   * it in the href."*
+   *
+   * That held for two years and stopped holding today. The .html fix makes
+   * this href `contact` on a Cloudflare build, so `$="contact.html"` matched
+   * nothing: the button lost its fill, its padding and its radius, AND the
+   * `:not([href$="contact.html"])` exclusions stopped excluding it, so it
+   * also picked up the underline every other nav link wears. Four designs,
+   * every Cloudflare build, and nothing anywhere went red — Edwin asked me
+   * to make the contact link a button and it already was one.
+   *
+   *     A SELECTOR THAT READS A URL IS COUPLED TO THE URL'S FORM.
+   *
+   * The class costs Designs 1-6 an unused class name in their markup, which
+   * is what the comment above was avoiding. That is the cheaper half of this
+   * trade by a wide margin.
+   *
+   * PurgeCSS KEEPS IT: the safelist in webpack.config.js carries /^nav/, so
+   * the name has to start with `nav`. `contact-btn` would have been purged
+   * out of the stylesheet and the button would have vanished again — in the
+   * production build only. */
   items += `
                                 <li class="nav-item">
-                                  <a class="nav-link ${isContact ? 'active' : ''}" href="${href(`${basePath}contact.html`)}">CONTACT</a>
+                                  <a class="nav-link nav-contact ${isContact ? 'active' : ''}" href="${href(`${basePath}${asUrl('contact.html')}`)}">CONTACT</a>
                                 </li>`;
 
   const containerMenu = `<div class="collapse navbar-collapse container-nav-menu" id="navbarNav">

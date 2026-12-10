@@ -8,6 +8,7 @@ const { buildNavMenu } = require('./buildNavMenu');
 const { normalizeDomain}  = require('./normalizeDomain');
 const { getFullStateName } = require('./getFullStateName');
 const { canonicalTag } = require('./canonicalUrl');
+const { fillLegalLinks } = require('./legalLinks');
 const { escapeAttr } = require('./helpers');
 
 const basePath = '';
@@ -30,6 +31,11 @@ const buildTermsOfUsePage = function (
          // ✅ Build & inject Services / Locations menus (and remove wrappers if empty)
          const context = 'termsofuse';
          termsOfUse = buildNavMenu(termsOfUse, globalValues, pages, basePath, slugify(globalValues.location), globalValues.location, context);
+
+        /* The three legal pages cross-link each other, and those hrefs were
+         * hardcoded with .html in the template. See the longer note in
+         * buildPrivacyPolicyPage.js — same change, same reason. */
+        termsOfUse = fillLegalLinks(termsOfUse, globalValues, basePath);
 
 
         // ONE definition of this page's title and description, used by the

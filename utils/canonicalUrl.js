@@ -33,6 +33,7 @@
 // is static-only, exactly like the sitemap.
 
 const { siteBaseUrl } = require('./buildSitemap');
+const { urlFile } = require('./pageHref');
 
 /**
  * @param {object} globalValues  needs .domain
@@ -52,7 +53,18 @@ function canonicalUrl(globalValues = {}, htmlFile = '') {
 
   if (!file || file === 'index.html') return `${base}/`;
 
-  return `${base}/${file}`;
+  /* ⚠ THE EXTENSION COMES OFF ON A CLOUDFLARE BUILD, and this line is half
+   * the reason those sites would not index.
+   *
+   * Cloudflare Pages 308s /foo.html to /foo, so a canonical naming the
+   * .html URL points at a redirect — and Search Console showed Google
+   * overruling it: "User-declared canonical …-plano-tx.html,
+   * Google-selected canonical: Inspected URL". The page was telling a
+   * crawler its real address was somewhere the crawler had just been
+   * bounced away from.
+   *
+   * See utils/pageHref.js for the whole finding. */
+  return `${base}/${urlFile(file, globalValues)}`;
 }
 
 /**

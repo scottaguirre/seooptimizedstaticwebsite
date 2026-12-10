@@ -1,5 +1,18 @@
 // utils/injectPagesInterlinks.js
+//
+// ⚠ THIS FILE WRITES URLs INTO BODY COPY, AND IT WAS MISSED — 9 December.
+//
+// Its sibling injectIndexInterlinks.js was fixed with the rest of the .html
+// change; this one was not, because the fix was scoped to "the four writers"
+// and nobody counted. The result on the live site: the nav pointed at
+// /stump-grinding-san-antonio-tx and the sentence in the paragraph below it
+// pointed at /stump-grinding-san-antonio-tx.html, which Cloudflare 308s.
+//
+// Two files doing the same job and only one of them reading the flag is
+// exactly the drift utils/sectionToggle.js exists because of — and here it
+// cost a second rebuild and re-upload to find.
 const { slugify } = require('./slugify');
+const { urlFile } = require('./pageHref');
 const { appendSentence } = require('./injectIndexInterlinks');
 const { businessShape } = require('./businessShape');
 
@@ -236,7 +249,9 @@ function injectPagesInterlinks(
           // falls through to the location branch below and produces
           // location-contact.html, which does not exist.
           if (slug === 'contact') {
-            const contactHref = entry.href || 'contact.html';
+            /* entry.href ARRIVES ALREADY RESOLVED from buildRankFastLinks,
+             * which reads the same flag. Only the fallback is ours. */
+            const contactHref = entry.href || urlFile('contact.html', globalValues);
 
             if (entry.anchor) {
               // An exact anchor was specified — Rank Fast requires "Contact
@@ -287,10 +302,15 @@ function injectPagesInterlinks(
           const anchorKey = slug.replace(/-/g, ' ').toLowerCase();
           if (usedAnchorTexts.has(anchorKey)) continue;
 
-          // Build href depending on type
-          const href = entry.href || (isService
+          // Build href depending on type.
+          //
+          // ⚠ THROUGH urlFile, like its sibling at injectIndexInterlinks.js
+          // line 62. These are the links that sit in the middle of a
+          // sentence, so a reader clicking one gets the redirect and a
+          // crawler following one is handed the URL we are not indexing.
+          const href = entry.href || urlFile(isService
             ? `${normalizedSlug}-${slugify(mainLocation)}.html`
-            : `location-${normalizedSlug}.html`);
+            : `location-${normalizedSlug}.html`, globalValues);
 
 
           // Try to link natural occurrence (allow hyphen or space)

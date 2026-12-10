@@ -44,6 +44,15 @@ const { US } = require('../helpers');
 /** The four boxes, in the order they appear on the form. */
 const PARTS = ['street', 'city', 'state', 'zip'];
 
+/**
+ * The two no product can do without.
+ *
+ * `location` is composed from exactly these, buildSchema reads
+ * addressLocality and addressRegion off it, and the towns list is compared
+ * against it. See the note on localAddress().
+ */
+const ALWAYS = new Set(['city', 'state']);
+
 /** What the customer sees beside each one. */
 const LABELS = {
   street: 'Street address',
@@ -79,10 +88,54 @@ function knownState(state) {
  * street box rather than reporting "Address Required" about a box that is
  * not on the screen in this mode.
  *
- * @param {object} global  req.body.global
+ * ⚠ THE PARTS ARE REQUIRED BY THE RENDERER, NOT BY THE ADDRESS — 10 Dec.
+ *
+ * Everything in the header above is about Local Website Options, and so is
+ * the strictness. THAT renderer reads the parts as separate fields:
+ * render/schema.js writes `streetAddress` and `postalCode` from
+ * `business.street` and `business.zip`, and five chrome.js files print
+ * them. A blank one there is a PostalAddress node with a hole in it and a
+ * footer address that stops mid-line — silently, after it is indexed.
+ *
+ * A ONE-PAGE SAMPLE READS NONE OF THEM. It goes through utils/buildSchema.js,
+ * which takes the composed `address` STRING and works from that alone:
+ *
+ *     streetAddress: globalValues.address,
+ *     postalCode:    globalValues.address.match(/\b\d{5}\b/)?.[0] || ""
+ *
+ * Nothing in that pipeline reads `street` or `zip` as a field at all.
+ *
+ *     SO THEY ARE REQUIRED WHERE THE BUILD READS THEM AS THEIR OWN
+ *     FIELDS, AND NOT WHERE IT READS THE ADDRESS AS ONE STRING.
+ *
+ * THAT IS WHAT `readsParts` NAMES, and it is one question rather than two
+ * booleans, because street and ZIP are absent for the same reason and
+ * tolerated by the same code.
+ *
+ * ⚠ THE CITY AND THE STATE ARE REQUIRED EITHER WAY. `location` is composed
+ * from exactly those two, buildSchema reads `addressLocality` and
+ * `addressRegion` off it, and validateAndNormalizeLocationPages compares
+ * towns against it. There is no product here that can do without them.
+ *
+ * WHY IT MATTERS: Lead Scout demos are built from what Google returned, and
+ * service-area businesses — most plumbers, most HVAC companies — publish no
+ * street address at all, on purpose. Refusing those refuses a large part of
+ * the list this feature works from, and a demo showing "Dallas, TX" shows
+ * exactly what that business says about itself.
+ *
+ *     ⚠ AND THE ALTERNATIVE IS NEVER TO INVENT ONE. A demo is sent to the
+ *     business whose address is printed on it, and a guessed street or ZIP
+ *     reads as carelessness about them specifically.
+ *
+ * THE SHAPE CHECK STILL APPLIES EITHER WAY. Optional means "may be absent",
+ * never "may be four digits" — a wrong ZIP is wrong in both products.
+ *
+ * @param {object}  global               req.body.global
+ * @param {boolean} [options.readsParts] false where the build composes the
+ *                                       parts into one address string
  * @returns {{ ok, fields, street, city, state, zip, address, location }}
  */
-function localAddress(global = {}) {
+function localAddress(global = {}, { readsParts = true } = {}) {
   const street = trim(global.street);
   const city = trim(global.city);
   const state = trim(global.state).toUpperCase();
@@ -90,7 +143,9 @@ function localAddress(global = {}) {
 
   const fields = [];
 
-  for (const part of PARTS) {
+  const needed = readsParts ? PARTS : PARTS.filter(part => ALWAYS.has(part));
+
+  for (const part of needed) {
     const value = { street, city, state, zip }[part];
     if (!value) fields.push({ name: `global[${part}]`, message: 'Required' });
   }

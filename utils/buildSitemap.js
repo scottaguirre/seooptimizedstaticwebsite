@@ -14,6 +14,11 @@ const fs = require('fs');
 const path = require('path');
 const { normalizeDomain } = require('./normalizeDomain');
 
+/* REQUIRED LAZILY INSIDE collectUrls BELOW, not here: pageHref.js is
+ * required by canonicalUrl.js, which requires this file for siteBaseUrl —
+ * a plain require at the top closes that circle and hands one of the three
+ * an empty object at load time. */
+
 /**
  * Absolute site root, e.g. https://www.example.com
  * Returns '' when there is no usable domain, which disables sitemap output.
@@ -74,7 +79,7 @@ const NOINDEX_PAGES = [
  * priority/changefreq are hints only — Google ignores them these days — but
  * they cost nothing and other crawlers still read them.
  */
-function collectUrls(distDir, baseUrl) {
+function collectUrls(distDir, baseUrl, globalValues = {}) {
   let files = [];
   try {
     files = fs.readdirSync(distDir)
@@ -84,15 +89,33 @@ function collectUrls(distDir, baseUrl) {
     return [];
   }
 
+  /* ⚠ THE EXTENSION COMES OFF ON A CLOUDFLARE BUILD — 8 December.
+   *
+   * This file was the other half of why Cloudflare sites indexed their home
+   * page and nothing else. Cloudflare Pages 308s /foo.html to /foo, so every
+   * <loc> here named a redirect, and the URL that actually serves had no
+   * sitemap entry at all: "No referring sitemaps detected", on a page that
+   * fetched successfully and allowed indexing.
+   *
+   * AND THE HOME PAGE IS WHY IT WAS SO HARD TO SEE. index.html is written
+   * as the bare root below, which does not redirect — so it was the one
+   * page pointed at correctly, and the one page that indexed. The symptom
+   * read as "Cloudflare only indexes the first page"; the cause was that
+   * the first page was the only one we got right. */
+  const { urlFile } = require('./pageHref');
+
   const rank = (file) => {
     if (file === 'index.html') {
       return { loc: `${baseUrl}/`, priority: '1.0', changefreq: 'weekly' };
     }
+
+    const name = urlFile(file, globalValues);
+
     if (file.startsWith('location-')) {
-      return { loc: `${baseUrl}/${file}`, priority: '0.7', changefreq: 'monthly' };
+      return { loc: `${baseUrl}/${name}`, priority: '0.7', changefreq: 'monthly' };
     }
     // service pages
-    return { loc: `${baseUrl}/${file}`, priority: '0.8', changefreq: 'monthly' };
+    return { loc: `${baseUrl}/${name}`, priority: '0.8', changefreq: 'monthly' };
   };
 
   const urls = files.map(rank);
@@ -147,7 +170,7 @@ function buildSitemap(distDir, globalValues = {}) {
       return result;
     }
 
-    const urls = collectUrls(distDir, baseUrl);
+    const urls = collectUrls(distDir, baseUrl, globalValues);
     if (!urls.length) {
       console.warn('   ⚠️ No HTML pages found — skipping sitemap.xml');
       return result;

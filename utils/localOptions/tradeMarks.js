@@ -194,6 +194,52 @@ function concrete({ shoulder = 20, shoulderY = -10, waist = 17, waistY = 8,
   };
 }
 
+/* RECORDING STUDIO — a studio condenser microphone in its shockmount.
+ *
+ * WHY A MICROPHONE AND NOT A CONSOLE, A WAVEFORM OR A PAIR OF HEADPHONES.
+ * A console is a rectangle of knobs: at 28px it is a grey box. A waveform
+ * is the symbol for audio in general, which is why every podcast app has
+ * one, and it says nothing about a room you can book. Headphones belong to
+ * the listener rather than to the studio.
+ *
+ * A large-diaphragm condenser is the one object in this trade with a
+ * silhouette nothing else shares, and it is the thing a musician pictures
+ * when they picture a studio.
+ *
+ * THE GRILLE IS A CIRCLE INSIDE A CAPSULE, DRAWN AS ONE PATH WITH
+ * fill-rule: evenodd — the same move the HVAC ring makes below. Two paths
+ * would need the renderer to agree about which sits on top, and it has no
+ * opinion.
+ *
+ * THE YOKE IS WHAT STOPS IT READING AS A LOLLIPOP. A capsule on a stick is
+ * a sweet, a thermometer or a magnifying glass depending on the viewer; the
+ * two arms either side of the body are the whole difference, so they stay
+ * at every size and sit OUTSIDE the body's silhouette where a shrinking
+ * image cannot merge them into it. */
+function recordingstudio({ halfW = 16, top = -46, bodyH = 52, yoke = 25 } = {}) {
+  const bottom = n(top + bodyH);
+  const midY = n(top + bodyH / 2);
+  const grille = n(halfW - 6);
+
+  return {
+    paths: [
+      /* The body: a capsule, with the grille circle knocked out of it. */
+      `M${-halfW} ${n(top + halfW)}a${halfW} ${halfW} 0 0 1 ${halfW * 2} 0`
+        + `v${n(bodyH - halfW * 2)}a${halfW} ${halfW} 0 0 1 ${-halfW * 2} 0Z`
+        + `M${-grille} ${n(top + halfW)}a${grille} ${grille} 0 1 0 ${grille * 2} 0`
+        + `a${grille} ${grille} 0 1 0 ${-grille * 2} 0Z`,
+
+      /* The shockmount yoke: two arms clear of the body, joined under it. */
+      `M${-yoke} ${n(top + 14)}h5v${n(bodyH - 6)}h${yoke * 2 - 10}v${-(bodyH - 6)}h5`
+        + `v${n(bodyH + 2)}h${-(yoke * 2)}Z`,
+
+      /* The stem down to the stand, and the stand's collar. */
+      `M-4 ${bottom}h8v16h-8Z`,
+      `M-17 ${n(top + bodyH + 16)}h34v9h-34Z`,
+    ],
+  };
+}
+
 /* HVAC — a fan in its ring. Three blades at 120°, each a leaf drawn once
  * and rotated by the renderer, so they cannot drift apart. */
 function hvac({ ring = 38, ringIn = 31, hub = 7.5 } = {}) {
@@ -684,6 +730,7 @@ function frenchdrain({ len = 34, r = 11 } = {}) {
 
 const MARKS = {
   plumbing, roofing, electrician, concrete, hvac, painter, lawyer, laptop,
+  recordingstudio,
   chiropractor, physicaltherapy, doctor,
   dentist, eyedoctor, fencing, treeremoval, landscaping, paving,
   swimmingpool, junkremoval, movingcompany, appliancerepair, waterdamage,
@@ -720,6 +767,9 @@ const FOR_TRADE = {
   'french-drain-installation': 'frenchdrain',
   'web-design': 'laptop',
   coding: 'laptop',
+  /* 8 December. The slug is what imageFolderFor() returns for the type, so
+   * it matches the photographs folder rather than the dropdown label. */
+  'recording-studio': 'recordingstudio',
 };
 
 /** One mark as an <svg> string, at any size, in any ink. */

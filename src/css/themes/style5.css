@@ -82,16 +82,37 @@
 
 :root {
     /* PURPLE SINCE 15 NOVEMBER, at Edwin's request: the header, the hero's
-       background band and everything else --brand reaches. White on it is
-       8.67:1, down from the blue's 9.30 and still far clear. */
-    --brand:        #5629ba;      /* header, hero band, FAQ bars, card icons         */
+       background band and everything else --brand reaches.
+
+       DEEPER PURPLE SINCE 9 DECEMBER, also his: #5629ba -> #3c0da2. White on
+       it is 11.85:1, up from 8.67 — this is a darker purple, so every white
+       label on a --brand surface gained contrast and none needed checking
+       the other way. Nothing else in the palette moved: --brand-dark is a
+       separate token and stayed at #262450. */
+    --brand:        #3c0da2;      /* header, hero band, FAQ bars, card icons         */
 
     /* THE HERO'S RIGHT COLUMN, also Edwin's, same day. It is not ONLY that
        column: this token is the dark ink the mint controls are labelled
        in — the CTA, the CONTACT button, the dropdown hover — so it was
        measured against the mint as well as under the white headline.
-       --brand-dark on --cta is 9.03:1 and on --cta-dark is 6.64:1. */
-    --brand-dark:   #262450;      /* the hero's right column, and the mint's ink     */
+
+       #262450 -> #262368 ON 9 DECEMBER, Edwin's, asked for as "the hero
+       section" — which is this token and not --navy, though the two held the
+       same value. --navy is the phone band and the dark sections; it has NOT
+       moved, and the two are now visibly different colours rather than one
+       value written twice.
+
+       ALL FOUR MEASUREMENTS REDONE, because this token is ink as well as a
+       background and a change to it lands on three mint surfaces:
+
+           white on the hero column   14.48:1 -> 13.79:1
+           ink on --cta                9.03:1 ->  8.60:1
+           ink on --cta-dark           6.64:1 ->  6.33:1
+
+       Every one still clears AAA for body text. The new value is slightly
+       LIGHTER than the old (luminance .02614 against .02253), so the losses
+       are small and in the expected direction. */
+    --brand-dark:   #262368;      /* the hero's right column, and the mint's ink     */
     --accent:       #51e5a5;      /* the mint — ON DARK ONLY, see --accent-ink       */
     /* --navy IS NOT --brand-dark, THOUGH THEY AGREE AGAIN. Both were
        #012B7F, which made them look like one value written twice. They are
@@ -183,8 +204,19 @@
     /* AND THE SAME FOR THE OTHER TWO. Three rules below reach for the brand
        and the accent at partial opacity, and all three had the channels
        written out by hand as literal numbers. That is a repalette which
-       silently leaves three hairlines behind in the OLD brand colour. */
-    --brand-rgb:    86, 41, 186;
+       silently leaves three hairlines behind in the OLD brand colour.
+
+       ⚠ AND THAT IS EXACTLY WHAT HAPPENED, 9 December. --brand went
+       #5629ba -> #3c0da2 and this line did not move with it, so --faq-rule
+       and --price-rule kept drawing in the old purple — the two hairlines
+       this comment was written to prevent, left behind by the person who
+       wrote the comment.
+
+       86, 41, 186 was #5629ba. 60, 13, 162 is #3c0da2.
+
+           A WARNING IN A COMMENT IS NOT A GUARD. test-theme-tokens.js now
+           checks every --x-rgb against its --x in all nine themes. */
+    --brand-rgb:    60, 13, 162;
     --accent-rgb:   81, 229, 165;
 
     /* THE HERO SCRIM, AS ITS OWN KNOB. It was --navy for a while, matching
@@ -433,17 +465,17 @@
    blue bar — which is the invisible-dropdown bug of 13 November in a new
    place, and it is why the earlier, less specific rule above was not enough
    on its own: this one carries !important. */
-#headerColor a.nav-link:not([href$="contact.html"]),
+#headerColor a.nav-link:not(.nav-contact),
 #headerColor .menu-item a {
     color: #fff !important;
     background: none;
 }
 
-#headerColor a.nav-link:not([href$="contact.html"]):hover,
+#headerColor a.nav-link:not(.nav-contact):hover,
 #headerColor .menu-item a:hover,
-#headerColor a.nav-link.active:not([href$="contact.html"]),
+#headerColor a.nav-link.active:not(.nav-contact),
 #headerColor .current-menu-item a,
-#headerColor a.nav-link.active:not([href$="contact.html"]):hover,
+#headerColor a.nav-link.active:not(.nav-contact):hover,
 #headerColor .current-menu-item a:hover {
     /* THE YELLOW, which on this bar is the only colour that reads as a
        state change. --brand-dark on --brand is 1.37:1 — the hover would
@@ -460,7 +492,7 @@
 /* THE CONTACT BUTTON IS EXCLUDED. It is a filled purple block and already
    says it is current with a white ring; a purple bar inside it would be
    invisible, and a bar under it would look like a fault. */
-#headerColor .navbar-nav .nav-link:not([href$="contact.html"])::before,
+#headerColor .navbar-nav .nav-link:not(.nav-contact)::before,
 #headerColor .menu-item a::before {
     content: "";
     position: absolute;
@@ -477,13 +509,13 @@
     transition: opacity .15s ease, transform .15s ease;
 }
 
-#headerColor .navbar-nav .nav-link:not([href$="contact.html"]):hover::before,
+#headerColor .navbar-nav .nav-link:not(.nav-contact):hover::before,
 #headerColor .menu-item a:hover::before {
     opacity: 0.55;
     transform: scaleX(1);
 }
 
-#headerColor .navbar-nav a.nav-link.active:not([href$="contact.html"])::before,
+#headerColor .navbar-nav a.nav-link.active:not(.nav-contact)::before,
 #headerColor .current-menu-item a::before {
     opacity: 1;
     transform: scaleX(1);
@@ -498,20 +530,32 @@
 
 /* ---- CONTACT, as a button ----
 
-   SELECTED BY ITS href, NOT BY A CLASS, and that is the whole reason this is
-   possible without touching anything shared.
+   SELECTED BY A CLASS SINCE 9 DECEMBER. What it was before, and why, is kept
+   here because it was a good argument that an unrelated change falsified.
 
-   utils/buildNavMenu.js REPLACES the nav block in every template and writes
-   CONTACT last, as a plain .nav-link. Adding a class to it would mean editing
-   that file — which builds the nav for all seven designs, so Designs 1-6
-   would start carrying a class for a button only this stylesheet draws.
+   It used to be `[href$="contact.html"]`. The case for that: buildNavMenu.js
+   writes CONTACT last as a plain .nav-link for every design, so a class
+   there would make Designs 1-6 carry a class for a button only this
+   stylesheet draws — and *"THE MARKUP ALREADY SAYS WHICH LINK THIS IS. It
+   says it in the href."* `$=` even survived "../contact.html" on a nested
+   page.
 
-       THE MARKUP ALREADY SAYS WHICH LINK THIS IS. It says it in the href.
+   Then the Cloudflare indexing fix made that href `contact`, with no
+   extension (the reasoning is at the top of utils/pageHref.js). All 17
+   selectors in this file missed at once. The button lost its fill, its
+   padding and its radius — and the `:not(...)` exclusions stopped excluding
+   it, so it ALSO grew the underline every other nav link wears. Designs 7, 8
+   and 9 broke identically; 62 selectors between the four of us. Nothing went
+   red anywhere. Edwin asked for the contact link to be made a button, which
+   is how we learned it had stopped being one.
 
-   `$=` matches the end of the attribute, so it holds whether the href is
-   "contact.html" or "../contact.html" on a nested page. Dropdown entries
-   cannot match: they are .dropdown-item inside .dropdown-menu, and none of
-   them point at the contact page. */
+       A SELECTOR THAT READS A URL IS COUPLED TO THE FORM OF THAT URL.
+       `.nav-contact` says which link this is without saying where it goes.
+
+   Dropdown entries still cannot match: they are .dropdown-item inside
+   .dropdown-menu and never carry the class. Specificity did not move either
+   — an attribute selector and a class are both 0,1,0 — so nothing in the
+   cascade below this needed rebalancing. */
 
 /* BASE IS THE COLLAPSED MENU, where the links stack full width and a button
    sitting in that column should not stretch across it. The inline placement
@@ -526,7 +570,7 @@
    --cta was introduced for the hero, where --brand was the background and
    the button had no visible edge. It is the call-to-action colour now, so
    every call to action takes it. */
-#headerColor .navbar-nav .nav-link[href$="contact.html"] {
+#headerColor .navbar-nav .nav-link.nav-contact {
     display: inline-block;
     background: var(--cta);
     color: var(--brand-dark);
@@ -538,8 +582,8 @@
     transition: background-color .15s ease, transform .15s ease;
 }
 
-#headerColor .navbar-nav .nav-link[href$="contact.html"]:hover,
-#headerColor .navbar-nav .nav-link[href$="contact.html"]:focus {
+#headerColor .navbar-nav .nav-link.nav-contact:hover,
+#headerColor .navbar-nav .nav-link.nav-contact:focus {
     background: var(--cta-dark);
     color: var(--brand-dark);
     transform: translateY(-1px);
@@ -552,25 +596,25 @@
 /* WAS FLOATING: the ring was white, which showed against a photograph. On a
    white bar a white ring is nothing, so the button marks itself current with
    a dark halo instead — the same idea, inverted for the surface it is on. */
-#headerColor .navbar-nav a.nav-link.active[href$="contact.html"] {
+#headerColor .navbar-nav a.nav-link.active.nav-contact {
     color: var(--brand-dark) !important;
     background: var(--cta);
     box-shadow: 0 0 0 2px rgba(var(--navy-rgb), 0.35);
 }
 
-#headerColor .navbar-nav a.nav-link.active[href$="contact.html"]:hover {
+#headerColor .navbar-nav a.nav-link.active.nav-contact:hover {
     color: var(--brand-dark) !important;
     background: var(--cta-dark);
 }
 
-#headerColor .navbar-nav .nav-link[href$="contact.html"]:focus-visible {
+#headerColor .navbar-nav .nav-link.nav-contact:focus-visible {
     outline: 3px solid var(--accent);
     outline-offset: 3px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-    #headerColor .navbar-nav .nav-link[href$="contact.html"] { transition: none; }
-    #headerColor .navbar-nav .nav-link[href$="contact.html"]:hover { transform: none; }
+    #headerColor .navbar-nav .nav-link.nav-contact { transition: none; }
+    #headerColor .navbar-nav .nav-link.nav-contact:hover { transform: none; }
 }
 
 /* Collapsed menu: the links stack full width, and a button sitting in that
@@ -610,7 +654,7 @@
    take the panel's ink instead of the bar's. !important because the rule
    that whitens the bar carries it too. */
 #headerColor .dropdown-menu a.nav-link,
-#headerColor .dropdown-menu a.nav-link:not([href$="contact.html"]),
+#headerColor .dropdown-menu a.nav-link:not(.nav-contact),
 #headerColor .sub-menu .menu-item a {
     color: var(--navy) !important;
 }
@@ -726,7 +770,7 @@
 
     /* The button brings its own padding, so it needs less margin than the
        plain links or the gap beside it reads as a mistake. */
-    #headerColor .navbar-nav .nav-link[href$="contact.html"] {
+    #headerColor .navbar-nav .nav-link.nav-contact {
         margin-left: 10px;
         margin-right: 0;
         margin-top: 0;

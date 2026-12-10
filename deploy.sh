@@ -146,12 +146,19 @@ NODE_SUITES=( \
   test-lead-scout.js \
   test-lead-scout-route.js \
   test-lead-scout-logo.js \
+  test-lead-demo-rows.js \
+  test-lead-demo-logo.js \
+  test-city-name.js \
   test-lead-scout-job.js \
+  test-page-href.js \
+  test-logo-survives-edit.js \
   test-job-uploads.js \
   test-ping-detail.js \
   test-job-requeue.js \
   test-ping-health.js \
   test-theme-header.js \
+  test-theme-tokens.js \
+  test-themes.js \
   test-brand-name.js \
   test-dashboard-card.js \
   test-build-progress.js \
@@ -185,6 +192,7 @@ NODE_SUITES=( \
   test-cloudflare-accounts.js \
   test-blog-domains.js \
   test-cloudflare-sites.js \
+  test-replace-logo.js \
   test-template-placeholders.js \
   test-reuse-model.js \
   test-reuse-generation.js \

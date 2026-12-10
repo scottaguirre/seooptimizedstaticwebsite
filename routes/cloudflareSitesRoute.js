@@ -83,6 +83,25 @@ const requireAuth = require('../middleware/requireAuth');
 const cfDeploy = require('../utils/blog/cloudflare/deploy');
 const cloudflare = require('../utils/blog/cloudflare/accounts');
 const siteFiles = require('../utils/cloudflareSites/siteFiles');
+
+/* ⚠ THE LOGO UPLOAD, AND ITS OWN multer.
+ *
+ * One file, 5MB, straight to the temp folder generateRoute already uses —
+ * the same ceiling that route sets for the same picture. Not shared with
+ * it: that instance accepts a dozen named fields and 2,500 form fields
+ * because the wizard posts one per page, and widening this door to match
+ * would be a door this route cannot use anyway.
+ *
+ * `.single('logo')` REFUSES A SECOND FILE rather than ignoring it. */
+const multer = require('multer');
+const os = require('os');
+
+const logoUpload = multer({
+  dest: path.join(os.tmpdir(), 'site-logo-uploads'),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+}).single('logo');
+
+const { replaceLogo } = require('../utils/cloudflareSites/replaceLogo');
 const verificationHead = require('../utils/cloudflareSites/verificationHead');
 const { parseVerificationTags, MAX_TAGS } = require('../utils/blog/verificationTags');
 const currentSite = require('../utils/currentSite');
@@ -614,12 +633,26 @@ router.get('/cloudflare-sites', requireAuth, async (req, res) => {
       <option value="${esc(d.domain)}">${i + 1}. ${esc(d.domain)}${describe(d)}</option>`).join('');
 
     const rows = sites.map((s, i) => {
-      /* THE HOSTNAME IS THE ADDRESS; THE pages.dev ONE IS THE FALLBACK.
+      /* ⚠ THE pages.dev ADDRESS IS NO LONGER SHOWN HERE — 10 December.
        *
-       * Both are shown, and that is not clutter. A custom domain can sit on
-       * "DNS Check in Progress" for hours — 2-r.net did, with correct
-       * records — and during that window the hostname link is the one that
-       * does not work. Showing only it makes a working deploy look dead. */
+       * It used to sit under every row, and the note that put it there was
+       * not wrong: a custom domain can sit on "DNS Check in Progress" for
+       * hours — 2-r.net did, with correct records — and during that window
+       * the hostname link is the one that does not work.
+       *
+       * Edwin, looking at the publish screen: *"I want all these urls
+       * removed. The users should not see these urls, they wont
+       * understand."* He is right about who reads this. Somebody who has
+       * just published to their own domain is handed a second address, on a
+       * domain they have never heard of, serving the same site — and the
+       * honest explanation is three sentences about DNS propagation.
+       *
+       *     A FALLBACK NOBODY CAN INTERPRET IS NOT A FALLBACK.
+       *
+       * The DNS pending badge beside the name already states the case the
+       * old note worried about, in words rather than in a URL, and the
+       * publish screen still gives the address out when the record
+       * genuinely was not written. */
       const live = `https://${s.siteUrl}`;
 
       return `
@@ -640,10 +673,7 @@ router.get('/cloudflare-sites', requireAuth, async (req, res) => {
             ? '<span class="badge bg-warning text-dark ms-1" title="The Pages project is serving, but no DNS record was written for this hostname.">DNS pending</span>'
             : ''}
         </td>
-        <td><a href="${esc(live)}" class="link-light" target="_blank" rel="noopener">${esc(s.siteUrl)}</a>
-          ${s.lastDeployUrl
-            ? `<div class="small text-white-50"><a href="${esc(s.lastDeployUrl)}" class="link-light" target="_blank" rel="noopener">${esc(String(s.lastDeployUrl).replace(/^https:\/\//, ''))}</a></div>`
-            : ''}</td>
+        <td><a href="${esc(live)}" class="link-light" target="_blank" rel="noopener">${esc(s.siteUrl)}</a></td>
         <td class="text-white-50 small">${s.publishedAt
           ? esc(new Date(s.publishedAt).toDateString())
           : '—'}${s.publishCount ? ` · ${s.publishCount}×` : ''}</td>
@@ -1205,24 +1235,43 @@ function publishedSpec({ site, result, first }) {
            ${dnsOk
              ? `<p><a href="${esc(live)}" class="btn btn-primary" target="_blank" rel="noopener">Open ${esc(site.siteUrl)}</a></p>
                 ${first ? `<p class="text-white-50 small">
-                  A brand-new address can take a few minutes while Cloudflare
-                  issues its certificate. The ${esc(String(site.lastDeployUrl || '').replace(/^https:\/\//, '') || 'pages.dev')}
-                  address below works immediately.
+                  A brand-new address can take a few minutes to start working
+                  while Cloudflare issues its certificate. If it does not open
+                  straight away, give it five minutes and try again.
                 </p>` : ''}`
+             /* ⚠ THE ONE PLACE THE pages.dev ADDRESS IS STILL GIVEN OUT.
+              *
+              * Edwin, 10 December: *"I want all these urls removed. The
+              * users should not see these urls, they wont understand."* He
+              * is right, and it is gone from the success path and from the
+              * sites list — a second address on an unfamiliar domain,
+              * serving the same site, explains nothing to the person who
+              * just published.
+              *
+              * THIS BRANCH IS NOT THE SUCCESS PATH. The CNAME was not
+              * written, so site.siteUrl does not resolve at all and this is
+              * the ONLY address that reaches the site. Removing it here
+              * would leave somebody with a published site, no working link,
+              * and a paragraph of DNS prose telling them to use an address
+              * that is not on the page.
+              *
+              *     HIDING THE FALLBACK IS RIGHT WHEN THERE IS SOMETHING TO
+              *     FALL BACK FROM. */
              : `<div class="alert alert-warning">
                   <strong>The site is up, but ${esc(site.siteUrl)} has no DNS record yet.</strong>
                   <div class="small mt-1">
                     The Pages project is serving and the domain is registered
                     on it, but the CNAME was not written — usually a token
                     short of Zone:DNS:Edit, or a zone on a different
-                    Cloudflare account. Until it is added, use the address
-                    below.
+                    Cloudflare account.
                   </div>
+                  ${site.lastDeployUrl
+                    ? `<div class="small mt-2">
+                         Until it is added, the site can be reached here:
+                         <a href="${esc(site.lastDeployUrl)}" class="alert-link" target="_blank" rel="noopener">${esc(site.lastDeployUrl)}</a>
+                       </div>`
+                    : ''}
                 </div>`}
-
-           ${site.lastDeployUrl
-             ? `<p><a href="${esc(site.lastDeployUrl)}" class="link-light" target="_blank" rel="noopener">${esc(site.lastDeployUrl)}</a></p>`
-             : ''}
 
            <a href="/cloudflare-sites" class="btn btn-outline-light mt-3">Back to your websites</a>`,
   });
@@ -1511,6 +1560,50 @@ router.get('/cloudflare-sites/:id/edit', requireAuth, async (req, res) => {
           </div>
         </form>
 
+        <!-- ⚠ THE LOGO, ON A SITE THAT IS ALREADY LIVE.
+             Edwin asked for this when the demo builder was designed:
+             *"When all the sites are built I want to be able to replace the
+             logo"*. A demo goes out with a drawn wordmark whenever the
+             business has no usable logo of its own, and the moment that
+             business sends theirs over, this is the screen that takes it.
+
+             ITS OWN FORM, FOR THE REASON THE VERIFICATION NOTE BELOW
+             GIVES — and one more: this form is multipart and that one is
+             not. A file input on the words form would mean every word
+             change posted as multipart through a parser that does not read
+             it, so the words would arrive empty and the save would report
+             "nothing changed" for a form somebody had just filled in.
+
+             IT REBUILDS, because the live site is a folder wrangler already
+             shipped: changing the stored file changes nothing until the
+             site is rendered and published again. Free, like a word change
+             — the words are reused, not regenerated. -->
+        <h2 class="h4 mt-5 mb-3">Logo</h2>
+
+        <form method="post" action="/cloudflare-sites/${site._id}/logo"
+              enctype="multipart/form-data" class="mb-5">
+          ${res.locals.csrfField || ''}
+
+          <label class="form-label" for="siteLogo">Replace the logo</label>
+          <input class="form-control" type="file" id="siteLogo" name="logo"
+                 accept="image/png,image/jpeg,image/webp" required>
+
+          <div class="form-text text-white-50">
+            PNG, JPEG or WEBP, under 5MB. The tab icon is redrawn from it.
+            <!-- SAID BECAUSE IT IS SURPRISING, and because somebody whose
+                 logo is on white will otherwise send it, see it vanish into
+                 a dark header, and conclude the upload failed. -->
+            A logo with a transparent background sits best on this
+            website's header.
+            <strong>This rebuilds and republishes ${esc(site.siteUrl)}</strong>,
+            which costs no credits.
+          </div>
+
+          <button class="btn btn-outline-light mt-3" type="submit">
+            Upload and republish
+          </button>
+        </form>
+
         <!-- SEARCH CONSOLE, AND THE FIELD TAKES WHAT IS ON THE CLIPBOARD.
              Google shows a whole <meta> element, so that is what arrives
              here. parseVerificationTags() pulls the value out and
@@ -1750,6 +1843,111 @@ router.post('/cloudflare-sites/:id/edit', requireAuth, async (req, res) => {
              <a href="/cloudflare-sites/${esc(req.params.id)}/edit" class="btn btn-primary mt-3">Back to the words</a>`,
     }));
   }
+});
+
+/**
+ * Replace the logo on a live website, and put it back up.
+ *
+ * ⚠ THE FILE GOES INTO THE STORE, NOT INTO THE BUILD FOLDER, and the
+ * ordinary rebuild carries it from there — see utils/cloudflareSites/
+ * replaceLogo.js for why that is the only place it can go.
+ *
+ * THE SAME cfedit JOB A WORD CHANGE QUEUES. One rebuild path, one progress
+ * page, one set of failure messages. A second way to re-render and publish
+ * would be a second place for the asset restore, the credit rule and the
+ * wrangler call to be subtly different.
+ *
+ * NO "NOTHING CHANGED" BRANCH, which is the one thing this does that the
+ * words route does not: the file was uploaded, so something changed.
+ */
+router.post('/cloudflare-sites/:id/logo', requireAuth, async (req, res) => {
+  const back = `/cloudflare-sites/${esc(req.params.id)}/edit`;
+
+  const refuse = (why, status = 400) => send(res, page({
+    status,
+    title: 'The logo was not changed',
+    body: `<h1 class="h3">The logo was not changed</h1>
+           <p class="lead">${esc(why)}</p>
+           <a href="${back}" class="btn btn-primary mt-3">Back</a>`,
+  }));
+
+  /* ⚠ WHOSE SITE IT IS, BEFORE A SINGLE BYTE IS ACCEPTED.
+   *
+   * The first version ran multer first and checked after, which refused
+   * the right requests and wrote the stranger's file to disk on the way —
+   * every :id route in this file puts `user` in the QUERY for the same
+   * reason, so that the refusal happens before anything is done rather
+   * than after.
+   *
+   * It is also what lets this route answer the one test that walks every
+   * :id route and asserts a 404: that check needs no request body, and
+   * neither should this. */
+  let site;
+
+  try {
+    site = await ownedSite(req);
+  } catch (err) {
+    log.error('cfSites.logo.failed', err, { requestId: req.id });
+    return refuse('We could not replace that logo.', 500);
+  }
+
+  if (!site) return notFound(res);
+
+  /* THE SAME GATE THE WORDS FORM USES. A site that cannot be re-rendered
+   * cannot have its logo replaced either — the new file would sit in the
+   * store and never reach the internet. */
+  const why = whyNotEditable(site);
+  if (why) return refuse(why);
+
+  /* multer RUN INSIDE, so its own errors answer as this screen rather than
+   * as the generic handler. LIMIT_FILE_SIZE is the one that matters: a
+   * 12MB logo is an ordinary mistake and deserves a sentence about size,
+   * not "Something went wrong". */
+  logoUpload(req, res, async (uploadErr) => {
+    try {
+      if (uploadErr) {
+        return refuse('LIMIT_FILE_SIZE' === uploadErr.code
+          ? 'That file is over 5MB. A logo has to be smaller than that.'
+          : 'That file could not be uploaded.');
+      }
+
+      const out = await replaceLogo({ site, file: req.file });
+
+      if (!out.ok) return refuse(out.error);
+
+      const job = await Job.create({
+        kind: 'cfedit',
+        user: req.user._id,
+        status: 'queued',
+        payload: { siteId: String(site._id) },
+        progress: { total: 0, done: 0, stage: 'queued' },
+      });
+
+      log.info('cfSites.logo.replaced', {
+        requestId: req.id,
+        siteId: String(site._id),
+        jobId: String(job._id),
+        name: out.name,
+        faviconRedrawn: Boolean(out.favicon),
+      });
+
+      return res.redirect(`/jobs/${job._id}`);
+
+    } catch (err) {
+      log.error('cfSites.logo.failed', err, { requestId: req.id });
+
+      return refuse('We could not replace that logo. The website was not '
+        + 'changed.', 500);
+
+    } finally {
+      /* THE TEMP UPLOAD, ALWAYS. multer wrote it before any of the checks
+       * above ran, so every path out of here leaves one behind — including
+       * the ones that refused. */
+      if (req.file && req.file.path) {
+        require('fs').promises.rm(req.file.path, { force: true }).catch(() => {});
+      }
+    }
+  });
 });
 
 /* -------------------------------------------------------------------------

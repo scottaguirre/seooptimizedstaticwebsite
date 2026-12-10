@@ -372,17 +372,17 @@
    blue bar — which is the invisible-dropdown bug of 13 November in a new
    place, and it is why the earlier, less specific rule above was not enough
    on its own: this one carries !important. */
-#headerColor a.nav-link:not([href$="contact.html"]),
+#headerColor a.nav-link:not(.nav-contact),
 #headerColor .menu-item a {
     color: #fff !important;
     background: none;
 }
 
-#headerColor a.nav-link:not([href$="contact.html"]):hover,
+#headerColor a.nav-link:not(.nav-contact):hover,
 #headerColor .menu-item a:hover,
-#headerColor a.nav-link.active:not([href$="contact.html"]),
+#headerColor a.nav-link.active:not(.nav-contact),
 #headerColor .current-menu-item a,
-#headerColor a.nav-link.active:not([href$="contact.html"]):hover,
+#headerColor a.nav-link.active:not(.nav-contact):hover,
 #headerColor .current-menu-item a:hover {
     /* THE YELLOW, which on this bar is the only colour that reads as a
        state change. --brand-dark on --brand is 1.37:1 — the hover would
@@ -399,7 +399,7 @@
 /* THE CONTACT BUTTON IS EXCLUDED. It is a filled purple block and already
    says it is current with a white ring; a purple bar inside it would be
    invisible, and a bar under it would look like a fault. */
-#headerColor .navbar-nav .nav-link:not([href$="contact.html"])::before,
+#headerColor .navbar-nav .nav-link:not(.nav-contact)::before,
 #headerColor .menu-item a::before {
     content: "";
     position: absolute;
@@ -416,13 +416,13 @@
     transition: opacity .15s ease, transform .15s ease;
 }
 
-#headerColor .navbar-nav .nav-link:not([href$="contact.html"]):hover::before,
+#headerColor .navbar-nav .nav-link:not(.nav-contact):hover::before,
 #headerColor .menu-item a:hover::before {
     opacity: 0.55;
     transform: scaleX(1);
 }
 
-#headerColor .navbar-nav a.nav-link.active:not([href$="contact.html"])::before,
+#headerColor .navbar-nav a.nav-link.active:not(.nav-contact)::before,
 #headerColor .current-menu-item a::before {
     opacity: 1;
     transform: scaleX(1);
@@ -437,20 +437,17 @@
 
 /* ---- CONTACT, as a button ----
 
-   SELECTED BY ITS href, NOT BY A CLASS, and that is the whole reason this is
-   possible without touching anything shared.
+   SELECTED BY A CLASS SINCE 9 DECEMBER. It used to be
+   `[href$="contact.html"]`, which stopped matching the day the Cloudflare
+   indexing fix made that href `contact` with no extension — so this button
+   silently lost its fill AND picked up the underline the `:not(...)` rules
+   below were excluding it from. Designs 5, 7, 8 and 9 all broke this way.
 
-   utils/buildNavMenu.js REPLACES the nav block in every template and writes
-   CONTACT last, as a plain .nav-link. Adding a class to it would mean editing
-   that file — which builds the nav for all seven designs, so Designs 1-6
-   would start carrying a class for a button only this stylesheet draws.
+       A SELECTOR THAT READS A URL IS COUPLED TO THE FORM OF THAT URL.
 
-       THE MARKUP ALREADY SAYS WHICH LINK THIS IS. It says it in the href.
-
-   `$=` matches the end of the attribute, so it holds whether the href is
-   "contact.html" or "../contact.html" on a nested page. Dropdown entries
-   cannot match: they are .dropdown-item inside .dropdown-menu, and none of
-   them point at the contact page. */
+   The full account is in the same block of src/css/themes/style5.css, and
+   the class is added in utils/buildNavMenu.js. Specificity did not change:
+   an attribute selector and a class are both 0,1,0. */
 
 /* BASE IS THE COLLAPSED MENU, where the links stack full width and a button
    sitting in that column should not stretch across it. The inline placement
@@ -465,7 +462,7 @@
    --cta was introduced for the hero, where --brand was the background and
    the button had no visible edge. It is the call-to-action colour now, so
    every call to action takes it. */
-#headerColor .navbar-nav .nav-link[href$="contact.html"] {
+#headerColor .navbar-nav .nav-link.nav-contact {
     display: inline-block;
     background: var(--cta);
     color: var(--brand-dark);
@@ -477,8 +474,8 @@
     transition: background-color .15s ease, transform .15s ease;
 }
 
-#headerColor .navbar-nav .nav-link[href$="contact.html"]:hover,
-#headerColor .navbar-nav .nav-link[href$="contact.html"]:focus {
+#headerColor .navbar-nav .nav-link.nav-contact:hover,
+#headerColor .navbar-nav .nav-link.nav-contact:focus {
     background: var(--cta-dark);
     color: var(--brand-dark);
     transform: translateY(-1px);
@@ -491,25 +488,25 @@
 /* WAS FLOATING: the ring was white, which showed against a photograph. On a
    white bar a white ring is nothing, so the button marks itself current with
    a dark halo instead — the same idea, inverted for the surface it is on. */
-#headerColor .navbar-nav a.nav-link.active[href$="contact.html"] {
+#headerColor .navbar-nav a.nav-link.active.nav-contact {
     color: var(--brand-dark) !important;
     background: var(--cta);
     box-shadow: 0 0 0 2px rgba(var(--navy-rgb), 0.35);
 }
 
-#headerColor .navbar-nav a.nav-link.active[href$="contact.html"]:hover {
+#headerColor .navbar-nav a.nav-link.active.nav-contact:hover {
     color: var(--brand-dark) !important;
     background: var(--cta-dark);
 }
 
-#headerColor .navbar-nav .nav-link[href$="contact.html"]:focus-visible {
+#headerColor .navbar-nav .nav-link.nav-contact:focus-visible {
     outline: 3px solid var(--accent);
     outline-offset: 3px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-    #headerColor .navbar-nav .nav-link[href$="contact.html"] { transition: none; }
-    #headerColor .navbar-nav .nav-link[href$="contact.html"]:hover { transform: none; }
+    #headerColor .navbar-nav .nav-link.nav-contact { transition: none; }
+    #headerColor .navbar-nav .nav-link.nav-contact:hover { transform: none; }
 }
 
 /* Collapsed menu: the links stack full width, and a button sitting in that
@@ -549,7 +546,7 @@
    take the panel's ink instead of the bar's. !important because the rule
    that whitens the bar carries it too. */
 #headerColor .dropdown-menu a.nav-link,
-#headerColor .dropdown-menu a.nav-link:not([href$="contact.html"]),
+#headerColor .dropdown-menu a.nav-link:not(.nav-contact),
 #headerColor .sub-menu .menu-item a {
     color: var(--navy) !important;
 }
@@ -665,7 +662,7 @@
 
     /* The button brings its own padding, so it needs less margin than the
        plain links or the gap beside it reads as a mistake. */
-    #headerColor .navbar-nav .nav-link[href$="contact.html"] {
+    #headerColor .navbar-nav .nav-link.nav-contact {
         margin-left: 10px;
         margin-right: 0;
         margin-top: 0;

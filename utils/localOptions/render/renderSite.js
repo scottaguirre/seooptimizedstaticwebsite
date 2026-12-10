@@ -63,9 +63,61 @@ function sitemap({ site, services, now }) {
     + '</urlset>\n';
 }
 
-/** robots.txt — everything allowed, and the sitemap named absolutely. */
-function robots({ site }) {
+/**
+ * The noindex meta, put into a rendered page's head.
+ *
+ * ⚠ HERE, NOT IN THE PAGE BUILDERS — 10 December.
+ *
+ * Every page of every structure would otherwise have to thread the tag
+ * through, and there are several structures with several builders each. One
+ * of them forgetting is a demo page that indexes while the other ten do
+ * not, and nothing anywhere goes red. Same reasoning as
+ * utils/cloudflareSites/verificationHead.js, same answer: do it once, to
+ * the finished files.
+ *
+ * SKIPPED WHERE ONE IS ALREADY THERE. The 404 page has carried its own
+ * since long before this flag existed. Two tags would not be wrong so much
+ * as a sign that nobody is sure which one is doing the work.
+ */
+function withNoindex(html) {
+  const text = String(html == null ? '' : html);
+
+  if (/<meta\s+name=["']robots["']/i.test(text)) return text;
+  if (!/<head>/i.test(text)) return text;
+
+  return text.replace(/<head>/i, '<head>\n<meta name="robots" content="noindex">');
+}
+
+/**
+ * robots.txt — everything allowed, and the sitemap named absolutely.
+ *
+ * ⚠ A DEMO STILL ALLOWS CRAWLING, AND THAT IS NOT AN OVERSIGHT.
+ *
+ * The instinct on a site that must stay out of Google is `Disallow: /`, and
+ * it is exactly backwards. Google's own documentation:
+ *
+ *     "If the page is blocked by a robots.txt file or the crawler can't
+ *     access the page, the crawler will never see the noindex rule, and the
+ *     page can still appear in search results, for example if other pages
+ *     link to it."
+ *
+ * So blocking the crawler is how a noindex page ends up indexed anyway. The
+ * tag has to be READ to be obeyed, and being read means being crawled.
+ *
+ *     THE LOCK IS THE META TAG. robots.txt IS THE DOOR YOU MUST LEAVE OPEN
+ *     SO SOMEBODY CAN COME IN AND READ THE LOCK.
+ *
+ * Google also does not support a `noindex` line in robots.txt, so there is
+ * nothing to put here instead.
+ *
+ * WHAT A DEMO DROPS IS THE SITEMAP LINE, because it has no sitemap — see
+ * renderSite below. Naming a file that is not there is the one thing this
+ * file could say that is simply false.
+ */
+function robots({ site, noindex = false }) {
   const base = String(site).replace(/\/$/, '');
+
+  if (noindex) return 'User-agent: *\nAllow: /\n';
 
   return `User-agent: *\nAllow: /\n\nSitemap: ${base}/sitemap.xml\n`;
 }
@@ -162,8 +214,18 @@ function renderSite(site = {}) {
   }
 
   files[CSS_PATH] = `${structure.css.trim()}\n`;
-  files['sitemap.xml'] = sitemap({ site: ctx.site, services: ctx.services, now: ctx.now });
-  files['robots.txt'] = robots({ site: ctx.site });
+
+  /* ⚠ A DEMO HAS NO SITEMAP. A sitemap is an invitation to index, and every
+   * page it would list carries a noindex — a file arguing with the pages it
+   * points at. The two signals disagreeing is the state that cost this
+   * project a week in December; it is not worth recreating deliberately. */
+  const noindex = true === site.noindex;
+
+  if (!noindex) {
+    files['sitemap.xml'] = sitemap({ site: ctx.site, services: ctx.services, now: ctx.now });
+  }
+
+  files['robots.txt'] = robots({ site: ctx.site, noindex });
 
   /* 404.html IS NOT ONE OF THE ELEVEN. The eleven are the pages the owner
    * paid for and the progress bar counts; this is infrastructure, like the
@@ -183,7 +245,20 @@ function renderSite(site = {}) {
 
   if (host) files.CNAME = `${host}\n`;
 
+  /* ⚠ LAST, AND OVER EVERY PAGE THE BUILD PRODUCED.
+   *
+   * Applied to the finished files rather than inside each builder, so a
+   * structure added next year is covered the day it is written instead of
+   * the day somebody notices it is not. The one thing this must not miss is
+   * a single page, because one indexable page of a demo is the business's
+   * name and address in Google either way. */
+  if (noindex) {
+    for (const path of Object.keys(files)) {
+      if (path.toLowerCase().endsWith('.html')) files[path] = withNoindex(files[path]);
+    }
+  }
+
   return files;
 }
 
-module.exports = { renderSite, sitemap, robots, heroPaths, cnameFor };
+module.exports = { renderSite, sitemap, robots, heroPaths, cnameFor, withNoindex };

@@ -1385,6 +1385,59 @@ await test('AND IT DOES NOT UNDO A DOMAIN THAT IS ALREADY WORKING', async () => 
   assert.strictEqual(saved.dnsCreated, true, 'a working DNS record was marked as missing');
 });
 
+await test('⚠ THE pages.dev ADDRESS IS NOT SHOWN WHEN THE DOMAIN WORKS', async () => {
+  /* Edwin, 10 December, looking at the screen after publishing to his own
+   * apex: *"I want all these urls removed. The users should not see these
+   * urls, they wont understand."*
+   *
+   * He is right about the audience. Somebody who has just published to
+   * their own domain was handed a second address — on a domain they have
+   * never heard of, serving the same site — with no explanation that means
+   * anything to them. It was on the publish screen AND under every row of
+   * the sites list.
+   *
+   * ASSERTED ON THE RENDERED HTML, not on the absence of a field. The value
+   * is still stored and still used: the delete path reads it to avoid
+   * removing somebody else's DNS record. What changed is only whether a
+   * customer is shown it. */
+  install({
+    accounts: [ACCOUNT],
+    sites: [{
+      _id: SITE_ID, user: USER, siteUrl: 'hvac.acmesites.com', project: 'p',
+      status: 'live', domainAttached: true, dnsCreated: true, publishCount: 2,
+      lastDeployUrl: 'https://p.pages.dev',
+    }],
+    deploy: { ok: true, url: 'https://p.pages.dev', project: 'p', setup: null },
+    read: { ok: true, files: { 'index.html': Buffer.from('v2') }, count: 9, bytes: 99 },
+  });
+
+  const out = await call(handler('post', '/cloudflare-sites/:id/publish'),
+    req({ params: { id: SITE_ID } }));
+
+  assert.strictEqual(out.status, 200);
+  assert.ok(/hvac\.acmesites\.com/.test(out.html),
+    'the publish screen no longer names the address the site is actually on');
+  assert.ok(!/p\.pages\.dev/.test(out.html),
+    'the publish screen still shows the pages.dev address on a site whose own '
+    + 'domain resolves — that is the URL Edwin asked to have removed');
+
+  /* AND THE SITES LIST, which is the other place it sat — under every row,
+   * on every site, for ever. */
+  const list = await call(handler('get', '/cloudflare-sites'));
+
+  assert.ok(/hvac\.acmesites\.com/.test(list.html),
+    'the list lost the address the site is actually on');
+  assert.ok(!/p\.pages\.dev/.test(list.html),
+    'the sites list still prints a pages.dev address under the row');
+
+  /* THE FALLBACK IS NOT GONE, ONLY HIDDEN WHERE IT IS NOISE. The branch that
+   * still gives the address out — the one where the CNAME was never written
+   * and this is the ONLY way to reach the site — is asserted by "A DNS
+   * RECORD THAT WAS NOT WRITTEN IS SAID OUT LOUD" above, which checks for
+   * pages.dev in the page. These two tests are a pair: one says hide it,
+   * one says show it, and neither can be satisfied by deleting the feature. */
+});
+
 await test('A DEPLOY WITH NO ADDRESS IN IT KEEPS THE OLD ONE', async () => {
   /* urlFrom() RETURNS null WHEN WRANGLER'S OUTPUT CARRIES NO ADDRESS, and
    * overwriting with null would lose both the only link that works before
@@ -1933,7 +1986,39 @@ await test('EVERY EDITABLE FIELD GETS A BOX, AND NOTHING ELSE DOES', async () =>
    * email change, no images." */
   assert.ok(!/name="[^"]*businessName/.test(out.html), 'the business name is editable');
   assert.ok(!/name="[^"]*phone/.test(out.html), 'the phone number is editable');
-  assert.ok(!/<input[^>]*type="file"/.test(out.html), 'images are editable');
+
+  /* ⚠ "no images" HELD UNTIL 10 DECEMBER, AND NOW HOLDS FOR THE WORDS
+   * FORM ONLY.
+   *
+   * Edwin, 7 November: "No business name, no phone number, no email
+   * change, no images." Edwin, 10 December, having watched two demos go
+   * out with drawn wordmarks: *"will it be a way for me to replace the
+   * logo after it's been deployed on cloudflare... and then republish?"*
+   *
+   * THE LOGO IS NOW REPLACEABLE AND NOTHING ELSE IS. It lives in its own
+   * multipart form, which is not a nicety: a file input on the words form
+   * would make every word change post as multipart through a parser that
+   * does not read it, so the words would arrive empty and the save would
+   * report "nothing changed" for a form somebody had just filled in.
+   *
+   * So the assertion moved rather than went: the WORDS form still carries
+   * no file input, and the exclusion that matters — no hero, no page
+   * images, no second upload — is asserted below on the whole screen. */
+  const wordsForm = out.html.slice(
+    out.html.indexOf(`action="/cloudflare-sites/${SITE_ID}/edit"`),
+    out.html.indexOf('</form>', out.html.indexOf(`action="/cloudflare-sites/${SITE_ID}/edit"`)));
+
+  assert.ok(wordsForm.length, 'the words form is not on the screen any more');
+  assert.ok(!/<input[^>]*type="file"/.test(wordsForm),
+    'a file input is on the words form, which will empty every word change');
+
+  /* AND EXACTLY ONE FILE INPUT ON THE SCREEN, WHICH IS THE LOGO. Written
+   * as a count because "no images" became "one image", and the way that
+   * rule rots is one more input at a time. */
+  const files = out.html.match(/<input[^>]*type="file"[^>]*>/g) || [];
+
+  assert.strictEqual(files.length, 1, 'the screen offers more than one upload');
+  assert.match(files[0], /name="logo"/, 'the one upload is not the logo');
 
   /* The hero is not in the model's editable set either, and this is the one
    * exclusion a reader is likely to try to undo — see editableText's note. */

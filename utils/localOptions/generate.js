@@ -396,6 +396,27 @@ async function generateLocalOptionsSite({
   imageSet = '',
 
   verification = [],
+
+  /**
+   * Keep this site out of Google — 10 December.
+   *
+   * FOR DEMONSTRATION SITES, which is a new kind of build: one made from a
+   * Lead Scout result, carrying a real business's name, address and phone,
+   * on a domain they do not own, to be sent to them as an example.
+   *
+   *     A DEMO THAT RANKS IS NOT A DEMO. It is a second site about
+   *     somebody's business, published by somebody else.
+   *
+   * Thirteen of those indexed at once is a different thing from thirteen
+   * private mockups, and the business whose details are on them did not ask
+   * for any of it.
+   *
+   * ABSENT MEANS INDEXABLE, which is what every build before this was and
+   * what an ordinary customer's site must stay. The same rule as every
+   * other flag in this codebase: a missing value is "nobody said".
+   */
+  noindex = false,
+
   now = new Date(),
   ask = askModel,
   suggest = null,
@@ -801,6 +822,12 @@ async function generateLocalOptionsSite({
      * their site exists. The stored source is what lets that be a re-render
      * rather than a rebuild. */
     verification,
+
+    /* STORED LIKE EVERYTHING ELSE HERE, so a re-render of a demo stays a
+     * demo. A site that quietly became indexable on its next edit would be
+     * the worst possible shape for this flag — the edit screen is where
+     * somebody fixes a typo, not where they decide to publish to Google. */
+    noindex,
 
     home: homeAnswer.data,
     now,

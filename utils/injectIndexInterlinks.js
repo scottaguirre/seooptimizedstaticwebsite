@@ -1,4 +1,5 @@
 const { slugify } = require('./slugify');
+const { urlFile } = require('./pageHref');
 
 function stripMarkdownLinks(paragraph) {
   return paragraph.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
@@ -52,9 +53,13 @@ function injectIndexInterlinks(globalValues, pages, indexInterlinks, sections) {
           const regex = new RegExp(`(^|\\s)(${escapedText})(?=\\s|\\.|,|$)`, 'i');
           // A design sample has no service pages, so interlinks return to
           // the sample rather than pointing at files that were never built.
+          /* ⚠ .html COMES OFF ON A CLOUDFLARE BUILD, for the reason written
+           * at the top of utils/pageHref.js: with it on, every interlink
+           * pointed at a redirect and the page Google indexes had
+           * "Referring page: None detected". */
           const href = globalValues.siteMode === 'sample'
             ? './'
-            : `${normalizedSlug}-${slugify(globalValues.location)}.html`;
+            : urlFile(`${normalizedSlug}-${slugify(globalValues.location)}.html`, globalValues);
   
           if (regex.test(paragraph)) {
             paragraph = paragraph.replace(

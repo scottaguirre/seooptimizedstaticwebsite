@@ -455,16 +455,60 @@ test('AND A STATE THAT IS NOT TWO LETTERS IS REFUSED', () => {
 
 test('A ZIP IS FIVE DIGITS, AND A SHORT ONE IS CAUGHT HERE NOT BY THE ROUTE', () => {
   /* The route would catch it, against a field name, in a batch of seven
-   * with no line numbers on screen. A blank and a four-digit one read the
-   * same on purpose: both are "the zip column is wrong on this row". */
+   * with no line numbers on screen.
+   *
+   * ⚠ A BLANK AND A FOUR-DIGIT ONE USED TO READ THE SAME HERE, and since
+   * 10 December they do not — see the test below. BOTH ARE STILL REFUSED
+   * ON THIS DOOR, which is what this one says. */
   for (const bad of ['787', '', '7870A', '78701-1234']) {
     const out = run(file(row({ zip: bad })));
 
     assert.strictEqual(out.rows.length, 0, `${bad} was accepted as a ZIP`);
-    assert.match(out.errors[0].reason, /5-digit ZIP/);
+    assert.match(out.errors[0].reason, /ZIP/);
   }
 
   assert.strictEqual(run(file(row({ zip: '78701' }))).rows.length, 1);
+});
+
+test('⚠ AND A BLANK ONE IS A DIFFERENT PROBLEM FROM A WRONG ONE', () => {
+  /* THE ZIP IS REQUIRED BY THE RENDERER, NOT BY THE ADDRESS.
+   *
+   * Local Website Options reads it as its own field — render/schema.js
+   * writes `postalCode` from it and five chrome.js files print it — so a
+   * site here without one carries a PostalAddress with a hole in it and a
+   * footer address that stops mid-line. THAT IS WHY THIS DOOR STILL
+   * REQUIRES IT, and why `readsParts` defaults to true.
+   *
+   * A one-page sample reads the composed address STRING instead, and
+   * buildSchema.js digs the ZIP out of it with a regex that falls back to
+   * "". Lead Scout demos are built from addresses Google returned, and
+   * some listings have no ZIP — refusing those refuses the businesses
+   * whose listings are the worst, which is the list that feature works
+   * from.
+   *
+   *     ⚠ ABSENT IS NOT THE SAME AS WRONG, AND NEITHER ONE IS EVER
+   *     INVENTED.
+   *
+   * So a wrong ZIP is refused whatever the product. Only a MISSING one
+   * depends on who is asking. */
+  const blank = run(file(row({ zip: '' })), { readsParts: false });
+
+  assert.strictEqual(blank.rows.length, 1,
+    'a demo was refused for a ZIP its build does not read');
+  assert.strictEqual(blank.rows[0].zip, '',
+    'something was put in the ZIP that the address did not have');
+
+  /* AND THE ADDRESS IS STILL RIGHT, just shorter. */
+  assert.ok(!/undefined|null/.test(blank.rows[0].entry['global[zip]'] || ''),
+    'the blank ZIP reached the submission as a word');
+
+  for (const wrong of ['787', '7870A']) {
+    const out = run(file(row({ zip: wrong })), { readsParts: false });
+
+    assert.strictEqual(out.rows.length, 0, `${wrong} was accepted as a ZIP`);
+    assert.match(out.errors[0].reason, /5-digit ZIP/,
+      'a malformed ZIP stopped being reported as malformed');
+  }
 });
 
 test('AN EMAIL IS REQUIRED, BECAUSE validateGlobalFields REQUIRES ONE', () => {
@@ -514,8 +558,28 @@ test('THE ENTRY IS A COMPLETE SUBMISSION, NOT A PATCH OVER A FORM', () => {
 
   /* THE DEFAULTS THIS DOOR SETS, which no form asks for. */
   assert.strictEqual(entry['global[siteMode]'], 'localoptions');
-  assert.strictEqual(entry['global[is24Hours]'], 'true');
   assert.strictEqual(entry['global[logoSource]'], 'wordmark');
+
+  /* ⚠ THE HOURS CHANGED ON 10 DECEMBER, and this line is where the old
+   * answer was written down.
+   *
+   * It was `is24Hours: 'true'` — every batch site said "Open 24 hours".
+   * Edwin: *"fixed hours mon - fri 9am - 5pm. close sat and sun"*. Plausible
+   * for an emergency plumber; nonsense for the law firms and recording
+   * studios this door now builds, and worse on a demonstration site sent TO
+   * the business, where a detail that is obviously untrue about them is the
+   * first thing they read.
+   *
+   * is24Hours MUST BE ABSENT, not merely false. hoursFrom() checks it
+   * before it looks at a single day, so one left-behind key would silently
+   * outrank all fourteen values below it. */
+  assert.ok(!('global[is24Hours]' in entry),
+    'is24Hours is still posted, and it overrides every day that follows it');
+
+  assert.strictEqual(entry['global[hours][monday][open]'], '09:00');
+  assert.strictEqual(entry['global[hours][friday][close]'], '17:00');
+  assert.strictEqual(entry['global[hours][saturday][closed]'], 'true');
+  assert.strictEqual(entry['global[hours][sunday][closed]'], 'true');
 
   /* THE SEVEN COLUMNS, AND THE ADDRESS IN FOUR PARTS. generateBatchRoute
    * calls localAddress(global) and composes `address` and `location`

@@ -320,8 +320,73 @@ function looksLikeHeader(rows, trades) {
  * — is whatever was on the form when the CSV was uploaded, which is the
  * whole point: those are the answers that do not change between the seven.
  */
-function entryFor(row) {
+/**
+ * The opening hours every batch site gets, as form fields.
+ *
+ * Mon–Fri 9am–5pm, closed Saturday and Sunday. Edwin's, 10 December.
+ *
+ * ⚠ 24-HOUR TIMES, AND THAT IS NOT A STYLE CHOICE. formatTime() accepts
+ * HH:MM and nothing else; it renders the "9:00 AM" the page shows. Writing
+ * "9am" here reaches a parser that refuses it — and hoursFrom() treats a
+ * day whose time will not parse as CLOSED, deliberately, because "Closed"
+ * cannot mislead somebody into driving over.
+ *
+ * So the failure mode of getting this wrong is a site that is closed every
+ * day of the week, built without a single error. The test asserts the
+ * rendered strings rather than these values for exactly that reason.
+ *
+ * ONE SET FOR EVERY SITE IN THE BATCH, which is what Edwin asked for: there
+ * is no form behind this screen to collect seven days of times per row, and
+ * each recipient only ever sees their own demo.
+ */
+const OPEN_FROM = '09:00';
+const OPEN_UNTIL = '17:00';
+const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
+const WEEKEND = ['saturday', 'sunday'];
+
+const HOURS = Object.assign(
+  {},
+  ...WEEKDAYS.map(day => ({
+    [`global[hours][${day}][open]`]: OPEN_FROM,
+    [`global[hours][${day}][close]`]: OPEN_UNTIL,
+  })),
+  /* CLOSED IS A VALUE, NOT AN ABSENCE. hoursFrom() reads `closed` first and
+   * only then looks at the times; a weekend day left out entirely would
+   * reach the "blank time" branch and land on Closed by accident rather
+   * than on purpose. The two look identical on the page and differ the day
+   * somebody changes that branch. */
+  ...WEEKEND.map(day => ({ [`global[hours][${day}][closed]`]: 'true' })),
+);
+
+/**
+ * @param {object} row
+ * @param {object} [opts]
+ * @param {boolean} [opts.noindex]  keep this site out of Google
+ *
+ * `noindex` IS AN ARGUMENT AND NOT A COLUMN, which is the difference
+ * between the two doors this file now serves. The CSV screen builds sites
+ * for customers who want to be found; the Lead Scout screen builds
+ * demonstrations carrying a real business's details on a domain they do not
+ * own. That is a property of WHY the batch was started, not of any row in
+ * it, and a column would invite half a batch of each.
+ */
+function entryFor(row, { noindex = false } = {}) {
   return {
+    /* ⚠ ONLY ON A DEMO, AND ABSENT OTHERWISE — 10 December.
+     *
+     * Written as a field rather than left to the route because the entry IS
+     * the submission: runLocalOptions reads global.noindex and nothing else
+     * decides this. A demo whose flag was applied somewhere downstream would
+     * be a demo that indexes the moment somebody rebuilds it from its own
+     * stored payload.
+     *
+     * ABSENT, NOT 'false'. Every build that has ever run carried no such
+     * key, and the reader is a strict `=== true` test for exactly that
+     * reason — see the note in utils/runLocalOptions.js. Writing 'false'
+     * here would work today and would be the first thing to break the day
+     * somebody reaches for keptOn() out of habit. */
+    ...(noindex ? { 'global[noindex]': 'true' } : {}),
+
     /* THE MODE, FIRST AND EXPLICITLY. This screen has no step 1 and no
      * cards to pick from — it builds Local Website Options sites and
      * nothing else — so the value that every other door gets from a radio
@@ -374,7 +439,26 @@ function entryFor(row) {
      * "each website is just for one city". renderSite draws no town list
      * and writes no areaServed when the list is empty, which was checked
      * rather than assumed. */
-    'global[is24Hours]': 'true',
+    /* ⚠ OPENING HOURS — 10 December, Edwin: *"fixed hours mon - fri 9am -
+     * 5pm. close sat and sun"*.
+     *
+     * It was `is24Hours: 'true'` until today, so every batch site said
+     * "Open 24 hours". Plausible for an emergency plumber, nonsense for the
+     * law firms and recording studios this now builds — and on a
+     * demonstration site sent TO the business, a detail that is obviously
+     * untrue about them is the first thing they read.
+     *
+     *     ON A DEMO, A WRONG FACT ABOUT THE BUSINESS IS NOT A
+     *     PLACEHOLDER. IT IS THE REASON THEY STOP READING.
+     *
+     * WRITTEN AS THE FORM WRITES IT, which is why this is a spread of
+     * keyed entries rather than a tidy object. hoursFrom() in
+     * runLocalOptions.js reads global.hours[day].open|close|closed, and the
+     * wizard posts exactly these names — so a batch submission is
+     * indistinguishable from one somebody filled in by hand. A shape
+     * invented here would be a second thing hoursFrom has to understand. */
+    ...HOURS,
+
     'global[logoSource]': 'wordmark',
     'global[logoType]': 'wide',
 
@@ -411,7 +495,8 @@ function entryFor(row) {
  * stated here because it is the reason this returns both lists rather than
  * throwing on the first problem.
  */
-function expand({ csv, domains = [], designs = [], root = IMAGES_ROOT, limit } = {}) {
+function expand({ csv, domains = [], designs = [], root = IMAGES_ROOT, limit,
+  noindex = false, readsParts = true } = {}) {
   /* THE DOOR'S OWN CAP, NEVER ABOVE THE ROUTE'S — 20 November.
    *
    * Two screens now share this parser: one that says seven and one that
@@ -490,17 +575,43 @@ function expand({ csv, domains = [], designs = [], root = IMAGES_ROOT, limit } =
       continue;
     }
 
-    if (!ZIP.test(zip)) {
-      /* THE ROUTE WOULD CATCH THIS, and it would catch it against a field
-       * name in a batch of seven with no line numbers on screen. A blank
-       * and a four-digit one read the same here on purpose: both are "the
-       * zip column is wrong on this row". */
+    /* ⚠ BLANK AND FOUR-DIGIT USED TO READ THE SAME HERE, AND SINCE
+     * 10 DECEMBER THEY DO NOT.
+     *
+     * The street and the ZIP are required by the RENDERER, not by the
+     * address: render/schema.js writes `streetAddress` and `postalCode`
+     * from `business.street` and `business.zip` and five chrome.js files
+     * print them, so a Local Website Options site without one carries a
+     * PostalAddress with a hole in it. A one-page sample reads none of
+     * that — buildSchema.js works from the composed address STRING. See
+     * the note in utils/localOptions/address.js, which is where this rule
+     * is explained once.
+     *
+     * WHICH MATTERS BECAUSE OF WHOSE ADDRESSES THESE ARE. Lead Scout demos
+     * are built from what Google returned, and service-area businesses —
+     * most plumbers, most HVAC companies — publish no street address on
+     * purpose. Refusing those refuses a large part of the list this
+     * feature works from.
+     *
+     *     ⚠ AND THE ANSWER IS NEVER TO INVENT ONE. A demo is sent to the
+     *     business whose address is printed on it.
+     *
+     * A MALFORMED ZIP IS STILL REFUSED IN BOTH PRODUCTS. Optional means
+     * "may be absent", not "may be four digits" — the two cases now read
+     * differently because they are different. */
+    if (zip && !ZIP.test(zip)) {
       fault(`"${zip}" is not a 5-digit ZIP code, e.g. 78729.`);
       continue;
     }
 
+    if (!zip && readsParts) {
+      fault('This row has no ZIP code, and e.g. 78729 is required here.');
+      continue;
+    }
+
     if (!businessName) { fault('No business name.'); continue; }
-    if (!street) { fault('No street address.'); continue; }
+
+    if (!street && readsParts) { fault('No street address.'); continue; }
     if (!phone) { fault('No phone number.'); continue; }
 
     if (!EMAIL.test(email)) {
@@ -560,7 +671,10 @@ function expand({ csv, domains = [], designs = [], root = IMAGES_ROOT, limit } =
       address: hostFor(prefix, domain),
     };
 
-    row.entry = entryFor(row);
+    /* THE ONE PROPERTY OF THE WHOLE BATCH, handed to every row. See the
+     * note on entryFor: this is about why the batch was started, not about
+     * anything in the row. */
+    row.entry = entryFor(row, { noindex });
 
     rows.push(row);
   }
@@ -576,6 +690,12 @@ module.exports = {
   tradesWithImages,
   splitPlace,
   entryFor,
+
+  /* THE OPENING HOURS, EXPORTED SINCE 10 DECEMBER. The one-page demo entry
+   * in utils/leadScout/demoRows.js is a different submission shape with the
+   * same hours, and two copies of fourteen keyed fields is one copy that
+   * changes when Edwin asks for different hours and one that does not. */
+  HOURS,
   COLUMNS,
   HEADINGS,
   MAX_ROWS,

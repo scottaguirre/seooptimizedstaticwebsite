@@ -73,5 +73,9 @@ const stateAbbreviations = {
   };
   
 
-  module.exports = { getFullStateName };
+  /* THE MAP ITSELF, EXPORTED SINCE 10 DECEMBER. Lead Scout stores a city as
+   * DataForSEO wants it — "Houston,Texas,United States" — and the batch
+   * wants "Houston, TX", so something has to turn a state NAME back into a
+   * code. A second list of fifty states is a second list to get wrong. */
+  module.exports = { getFullStateName, stateAbbreviations };
   

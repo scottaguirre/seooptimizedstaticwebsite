@@ -99,19 +99,81 @@ function tagFor(body, i) {
  * hostname. It is a short list of strings either way, which is exactly the
  * kind of confusion that does not announce itself.
  *
- * `uploads` IS EMPTY TOO, and that is a constraint rather than an oversight.
- * A batch takes the generated wordmark, not an uploaded logo: uploads are
- * keyed by job id and cleaned up by job id, so three sites sharing one job
- * would share one upload folder and the first site's cleanup would take the
- * third site's logo with it. The route refuses a batch entry that asks for
- * an upload, where it can say so.
+ * `uploads` IS EMPTY UNLESS A LOGO WAS PREPARED FOR THIS SITE, and the
+ * original constraint is intact: a batch takes no UPLOAD. Uploads are keyed
+ * by job id and cleaned up by job id, so three sites sharing one job would
+ * share one upload folder and the first site's cleanup would take the third
+ * site's logo with it. The route still refuses a batch entry that asks for
+ * one, where it can say so.
+ *
+ * ⚠ A SCOUTED LOGO IS NOT AN UPLOAD. It never went through multer and never
+ * landed in the job-upload folder: it is a file this process wrote to a
+ * temp directory of its own, seconds ago, for this one site. It is passed
+ * in the same shape because that is the shape runGeneration already reads —
+ * one file, one field — and reusing it means the assets copy, the naming
+ * and the 42px favicon all happen exactly as they do everywhere else.
  */
-function oneSite(job, body) {
+/**
+ * The business's own logo for one site of a batch, as an `uploads` map.
+ *
+ * `{}` WHENEVER THERE IS NOT ONE, which is most of the time: roughly half
+ * of scouted sites have no logo worth taking, six of the nine themes have a
+ * dark header that an opaque logo cannot sit on, and only Lead Scout demos
+ * carry a lead id at all. Every one of those is a drawn wordmark, which is
+ * what this whole route did until today.
+ *
+ * ⚠ THE LEAD IS LOADED HERE, not passed in. `global[scoutLead]` is an id
+ * out of a browser-posted body, so it is checked against `job.user` before
+ * anything is read — a forged id belonging to another account resolves to
+ * nothing. The path never comes from the body; see demoLogo.js.
+ *
+ * REQUIRED INSIDE, like jobGenerator above and for the same reason: the
+ * model pulls in mongoose, and the suites that exercise the batch loop with
+ * an injected builder have no database.
+ */
+async function logoForSite(job, body) {
+  const global = (body && body.global) || {};
+
+  const leadId = String(global.scoutLead ?? body['global[scoutLead]'] ?? '').trim();
+  const runId = String(global.scoutRun ?? body['global[scoutRun]'] ?? '').trim();
+
+  if (!leadId || !runId) return {};
+
+  try {
+    const Lead = require('../models/Lead');
+    const { prepareLogo } = require('./leadScout/demoLogo');
+
+    /* ⚠ THE OWNERSHIP CHECK IS IN THE QUERY, not an `if` after it. A read
+     * that finds the row and then decides is a read that has already
+     * happened; this one cannot return another account's lead at all. */
+    const lead = await Lead.findOne({ _id: leadId, user: job.user }).lean();
+
+    if (!lead) return {};
+
+    const styleKey = String(global.styleKey ?? body['global[styleKey]'] ?? '').trim();
+
+    const got = await prepareLogo({ lead, styleKey, runId });
+
+    if (!got.path) {
+      log.info('batch.logo.drawn', { lead: leadId, why: got.why });
+      return {};
+    }
+
+    return { 'global[logo]': got.path };
+
+  } catch (err) {
+    /* A LOGO IS NOT WORTH A FAILED SITE. */
+    log.error('batch.logo.failed', err, { lead: leadId });
+    return {};
+  }
+}
+
+function oneSite(job, body, uploads = {}) {
   return {
     _id: job._id,
     user: job.user,
     payload: body,
-    uploads: {},
+    uploads,
     completedPages: [],
   };
 }
@@ -194,8 +256,21 @@ async function generateForBatch(job, { onProgress, build } = {}) {
       stage: 'building',
     });
 
+    /* ⚠ THE BUSINESS'S OWN LOGO, RESOLVED HERE AND NOWHERE EARLIER.
+     *
+     * The body carries a LEAD ID, because the body came from a browser and
+     * a file path in it would be a file-read hole — post /etc/passwd as
+     * the logo and the build copies it into the site's assets and
+     * publishes it. This is the first point after the browser's last
+     * touch, and it has `job.user` to check the lead against.
+     *
+     * NOTHING HERE CAN FAIL THE SITE. prepareLogo returns a reason instead
+     * of throwing, and no logo means the wordmark gets drawn — which is
+     * what every site in every batch did until today. */
+    const logo = await logoForSite(job, body);
+
     try {
-      const out = await runOne(oneSite(job, body), {
+      const out = await runOne(oneSite(job, body, logo), {
         /* THE INNER BUILD'S PROGRESS BECOMES TEXT, NOT NUMBERS.
          *
          * It reports eleven pages; the batch reports three sites. Forwarded

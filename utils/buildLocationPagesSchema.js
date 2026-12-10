@@ -1,4 +1,27 @@
 // buildLocationPagesSchema.js
+//
+// ⚠ WRITER NUMBER NINE, FOUND 10 DECEMBER AND NOT BY THE TRIPWIRE.
+//
+// This file puts the page's own URL into its JSON-LD, as `url` and inside
+// `@id`. It built that URL from the `pagePath` it is handed, which is
+// "location-dallas-tx.html" — so on a Cloudflare build every location page
+// would state, in structured data, that it lives at a URL that redirects,
+// while its canonical, its nav and the sitemap all said otherwise.
+//
+// WHY test-page-href.js DID NOT CATCH IT. That sweep looks for the text
+// ".html" in a generator file. There is none here: the extension arrives
+// through a parameter. A scan for a literal cannot see a value — a real
+// limit of that guard, now recorded in it.
+//
+// IT HAS NOT BITTEN YET, because it only affects LOCATION pages, and the
+// sites that exposed the .html bug have none. The first Cloudflare build
+// with location pages would have shipped it.
+//
+//     THE FILENAME AND THE URL ARE TWO QUESTIONS. `pagePath` stays
+//     "location-dallas-tx.html" because canonicalTag() at the call site
+//     needs the filename; only the URL built from it changes.
+const { urlFile } = require('./pageHref');
+
 function absUrlMaybe(s) {
     if (!s) return null;
     const t = String(s).trim();
@@ -27,7 +50,7 @@ function absUrlMaybe(s) {
     
     const domain = String(globalValues.domain || '').replace(/^https?:\/\//, '').replace(/\/+$/, '');
     const baseUrl = `https://${domain}`;
-    const pageUrl = `${baseUrl}/${String(pagePath || '').replace(/^\/+/, '')}`;
+    const pageUrl = `${baseUrl}/${urlFile(String(pagePath || '').replace(/^\/+/, ''), globalValues)}`;
     const localBusinessId = `${baseUrl}/#localbusiness`;
   
     const imgs = [

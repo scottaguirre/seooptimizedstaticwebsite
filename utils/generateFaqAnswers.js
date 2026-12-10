@@ -21,7 +21,34 @@
 const { OpenAI } = require('openai');
 const { parseModelJson } = require('./parseModelJson');
 const { log } = require('./logger');
-const { getFixedFaqQuestions, getFixedFaqFallbacks } = require('./fixedFaqQuestions');
+const {
+  getFixedFaqQuestions, getFixedFaqFallbacks, FIXED_FAQ_COUNT,
+} = require('./fixedFaqQuestions');
+
+/**
+ * How many questions the home page FAQ shows, in total.
+ *
+ * Edwin, 8 December: *"I only one 6 questions in the FAQ section"*. It was
+ * eight, and the eight was never chosen — it was two fixed plus whatever
+ * People Also Ask happened to cap at.
+ *
+ * ONE NUMBER, AND EVERYTHING ELSE IS DERIVED FROM IT. The PAA request, the
+ * cap below and the test all read this; changing the section's length is
+ * changing this line.
+ */
+const FAQ_TOTAL = 6;
+
+/**
+ * How many to ask People Also Ask for, which is the rest after the fixed
+ * pair.
+ *
+ * ⚠ THIS IS WHY ONE ValueSERP QUERY IS NOW ENOUGH. Google exposes about
+ * four questions per SERP, so reaching six needed a second query and a
+ * merge. Needing four means the first query covers it, and runGeneration
+ * passes `secondQuery: false` — one credit per uncached build instead of
+ * two, with no questions lost.
+ */
+const PAA_WANTED = Math.max(0, FAQ_TOTAL - FIXED_FAQ_COUNT);
 
 // Created on first use, not at module load. Constructing OpenAI without a key
 // throws, which would take the whole server down at boot rather than skipping
@@ -98,7 +125,28 @@ async function generateFaqAnswers({
   // Answering all of them in ONE request lets the model see the full set and
   // avoid repeating itself between, say, the fixed response-time question and
   // a PAA question about the same thing.
-  const list = [...fixed, ...paa];
+  /* ⚠ SIX, AND IT IS CAPPED HERE AS WELL AS REQUESTED UPSTREAM.
+   *
+   * Edwin, 8 December: *"I only one 6 questions in the FAQ section"*. It
+   * was eight — two fixed plus up to six from People Also Ask — and the
+   * fix is two changes rather than one:
+   *
+   *   runGeneration asks PAA for PAA_WANTED questions and runs ONE query
+   *   instead of two, which is where the saving is.
+   *
+   *   This slice is the guarantee. A caller that asks for more, a cache
+   *   row written when the limit was six, or a future second caller would
+   *   otherwise put the section back to eight with nothing to stop it.
+   *
+   *     ASKING FOR THE RIGHT NUMBER AND ENFORCING IT ARE DIFFERENT JOBS.
+   *     The request can be got wrong from four call sites; the cap
+   *     cannot.
+   *
+   * THE FIXED TWO SURVIVE THE SLICE because they lead the array. They are
+   * the two questions every business needs answered, and a cap that cut
+   * them would drop "how do I book" in favour of whatever Google returned
+   * fourth. */
+  const list = [...fixed, ...paa].slice(0, FAQ_TOTAL);
   if (!list.length) return [];
 
   try {
@@ -162,7 +210,7 @@ async function generateFaqAnswers({
       })
       .filter(item => item.answer);
 
-    // The section promises eight questions, so make sure the fixed two are
+    // The section promises six questions, so make sure the fixed two are
     // present even if the model dropped or reworded one of them.
     const fallbacks = getFixedFaqFallbacks({ businessName, businessType, location });
 
@@ -209,4 +257,4 @@ async function generateFaqAnswers({
   }
 }
 
-module.exports = { generateFaqAnswers };
+module.exports = { generateFaqAnswers, FAQ_TOTAL, PAA_WANTED };

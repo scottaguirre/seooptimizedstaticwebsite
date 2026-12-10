@@ -75,6 +75,7 @@
 // accepts both shapes: a string behaves exactly as it always has.
 
 const { slugify } = require('./slugify');
+const { urlFile } = require('./pageHref');
 const { siteBaseUrl } = require('./buildSitemap');
 const { allocateAnchorTypes, pickAnchors } = require('./blog/anchors');
 const { HOME_MIX, buildHomeAnchorPool } = require('./homeAnchorPool');
@@ -357,8 +358,11 @@ async function buildRankFastInterlinksMap(pages, locationPages = [], globalValue
     for (const target of new Set(forward)) {
       links.push(
         target === 'contact'
-          // Fixed anchor, per spec.
-          ? { slug: 'contact', href: 'contact.html', anchor: 'Contact Us' }
+          // Fixed anchor, per spec. The href is NOT fixed — see urlFile, and
+          // the note at the top of utils/pageHref.js. This map is handed
+          // straight to injectPagesInterlinks as `entry.href`, so a `.html`
+          // here outranks the fallback that file resolves correctly.
+          ? { slug: 'contact', href: urlFile('contact.html', globalValues), anchor: 'Contact Us' }
           // Anchor and href resolved by the injector from the slug, exactly as
           // in the classic ring — "drain cleaning", "Austin TX".
           : { slug: target }

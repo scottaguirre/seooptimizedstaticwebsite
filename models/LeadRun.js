@@ -50,6 +50,29 @@ const leadRunSchema = new mongoose.Schema({
   depth: { type: Number, default: 40 },
   look: { type: Number, default: 6 },
 
+  /* THE NAV'S SERVICE NAMES FOR A DEMO BUILD, KEYED BY TRADE.
+   *
+   *     { plumber: ['Water Heater Repair', 'Drain Cleaning', ...] }
+   *
+   * ⚠ STORED BECAUSE THE DEMO SCREEN RE-PREVIEWS ON EVERY CHANGE.
+   *
+   * The names come from one suggestServices() call, which is one OpenAI
+   * request. The design picker and the domain picker both re-price the
+   * preview as soon as they change, so a screen that fetched the names
+   * again each time would spend a request per click — and would return a
+   * slightly different nav each time, which is a preview that does not
+   * predict the build.
+   *
+   * KEYED BY TRADE, NOT ONE LIST PER RUN, because `trades` above is an
+   * array: one search can cover plumbers and electricians, and a plumber's
+   * nav on an electrician's demo is the kind of wrong that is noticed by
+   * the only person who matters — the business it was sent to.
+   *
+   * Mixed rather than a Map: it is read whole, written whole, and never
+   * queried by key. Default {} so a run from before this field reads as
+   * "nothing fetched yet" rather than undefined. */
+  demoServices: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
+
   /* 'queued' until the runner picks it up; 'running' while it works;
    * then 'done' or 'failed'. NOT the Job's own status — that row is
    * deleted or aged out, and this one has to outlive it. */

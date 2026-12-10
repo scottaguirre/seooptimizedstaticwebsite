@@ -1219,6 +1219,23 @@
   }
 
   /**
+   * Does the APP publish this build to Cloudflare itself?
+   *
+   * A FUNCTION RATHER THAN THE CONSTANT, for the same reason the two above
+   * it are. The main form is a template literal that test-wizard-steps.js
+   * evaluates on its own, passing a stub for every helper it names — so a
+   * bare LOCKED_TARGET inside that template throws "LOCKED_TARGET is not
+   * defined" and takes five tests with it. It did, on 10 December.
+   *
+   * THE ONLY CALLER IS THE .html DEFAULT, and it is about the destination
+   * the app is CERTAIN of. A downloaded build could go anywhere, which is
+   * why that box is unticked everywhere else.
+   */
+  function publishesToCloudflare() {
+    return 'cloudflare' === LOCKED_TARGET;
+  }
+
+  /**
    * Keep the text of the domain the customer picked.
    *
    * THE SNAPSHOT HOLDS AN ID AND THE REVIEW CARD NEEDS A DOMAIN. The picker's
@@ -1301,7 +1318,8 @@
     "Eye Doctor",
     "Lemon Law",
     "Web Design",
-    "Coding"
+    "Coding",
+    "Recording Studio"
   ];
 
   var BUSINESS_TYPE_SHAPES = {
@@ -1329,7 +1347,10 @@
     "Eye Doctor": "medical",
     "Lemon Law": "professional",
     "Web Design": "project",
-    "Coding": "project"
+    "Coding": "project",
+    // A studio is booked for a job that finishes, like the two above it —
+    // see the note beside the entry in utils/businessShape.js.
+    "Recording Studio": "project"
   };
 
   // Claim-bearing trust points, by shape. Anything NOT ticked here is never
@@ -1451,6 +1472,25 @@
   }
 
   /**
+   * The shapes that are ALLOWED a case study.
+   *
+   * Mirrors SHAPES_WITH_CASE_STUDY in utils/generateCaseStudy.js, the same
+   * way the two lists above mirror CAPABILITIES — the wizard cannot call
+   * into Node to ask, and test-business-shape.js checks the pair agree.
+   *
+   * NOT medical, NOT legal, NOT generic. A case study on a practice or a
+   * firm is a treatment-outcome or past-results claim, which is a
+   * licensing-board matter rather than marketing. The server refuses them
+   * whatever arrives; hiding the box is so nobody is offered a choice that
+   * is not theirs to make.
+   */
+  var SHAPES_WITH_CASE_STUDY = ['home', 'project'];
+
+  function canHaveCaseStudy(label) {
+    return SHAPES_WITH_CASE_STUDY.indexOf(shapeForType(label)) !== -1;
+  }
+
+  /**
    * Draw the trust claim checkboxes for the chosen business type and keep the
    * hidden global[trustClaims] field in step with them.
    *
@@ -1487,7 +1527,19 @@
               <label class="form-check-label" for="trustClaim-${i}">
                 ${claim.label}
               </label>
-              ${claim.note ? `<div class="form-text text-warning-emphasis">${claim.note}</div>` : ''}
+              ${/* ⚠ text-warning, NOT text-warning-emphasis — 8 December.
+                    Bootstrap 5.3's *-emphasis colours are DARKENED variants,
+                    built to carry on a white card. This page is #082d5b, so
+                    the costs-disclaimer warning rendered as dark brown on
+                    dark navy and Edwin could not read it.
+
+                        A COLOUR NAMED "emphasis" DE-EMPHASISED IT, because
+                        the name describes what it does on the background
+                        Bootstrap assumed, not on ours.
+
+                    Plain .text-warning is #ffc107 — about 8:1 on this navy,
+                    and already what this file uses for "— not set —" further
+                    down. The same colour for the same job. */''}${claim.note ? `<div class="form-text text-warning">${claim.note}</div>` : ''}
             </div>
           </div>`;
     }).join('');
@@ -2567,6 +2619,162 @@
           <div class="form-text">
             Four placeholder reviews, each opening &ldquo;This is an example review&rdquo;.
             Replace them with real ones before publishing, or untick this.
+          </div>
+        </div>
+        `}
+
+        <!-- The FAQ. WHY IT EXISTS — Edwin, 8 December: *"there are not way
+             to update or empty the FAQ fields"*.
+             He was looking for it on the EDIT screen. The FAQ answers were
+             never editable there, and the fix is not an edit box: emptying a
+             box is refused everywhere in that screen, because the templates
+             fill fixed slots. What was missing was an off switch, which
+             pricing, badges and reviews have each had for weeks.
+
+             NO SHAPE GATE. Every kind of business gets an FAQ, so there is
+             nothing to hide it behind.
+
+             HIDDEN ON A DESIGN SAMPLE, because runGeneration skips the FAQ
+             on one — a box that cannot change the outcome is worse than no
+             box. Same reason the Near Me box below is hidden there. -->
+        ${isLocalOptions() || state.siteMode === 'sample' ? '' : `
+        <hr>
+
+        <div class="form-check mt-2">
+          <input class="form-check-input" type="checkbox" id="showFaq" name="global[showFaq]" checked>
+          <label class="form-check-label" for="showFaq">
+            Include the FAQ on About page
+          </label>
+          <div class="form-text">
+            Six questions taken from what people actually search, with written
+            answers. Unticking also skips the lookup they come from.
+          </div>
+        </div>
+        `}
+
+        <!-- The case study. The other half of the same 8 December report.
+             This one IS editable and an edit DOES persist; what does not is
+             emptying it, for the reason above. -->
+        ${isLocalOptions() || state.siteMode === 'sample' || !canHaveCaseStudy(state.businessType) ? '' : `
+        <hr>
+
+        <div class="form-check mt-2">
+          <input class="form-check-input" type="checkbox" id="showCaseStudy" name="global[showCaseStudy]" checked>
+          <label class="form-check-label" for="showCaseStudy">
+            Include a case study on About page
+          </label>
+          <div class="form-text">
+            One paragraph describing a representative job. It is written, not
+            taken from a real customer.
+          </div>
+        </div>
+        `}
+
+        <!-- ⚠ HOW THE URLs ARE WRITTEN — 9 December, and it is the second
+             half of the Cloudflare indexing fix.
+
+             The first half decided this from global[siteTarget], which only
+             the app's own Cloudflare door sets. Edwin: *"I'm building this
+             site with Rank Fast mode and then uploading it to cloudflare —
+             you said the sitemap fix only runs on cloudflare sites right?"*
+             Right, and that is why the fix had never once fired: he takes
+             the built files and uploads them himself, so the app is never
+             told where they land and the flag was false on every site.
+
+             The app cannot observe a destination it is not given, so this
+             asks.
+
+             UNTICKED BY DEFAULT, EDWIN'S CALL, 9 December. It shipped
+             ticked that morning, on the argument that of the two defaults
+             the ticked one fails visibly — a 404 on the first click —
+             while the unticked one recreates an indexing fault nobody sees
+             for weeks. He asked for it the other way round the same day.
+
+             IT IS HIS CALL AND THE ARGUMENT STILL STANDS, so the risk is
+             written down rather than argued again: a Cloudflare build with
+             this box forgotten looks perfect and indexes one page. The
+             review step is what catches it — "Page URLs: With .html" is on
+             the last screen before Generate, which is the only place that
+             mistake is visible before it reaches Search Console.
+
+             ⚠ AND THIS COMMENT IS ONE COMMENT, 10 December. It was three,
+             briefly, because two edits each closed it and opened a new one
+             in the middle — which left the last two paragraphs outside any
+             comment at all. They rendered on the form, in grey text under
+             the checkbox, trailing a bare close marker. Edwin saw it on the
+             step he was filling in.
+
+                 AN HTML COMMENT IS NOT A BLOCK YOU CAN EDIT THE MIDDLE OF
+                 WITHOUT COUNTING THE DELIMITERS.
+
+             AND NOT A CHARACTER YOU CAN QUOTE IN ONE EITHER. The first fix
+             spelled the close marker out, in quotes, to explain the bug —
+             and a comment ends at the FIRST close marker, so the sentence
+             describing the leak created the same leak one line lower. The
+             test below caught it; I did not.
+
+             test-wizard-steps.js now fails on an unbalanced comment marker
+             anywhere in this form.
+
+             NOTE FOR WHOEVER CHANGES THIS AGAIN: the default lives in ONE
+             place, the "checked" attribute below. The server reads absent as
+             "the extension stays" (see dropHtmlWanted in utils/pageHref.js),
+             and that is NOT the same question — absent there means the
+             submission did not come from this wizard at all. Adding or
+             removing that attribute does not touch it.
+
+             AND NO BACKTICKS IN THIS COMMENT. It sits inside a template
+             literal, so a backtick here ends the string and the whole file
+             stops parsing — which is exactly how this note was first
+             written, and node --check caught it.
+
+             ⚠ TICKED ON THE APP'S OWN CLOUDFLARE DOOR — 10 December, and
+             this was a bug for about a day.
+
+             Unticking it by default was right for a build the customer
+             downloads: nobody knows where those files are going. It was
+             WRONG for /cloudflare-sites/new, where the app publishes to
+             Cloudflare itself and knows the destination for certain.
+
+             The two halves conspired. dropHtmlWanted() lets a PRESENT
+             field outrank the destination — deliberately, so the review
+             step cannot promise one thing and build another — and
+             injectHiddenSnapshot sends this field on every submit, empty
+             when unticked. So on the one door where the answer is not in
+             doubt, an untouched form said "keep .html" and was obeyed.
+
+                 A DEFAULT THAT IS RIGHT FOR ONE DOOR IS NOT RIGHT FOR
+                 EVERY DOOR. The destination the app already knows is what
+                 decides the default; the customer still decides the value.
+
+             Edwin was part-way through building an apex site on this door
+             when it was found.
+
+             NOT ON A DESIGN SAMPLE. One page, written as index.html and
+             linked as the bare root, which no host redirects — the box
+             could not change the outcome, and the FAQ box two blocks up is
+             hidden for the same reason.
+
+             NOT IN LOCAL WEBSITE OPTIONS, which already writes directory
+             URLs (/slug/ from slug/index.html). Those work everywhere and
+             were never affected by any of this. -->
+        ${isLocalOptions() || state.siteMode === 'sample' ? '' : `
+        <hr>
+
+        <div class="form-check mt-2">
+          <input class="form-check-input" type="checkbox" id="dropHtmlExtension"
+                 name="global[dropHtmlExtension]"
+                 ${publishesToCloudflare() ? 'checked' : ''}>
+          <label class="form-check-label" for="dropHtmlExtension">
+            Write page URLs without <code>.html</code>
+          </label>
+          <div class="form-text">
+            <strong>Tick this if the site is going to Cloudflare Pages</strong>
+            (or Netlify or Vercel). Those hosts serve <code>/services</code> and
+            redirect <code>/services.html</code> to it &mdash; so leaving the extension
+            on points your sitemap and every link at a redirect, and the pages do not
+            get indexed. Leave it unticked for plain static hosting, for the WordPress
+            export, or to open the downloaded files straight from a folder.
           </div>
         </div>
         `}
@@ -4462,6 +4670,34 @@
     return includedSummary('showReviews');
   }
 
+  /* The fourth and fifth, added 8 December with their boxes. Through the
+   * same helper, for the reason stated above it. */
+  function faqSummary() {
+    return includedSummary('showFaq');
+  }
+
+  function caseStudySummary() {
+    return includedSummary('showCaseStudy');
+  }
+
+  /* The sixth, and the one row here that does NOT go through
+   * includedSummary(): "Included" says nothing about the shape of a URL.
+   *
+   * IT ALSO READS ABSENT THE OTHER WAY ROUND from every row above it, and
+   * the reason is that the server does. dropHtmlWanted() treats a missing
+   * field as "the extension stays" — because absent means the submission did
+   * not come from this wizard at all — so a draft restored from before this
+   * box existed has to report `.html`, which is what such a build would get,
+   * and not what the ticked box in front of the customer suggests. */
+  function urlStyleSummary() {
+    const snap = state.mainFormSnapshot || {};
+    const raw = snap['global[dropHtmlExtension]'];
+
+    return (raw === true || raw === 'true' || raw === 'on' || raw === '1')
+      ? 'Without .html'
+      : 'With .html';
+  }
+
   function hoursSummary() {
     const is24 = String(snapshotValue('is24Hours')).toLowerCase();
     if (is24 === 'true' || is24 === 'on' || is24 === '1') {
@@ -5062,6 +5298,28 @@
         ...(isLocalOptions()
           ? []
           : [reviewRow('Example reviews', reviewsSummary())]),
+
+        /* THE ROW FOLLOWS THE BOX, exactly as the three above it do: shown
+         * where the choice was offered and omitted where it was not, so the
+         * review step never reports a decision nobody was asked to make. */
+        ...(isLocalOptions() || state.siteMode === 'sample'
+          ? []
+          : [reviewRow('FAQ', faqSummary())]),
+
+        ...(isLocalOptions() || state.siteMode === 'sample' || !canHaveCaseStudy(state.businessType)
+          ? []
+          : [reviewRow('Case study', caseStudySummary())]),
+
+        /* AND THIS ONE IS NOT A SECTION. Every row above reports whether
+         * something gets built; this reports how the whole site addresses
+         * itself, and it is on the review step precisely because it is the
+         * choice with no symptom. A missing price table is obvious on the
+         * finished site. URLs pointing at a redirect look perfect and cost
+         * the site its indexing, so the one screen that says what is about
+         * to be generated has to say this too. */
+        ...(isLocalOptions() || state.siteMode === 'sample'
+          ? []
+          : [reviewRow('Page URLs', urlStyleSummary())]),
       ].join(''), STEP.MAIN),
 
       /* WHERE IT GOES, SHOWN BUT NO LONGER ASKED HERE — 18 November.

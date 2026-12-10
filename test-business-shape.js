@@ -1696,6 +1696,299 @@ test('both files read the checkbox through that one function', () => {
    * see the test below for why that is the design here and not an omission. */
   assert.ok(/const showReviews = keptOn\(/.test(runSrc),
     'the example-reviews gate stopped using keptOn');
+
+  /* And the FAQ and the case study, as of 8 December. Same single-gate
+   * design as the reviews above; see the test below. */
+  assert.ok(/const showFaq = keptOn\(/.test(runSrc), 'the FAQ gate stopped using keptOn');
+  assert.ok(/const showCaseStudy = keptOn\(/.test(runSrc),
+    'the case-study gate stopped using keptOn');
+});
+
+test('⚠ THE FAQ AND CASE STUDY GATES ARE SINGLE, AND THEY GUARD THE SPEND', () => {
+  /* 8 DECEMBER. Edwin: *"there are not way to update or empty the FAQ
+   * fields and the case studies ... the change doesnt persist"*.
+   *
+   * Both halves of that turned out to be the same missing thing, and it was
+   * not an edit box. The FAQ answers were never editable; the case study is
+   * editable and an edit DOES persist — what does not is EMPTYING one,
+   * because editableText.apply() refuses a blanked box on purpose.
+   *
+   *     THE WAY TO REMOVE A SECTION IN THIS APP IS AN OPT-OUT BOX, AND
+   *     THESE TWO WERE THE ONLY SECTIONS WITHOUT ONE. So blanking the
+   *     boxes was the only thing that looked like a delete, and it is
+   *     the one thing that is refused.
+   *
+   * THE GATE GOES IN FRONT OF THE SPEND, NOT IN FRONT OF THE RENDER. The
+   * FAQ's questions come from a paid People Also Ask lookup; a gate that
+   * only hid the section would still buy them every build. */
+  const runSrc = fs.readFileSync(path.join(__dirname, 'utils', 'runGeneration.js'), 'utf8');
+  const aboutSrc = fs.readFileSync(path.join(__dirname, 'utils', 'buildAboutUsPage.js'), 'utf8');
+
+  assert.ok(/const paaQuestions = \(!showFaq \|\| storedFaqs \|\| isSample\)/.test(runSrc),
+    'an unticked FAQ box still pays for the People Also Ask lookup');
+
+  /* AND THE STORED COPY IS BEHIND THE SAME GATE, for the reason the reviews
+   * test gives: the words are already paid for, so nothing else would stop
+   * a re-render putting back the section that was just turned off. */
+  assert.ok(/const storedFaqs = \(showFaq && reuse\)/.test(runSrc),
+    'a re-render can return the FAQ past the showFaq gate');
+  assert.ok(/const storedCaseStudy = \(showCaseStudy && !isSample && reuse\)/.test(runSrc),
+    'a re-render can return the case study past the showCaseStudy gate');
+
+  assert.ok(/const caseStudy = \(!showCaseStudy \|\| isSample\) \? null/.test(runSrc),
+    'an unticked case-study box no longer yields null');
+
+  /* AND NOT A SECOND TIME, the rule utils/sectionToggle.js exists because
+   * of: pricing and badges are read twice and drifted once. */
+  assert.ok(!/showFaq|showCaseStudy/.test(aboutSrc),
+    'buildAboutUsPage has grown its own reading of one of these — one gate, '
+    + 'in runGeneration, is the design');
+
+  /* THE NULL AND EMPTY HANDLERS THE SINGLE GATE RELIES ON. If either stops
+   * tolerating the absence, the gate becomes a crash on a build where the
+   * customer unticked a box. */
+  const { buildFaqSection } = require('./utils/buildFaqSection');
+  const { buildCaseStudySection } = require('./utils/buildAboutUsPage');
+  const CM = require('./utils/contentModel');
+
+  assert.strictEqual(buildFaqSection([]), '', 'the FAQ section no longer tolerates an empty list');
+  assert.strictEqual(CM.faqSection([]), null, 'an empty FAQ still reaches the exported model');
+
+  if ('function' === typeof buildCaseStudySection) {
+    assert.strictEqual(buildCaseStudySection(null), '',
+      'the case-study section no longer tolerates null');
+  }
+});
+
+test('⚠ THE ABOUT SUBHEADING NAMES THE CATEGORY, NOT THE BUSINESS', () => {
+  /* 8 December. A McAllen lemon-law site shipped with:
+   *
+   *     WHO IS JEFF LEMON LAW LAWYER MCALLEN
+   *     We Are Your Local Jeff Lemon Law Lawyer Mcallen in Mcallen, TX
+   *     Jeff Lemon Law Lawyer Mcallen is a local lemon law firm in...
+   *
+   * The business name three times in three lines, and the middle one says
+   * the firm is its own category. Edwin: *"it should say the business
+   * category instead of the name of the business"*.
+   *
+   * THE LINE IS HANDED TO THE MODEL AS "use exactly this, word for word",
+   * so what is written in the prompt is what ships — there is no later
+   * stage that would have caught this. */
+  const { createAboutUsPrompt } = require('./utils/createAboutUsPrompt');
+
+  const subheadingFor = (businessType, businessName) => {
+    const out = createAboutUsPrompt({
+      globalValues: { useNearMe: 'false', businessName, businessType, location: 'Mcallen, TX' },
+      keywords: ['a', 'b', 'c', 'd', 'e'],
+    });
+
+    return (String(out).split('\n').find(l => l.includes('We Are Your Local')) || '').trim();
+  };
+
+  const line = subheadingFor('Lemon Law', 'Jeff Lemon Law Lawyer Mcallen');
+
+  assert.strictEqual(line, 'We Are Your Local Lemon Law Firm in Mcallen, TX');
+  assert.ok(!line.includes('Jeff'), 'the business name is back in the subheading');
+
+  /* EVERY SHAPE, because the noun phrase comes from a different field for
+   * each one and "a local Dentist company" is what the old formula
+   * produced before entityFor existed. */
+  for (const [type, name, want] of [
+    ['Plumbing', 'Acme Plumbing', 'We Are Your Local Plumbing Company in Mcallen, TX'],
+    ['Eye Doctor', 'Clear Vision', 'We Are Your Local Eye Care Practice in Mcallen, TX'],
+    ['Web Design', 'Pixel Co', 'We Are Your Local Web Design Studio in Mcallen, TX'],
+    ['Recording Studio', 'Sound Arts', 'We Are Your Local Recording Studio in Mcallen, TX'],
+  ]) {
+    assert.strictEqual(subheadingFor(type, name), want, `${type} subheading`);
+  }
+
+  /* TITLE-CASED. entityFor returns lower case for every shape but home, and
+   * the model is told to use the line verbatim — so without this it ships
+   * "We Are Your Local lemon law firm" mid-heading. */
+  for (const type of ['Lemon Law', 'Dentist', 'Coding']) {
+    const words = subheadingFor(type, 'Acme').replace('We Are Your Local ', '').split(' in ')[0];
+    assert.strictEqual(words, words.replace(/\b\w/g, c => c.toUpperCase()),
+      `${type} subheading is not title-cased`);
+  }
+});
+
+test('⚠ AND THE OPENING SENTENCE SAYS THE SAME THING AS THE SUBHEADING', () => {
+  /* ONE DEMO SAID BOTH, THREE LINES APART:
+   *
+   *     We Are Your Local Plumbing Company in Dallas, TX
+   *     NCI Plumbing is a local Plumber company in Dallas, TX.
+   *
+   * The subheading read entityFor(); the sentence read titleFor() plus
+   * companyWord(), which is the SEARCH phrase with a business word stuck
+   * on it. Across the seventeen home types that produced "a local Fence
+   * Company company" and "a local Air Conditioning Technician company".
+   *
+   * It was frozen deliberately, so no existing customer's opening sentence
+   * would change — ⚠ AND IT WAS PROTECTING A SENTENCE THAT WAS WRONG ON
+   * ALL SEVENTEEN. Edwin, 10 December, reading it on his own demo.
+   *
+   * THE OTHER FOUR SHAPES DO NOT MOVE, which is half of what this asserts:
+   * they already read entityFor and their wording is unchanged. */
+  const sentenceFor = (businessType, businessName) => {
+    const out = createAboutUsPrompt({
+      globalValues: { useNearMe: 'false', businessName, businessType, location: 'Dallas, TX' },
+      keywords: ['a', 'b', 'c', 'd', 'e'],
+    });
+
+    return (String(out).split('\n').find(l => l.includes('is a local')) || '').trim();
+  };
+
+  assert.strictEqual(sentenceFor('Plumbing', 'NCI Plumbing'),
+    'NCI Plumbing is a local plumbing company in Dallas, TX.');
+
+  /* UNCHANGED, and named so a future edit to the home branch cannot take
+   * them with it. */
+  assert.strictEqual(sentenceFor('Dentist', 'Acme'),
+    'Acme is a local dental practice in Dallas, TX.');
+  assert.strictEqual(sentenceFor('Lemon Law', 'Acme'),
+    'Acme is a local lemon law firm in Dallas, TX.');
+  assert.strictEqual(sentenceFor('Web Design', 'Acme'),
+    'Acme is a local web design studio in Dallas, TX.');
+
+  /* ⚠ EVERY TYPE, AND TWO RULES THAT HELD ON NONE OF THE HOME ONES. */
+  for (const entry of BUSINESS_TYPES) {
+    const key = (entry.aliases && entry.aliases[0]) || entry.category || entry.label;
+    const phrase = entityFor(key);
+
+    /* ⚠ NO TWO BUSINESS WORDS IN A ROW.
+     *
+     * Two ways to produce one, and both have happened: the opening
+     * sentence pasted companyWord onto a title that already ended in one
+     * ("fence company company"), and entityFor pastes the shape's suffix
+     * onto a category that already ends in one ("swimming pool contractor
+     * company"). THE SECOND DOES NOT REPEAT A WORD, so checking for a
+     * repeated word catches only half of it — which is what this test did
+     * until a mutation showed it passing with the pool contractor broken.
+     *
+     * The registry's `entity` field is the way out for both. */
+    const words = phrase.split(/\s+/);
+
+    const BUSINESS_WORD = new Set([
+      'company', 'practice', 'agency', 'studio', 'firm', 'clinic',
+      'contractor', 'technician', 'installer', 'specialist',
+    ]);
+
+    /* ⚠ "services" IS NOT ONE. "electrical services company" and
+     * "concrete services company" are how those trades describe
+     * themselves — idiomatic, not doubled. Listing it here turned a
+     * working phrase into a failure and was caught the minute this rule
+     * ran against the whole registry. */
+
+    for (let i = 1; i < words.length; i += 1) {
+      assert.ok(!(BUSINESS_WORD.has(words[i]) && BUSINESS_WORD.has(words[i - 1])),
+        `${entry.label}: "a local ${phrase}" names a business twice over`);
+    }
+
+    /* ⚠ AND NO Title-Cased WORD, which is what the search phrase looks
+     * like. ACRONYMS AND PROPER NOUNS ARE EXEMPT and are listed, not
+     * pattern-matched: "HVAC company" and "French drain installation
+     * company" are right, and a rule loose enough to allow them by shape
+     * would allow "Plumber company" back in. A new one goes in this list
+     * deliberately, which is the point. */
+    const PROPER = new Set(['HVAC', 'SEO', 'French']);
+
+    for (const word of words) {
+      if (PROPER.has(word)) continue;
+
+      assert.strictEqual(word, word.toLowerCase(),
+        `${entry.label}: "a local ${phrase}" title-cases "${word}" mid-sentence`);
+    }
+  }
+
+  /* THE THREE EXEMPTIONS, ASSERTED RATHER THAN TRUSTED. A list that lets a
+   * word through is only honest if something checks the word is actually
+   * there — otherwise "hvac" lower-cased again would pass the loop above
+   * by never matching the exemption at all. */
+  assert.strictEqual(entityFor('hvac'), 'HVAC company');
+  assert.strictEqual(entityFor('french drain'), 'French drain installation company');
+  assert.strictEqual(entityFor('seo agency'), 'SEO agency');
+
+  /* AND titleFor IS STILL THE SEARCH PHRASE where a search phrase belongs.
+   * "plumbing Near Me" is not what anybody types. */
+  const full = createAboutUsPrompt({
+    globalValues: { useNearMe: 'true', businessName: 'NCI Plumbing', businessType: 'plumbing',
+      location: 'Dallas, TX' },
+    keywords: ['a', 'b', 'c', 'd', 'e'],
+  });
+
+  assert.ok(String(full).includes('Plumber Near Me'),
+    'the Near Me heading lost the search phrase');
+});
+
+test('⚠ THE FAQ IS SIX QUESTIONS, AND ONE LOOKUP PAYS FOR IT', () => {
+  /* Edwin, 8 December: *"I only one 6 questions in the FAQ section"*.
+   *
+   * It was EIGHT, and nobody chose eight: it was the two fixed questions
+   * plus whatever MAX_QUESTIONS in fetchPeopleAlsoAsk happened to be. Two
+   * numbers in two files that nothing added together.
+   *
+   * SIX FALLS OUT OF ONE CONSTANT NOW, and the second ValueSERP query went
+   * with it — Google exposes about four PAA questions per SERP, the fixed
+   * pair leaves room for four, so the query that existed only to reach six
+   * and merge has nothing left to do. The credit was buying questions that
+   * are now trimmed off anyway. */
+  const { FAQ_TOTAL, PAA_WANTED } = require('./utils/generateFaqAnswers');
+  const { FIXED_FAQ_COUNT, getFixedFaqQuestions } = require('./utils/fixedFaqQuestions');
+
+  assert.strictEqual(FAQ_TOTAL, 6, 'the FAQ is no longer six questions');
+  assert.strictEqual(PAA_WANTED, FAQ_TOTAL - FIXED_FAQ_COUNT,
+    'the PAA request and the fixed pair no longer add up to the total');
+
+  /* EVERY SHAPE'S FIXED SET IS ACTUALLY THAT LONG. FIXED_FAQ_COUNT is the
+   * number the arithmetic above trusts; a set that grew a third question
+   * would push the total to seven and the cap would silently drop a PAA
+   * question instead. */
+  for (const label of ['Plumbing', 'Dentist', 'Lemon Law', 'Web Design', 'Nothing Known To Us']) {
+    assert.strictEqual(
+      getFixedFaqQuestions({ businessName: 'Acme', businessType: label }).length,
+      FIXED_FAQ_COUNT,
+      `the fixed FAQ set for ${label} is not ${FIXED_FAQ_COUNT} questions`);
+  }
+
+  const runSrc = fs.readFileSync(path.join(__dirname, 'utils', 'runGeneration.js'), 'utf8');
+
+  assert.ok(/secondQuery: false/.test(runSrc),
+    'the home page FAQ still runs two ValueSERP queries');
+  assert.ok(/maxQuestions: PAA_WANTED/.test(runSrc),
+    'the PAA request asks for a number typed at the call site rather than the derived one');
+
+  /* THE CAP IS ENFORCED WHERE THE LIST IS BUILT, not only requested. A
+   * cached PAA row written when the limit was six would otherwise put the
+   * section straight back to eight, and nothing would say so. */
+  const faqSrc = fs.readFileSync(path.join(__dirname, 'utils', 'generateFaqAnswers.js'), 'utf8');
+
+  assert.ok(/\[\.\.\.fixed, \.\.\.paa\]\.slice\(0, FAQ_TOTAL\)/.test(faqSrc),
+    'the question list is no longer capped at FAQ_TOTAL where it is built');
+});
+
+test('AND THE WIZARD OFFERS BOTH BOXES, WITH THE CASE STUDY SHAPE-GATED', () => {
+  /* The wizard cannot call into Node, so it carries its own copy of the
+   * shape rule — the arrangement SHAPES_WITH_PRICING and SHAPES_WITH_BADGES
+   * already use. This is the check that the copy still matches. */
+  const wizard = fs.readFileSync(
+    path.join(__dirname, 'public', 'js', 'generateDinamycForm.js'), 'utf8');
+  const caseSrc = fs.readFileSync(
+    path.join(__dirname, 'utils', 'generateCaseStudy.js'), 'utf8');
+
+  assert.ok(/id="showFaq"/.test(wizard), 'the FAQ box is not on the form');
+  assert.ok(/id="showCaseStudy"/.test(wizard), 'the case-study box is not on the form');
+
+  const inWizard = wizard.match(/var SHAPES_WITH_CASE_STUDY = \[([^\]]*)\]/);
+  const inServer = caseSrc.match(/const SHAPES_WITH_CASE_STUDY = \[([^\]]*)\]/);
+
+  assert.ok(inWizard, 'the wizard has no SHAPES_WITH_CASE_STUDY list');
+  assert.ok(inServer, 'generateCaseStudy has no SHAPES_WITH_CASE_STUDY list');
+
+  const tidy = m => m[1].split(',').map(x => x.trim().replace(/['"]/g, '')).filter(Boolean).sort();
+
+  assert.deepStrictEqual(tidy(inWizard), tidy(inServer),
+    'the wizard offers a case study to a different set of shapes than the '
+    + 'server will build one for');
 });
 
 test('THE EXAMPLE REVIEWS HAVE ONE GATE, AND IT IS IN FRONT OF THE SPEND', () => {

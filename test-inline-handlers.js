@@ -187,6 +187,15 @@ section('AND THE PAGES ACTUALLY USE IT');
  * shape of the bug this whole file exists because of: the prompts were in
  * the source and absent from the browser. */
 
+/* THE EXEMPT ACTIONS, HOISTED so the test below can check the shape they
+ * claim rather than taking their word for it. */
+const ASKED_ANOTHER_WAY_SEEN = [
+  '/static-blogs/${blog._id}/delete',
+  '/my-sites/${site._id}/delete',
+  '/cloudflare-sites/${site._id}/delete',
+  '/lead-scout/${run._id}/delete',
+];
+
 test('EVERY DESTRUCTIVE FORM CARRIES A QUESTION', () => {
   /* A form that deletes or revokes something must either ask, or be on a
    * page that is itself the asking. Nothing may simply do it. */
@@ -210,11 +219,25 @@ test('EVERY DESTRUCTIVE FORM CARRIES A QUESTION', () => {
    * address, says the Pages project and DNS record go with it, and makes
    * you type the hostname. It also carries a CHECKBOX for the Cloudflare
    * side, which a confirm() box cannot offer at all. */
-  const ASKED_ANOTHER_WAY = [
-    '/static-blogs/${blog._id}/delete',
-    '/my-sites/${site._id}/delete',
-    '/cloudflare-sites/${site._id}/delete',
-  ];
+  /* 10 December: the Lead Scout run delete is the fourth, and it is the
+   * weakest of them — deliberately, and the difference is worth writing
+   * down rather than leaving to be noticed.
+   *
+   * IT HAS THE SHAPE: the runs list carries an <a> to a page of its own,
+   * not a form that posts. That page names the city and the trade, counts
+   * the leads that go, says the screenshots go, says it cannot be undone,
+   * and offers "Keep it".
+   *
+   * ⚠ IT DOES NOT MAKE YOU TYPE THE NAME, and the three above do, because
+   * what they destroy cannot be remade: a GitHub repository holding the
+   * only copy of a site's words, a live website with its DNS. A lead run
+   * can be run again for about a fifth of a cent.
+   *
+   *     THE CEREMONY SHOULD MATCH WHAT IS LOST. Asking somebody to type
+   *     "Dallas,Texas,United States" to delete a search they can repeat
+   *     teaches them to type names without reading them, which is exactly
+   *     the habit the other three rely on them NOT having. */
+  const ASKED_ANOTHER_WAY = ASKED_ANOTHER_WAY_SEEN;
 
   const DESTRUCTIVE = /\/(delete|revoke|remove|destroy)\b/;
   const unguarded = [];
@@ -235,6 +258,37 @@ test('EVERY DESTRUCTIVE FORM CARRIES A QUESTION', () => {
 
   assert.deepStrictEqual(unguarded, [],
     `destructive forms that ask nothing:\n    ${unguarded.join('\n    ')}`);
+});
+
+test('⚠ AND AN EXEMPT FORM IS REACHED BY A LINK, NEVER BY A POST', () => {
+  /* ASKED_ANOTHER_WAY SAYS IT IS "THE SHAPE, NOT A WAIVER" — AND UNTIL
+   * TODAY NOTHING CHECKED THE SHAPE.
+   *
+   * The exemption is earned by one property: the list a delete is reached
+   * from LINKS to a page that asks, rather than posting the delete itself.
+   * An array of strings cannot carry that promise; a one-click delete
+   * could be added to it and the suite would go quiet, which is the exact
+   * failure the note above this list warns about in words.
+   *
+   *     A WAIVER NOTHING VERIFIES IS A WAIVER, WHATEVER ITS COMMENT SAYS.
+   *
+   * So every exempt action must appear somewhere as an <a href>, and a
+   * route file that posts to it from a list without passing through its
+   * own page fails here instead of passing silently. */
+  for (const action of ASKED_ANOTHER_WAY_SEEN) {
+    const linked = sourceFiles('routes').some(file => {
+      const text = fs.readFileSync(file, 'utf8');
+
+      /* THE ACTION IS A TEMPLATE LITERAL, so it is matched as the text it
+       * is written as rather than as a URL — the same way the form scan
+       * above reads it. */
+      return text.includes(`href="${action}"`);
+    });
+
+    assert.ok(linked,
+      `${action} is exempt from asking, but no page LINKS to it — `
+      + 'so either it is reached by a post, or the page that asks is gone');
+  }
 });
 
 test('AND EVERY PAGE LOADS THE THING THAT ASKS IT', () => {

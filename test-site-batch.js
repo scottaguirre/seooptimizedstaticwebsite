@@ -615,6 +615,67 @@ await test('AND THE ROUTE RUNS THE SAME CHECKS IN THE SAME ORDER', async () => {
     'setGlobalDomain runs before checkWant has proved the domain');
 });
 
+await test('⚠ AND THE ZIP IS REQUIRED BY THE PRODUCT, NOT BY THE ROUTE', () => {
+  /* localAddress() REQUIRES ALL FOUR PARTS BY DEFAULT, because Local
+   * Website Options reads them separately into PostalAddress. A one-page
+   * sample reads the composed address string and digs the ZIP out of it,
+   * so this route passes `readsParts: false` for that mode alone.
+   *
+   * WHAT IT COST BEFORE: "Lead 2: \"\" is not a 5-digit ZIP code" on real
+   * Lead Scout demos, because some Google listings carry no ZIP — so the
+   * businesses with the worst listings were the ones that could not be
+   * shown a demo.
+   *
+   *     ⚠ THE CONDITION HAS TO NAME THE MODE. `readsParts: false` with
+   *     no condition would take the ZIP off the product whose schema
+   *     reads it, and nothing would fail — the sites would publish with a
+   *     hole in the PostalAddress.
+   *
+   * Read out of the source for the reason the tests above give. */
+  const src = require('fs').readFileSync('./routes/generateBatchRoute.js', 'utf8');
+
+  assert.match(src, /localAddress\(global, \{ readsParts: MODES\.SAMPLE !== siteMode \}\)/,
+    'the ZIP rule does not follow the submitted mode');
+});
+
+await test('⚠ AND THE PRICE FOLLOWS THE MODE THAT WAS SUBMITTED', () => {
+  /* THE ROUTE PRICED EVERY BATCH AS LOCAL WEBSITE OPTIONS.
+   *
+   * True while that was the only mode it accepted. `sample` joined on
+   * 10 December at 100 credits against 800, so a batch of thirteen
+   * one-page demos was quoted 10,400 instead of 1,300 — and an owner with
+   * 2,000 credits was told to come back later for a batch he could afford
+   * eight times over.
+   *
+   *     A HARDCODED MODE IS A PRICE THAT IS RIGHT UNTIL A SECOND MODE
+   *     ARRIVES, AND THEN WRONG WITHOUT CHANGING.
+   *
+   * `job.siteMode` is the same fault in a different place: the column
+   * every list and support query reads, naming the wrong product.
+   *
+   * Read out of the source for the reason the test above gives — this part
+   * of the route needs a Mongo and a Cloudflare account to reach. */
+  const src = require('fs').readFileSync('./routes/generateBatchRoute.js', 'utf8');
+  const handler = src.slice(src.indexOf("router.post('/generate-batch'"));
+
+  assert.match(handler, /checkCredits\(req\.user, \{\}, \{ siteMode: batchMode \}\)/,
+    'the credit check does not price the submitted mode');
+  assert.match(handler, /siteMode: batchMode,/,
+    'the job row does not record the submitted mode');
+
+  /* AND ONE MODE PER BATCH, which is what makes one quote cover all of
+   * them: a mixed batch would have to be summed, and `job.siteMode` would
+   * have to answer with whichever mode came first. */
+  assert.match(handler, /modes\.size > 1/,
+    'a mixed batch is accepted, and it will be priced and labelled as one mode');
+
+  /* AND THE MODE COMES OUT OF vetOne, not out of the request a second
+   * time — vetOne is where it is normalised and where it is checked
+   * against the two modes a batch can build. */
+  assert.match(src, /return \{ ok: true, tag: ready\.domain, siteMode \}/,
+    'vetOne does not hand the mode back, so the caller is guessing at it');
+});
+
 /* ===================================================================== */
 
 section('THE WIZARD HOOK, WHICH ONLY BREAKS IN A BROWSER');

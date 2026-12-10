@@ -73,7 +73,7 @@ const { businessShape } = require('./businessShape');
   /**
    * Written fallbacks, used only if the model drops one of the two when
    * answering. Deliberately generic: better a plain accurate answer than a
-   * missing question in a section that promises eight.
+   * missing question in a section that promises six.
    */
   function getFixedFaqFallbacks({ businessName, businessType, location }) {
     const name = String(businessName || 'We').trim();
@@ -115,9 +115,20 @@ const { businessShape } = require('./businessShape');
     ];
   }
   
+  /* HOW MANY QUESTIONS EVERY SHAPE'S SET HOLDS.
+   *
+   * Exported so generateFaqAnswers can work out how many PAA questions to
+   * ask for instead of hardcoding the difference. Two numbers that have to
+   * add up to a third, written separately, is how a section quietly ends up
+   * with seven questions.
+   *
+   * test-business-shape.js checks every set is actually this long. */
+  const FIXED_FAQ_COUNT = 2;
+
   module.exports = {
     getFixedFaqQuestions,
     getFixedFaqFallbacks,
+    FIXED_FAQ_COUNT,
     // Re-exported so the handful of callers that imported businessShape from
     // here keep working. New code should require it from ./businessShape.
     businessShape,

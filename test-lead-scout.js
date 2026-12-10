@@ -466,6 +466,50 @@ test('⚠ THE DEPLOY FETCHES THE BROWSER, NOT JUST THE LIBRARY', () => {
     'the browser is installed somewhere other than on the server');
 });
 
+test('⚠ AND A DEPLOY DOES NOT DELETE THE RUNS THEMSELVES', () => {
+  /* THE FOLDER EXISTS ONLY ON THE SERVER, AND rsync RUNS WITH --delete.
+   *
+   * `leads/<run>/shots/` is written during a scout run: the screenshots
+   * every grade is a claim about, and the logo lifted off each business's
+   * own website. It is on no laptop, so rsync saw it as a file the source
+   * no longer has and removed it — on every deploy, for every run ever
+   * made.
+   *
+   *     NOTHING LOOKED BROKEN, WHICH IS WHY IT LASTED.
+   *
+   * Mongo keeps the FILENAME. So the results screen still listed the lead,
+   * the demo preview still said the logo was "theirs", and the build
+   * quietly drew a wordmark because the file it wanted was gone. Found
+   * 10 December, when two demos came out with drawn logos that the preview
+   * had promised were real.
+   *
+   * ⚠ AND IT CANNOT BE REGENERATED. builds/ and dist/ are also excluded
+   * and also server-side, but those can be rebuilt; this is a DataForSEO
+   * search that was paid for once.
+   *
+   * READ OUT OF .rsync-exclude, which is what the deploy actually uses —
+   * not a list repeated here that could agree with a version of the file
+   * that no longer exists. */
+  const fs = require('fs');
+  const path = require('path');
+
+  const excluded = fs.readFileSync(path.join(__dirname, '.rsync-exclude'), 'utf8')
+    .split('\n')
+    .map(line => line.trim())
+    .filter(line => line && !line.startsWith('#'));
+
+  assert.ok(excluded.includes('leads/'),
+    'a deploy will delete every screenshot and every scouted logo');
+
+  /* AND THE DELETE IS STILL THERE, so this test is guarding something. If
+   * --delete ever goes, the exclusion stops mattering and this assertion
+   * would quietly be about nothing. */
+  const deploy = fs.readFileSync(path.join(__dirname, 'deploy.sh'), 'utf8');
+
+  assert.match(deploy, /rsync[^\n]*--delete/,
+    'rsync no longer deletes — check whether this exclusion still means anything');
+});
+
 test('⚠ AND THE WARNING REACHES THE SCREEN, NOT ONLY pm2\'s LOG', () => {
   /* THE OTHER HALF OF THE SAME 6 DECEMBER FAILURE, and the worse half.
    *

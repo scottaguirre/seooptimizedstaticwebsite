@@ -899,6 +899,31 @@ async function runLocalOptions(ctx) {
      * property that client verifies themselves; a DNS record would verify
      * the whole domain, which holds other people's sites. */
     verification: parseVerificationTags(global.searchConsole || ''),
+
+    /* ⚠ KEEP THIS SITE OUT OF GOOGLE — 10 December.
+     *
+     * TRUE ONLY WHEN THE SUBMISSION SAYS SO, and only demonstration builds
+     * say so: a site made from a Lead Scout result carries a real
+     * business's name, address and phone on a domain they do not own.
+     *
+     * THE STRICT TEST, NOT keptOn(). Every other reader in this codebase
+     * that treats a missing value as ON governs a section the customer paid
+     * for and would notice the absence of. This is the opposite shape:
+     * absent must mean INDEXABLE, because absent is every build that has
+     * ever run, and a flag defaulting the other way would take live
+     * customer sites out of Google on the next deploy — silently, and with
+     * no symptom until the traffic went.
+     *
+     *     A FLAG WHOSE WRONG DEFAULT IS INVISIBLE AND EXPENSIVE GETS THE
+     *     STRICT TEST.
+     *
+     * WIRED THE SAME DAY THE FLAG WAS WRITTEN, deliberately. The .html fix
+     * earlier this week was built, tested and green for a day while nothing
+     * set it — the whole account is at the top of utils/pageHref.js. A flag
+     * with no caller is not a half-finished feature; it is a feature that
+     * does not exist while reporting that it does. */
+    noindex: true === global.noindex || 'true' === global.noindex,
+
     now: ctx.now || new Date(),
     requestId: ctx.requestId,
 

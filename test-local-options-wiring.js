@@ -225,6 +225,39 @@ test('a ZIP+4 is accepted and a short ZIP is not', () => {
   assert.match(short.fields[0].message, /5-digit ZIP/);
 });
 
+test('⚠ AND WHETHER IT IS REQUIRED AT ALL BELONGS TO THE PRODUCT', () => {
+  /* THIS MODE STILL REQUIRES ONE, and that is the half worth guarding:
+   * render/schema.js writes `postalCode` from `business.zip` and five
+   * chrome.js files print it, so a site here without one carries a
+   * PostalAddress with a hole in it and a footer address that stops
+   * mid-line — silently, after it is already indexed.
+   *
+   * A ONE-PAGE SAMPLE reads the composed address STRING instead and digs
+   * the ZIP out of it, so it passes `readsParts: false`. The option
+   * exists for that one caller; THE DEFAULT IS THE STRICT ANSWER, so a
+   * caller that says nothing gets this mode's rule.
+   *
+   *     ⚠ AND A WRONG ZIP IS WRONG IN BOTH PRODUCTS. Optional means "may
+   *     be absent", never "may be four digits". */
+  const parts = { street: 'a', city: 'b', state: 'TX', zip: '' };
+
+  assert.strictEqual(localAddress(parts).ok, false,
+    'this mode stopped requiring the ZIP its own schema reads');
+  assert.strictEqual(localAddress(parts).fields[0].name, 'global[zip]');
+
+  const relaxed = localAddress(parts, { readsParts: false });
+
+  assert.ok(relaxed.ok, 'a product that does not read the ZIP was refused for it');
+  assert.strictEqual(relaxed.address, 'a, b, TX',
+    'the composed address kept a space or a comma where the ZIP was');
+  assert.strictEqual(relaxed.location, 'b, TX');
+
+  const wrong = localAddress({ ...parts, zip: '7864' }, { readsParts: false });
+
+  assert.strictEqual(wrong.ok, false, 'a malformed ZIP was let through as "optional"');
+  assert.match(wrong.fields[0].message, /5-digit ZIP/);
+});
+
 /* =========================================================================
  * checkCredits — the flattening that hid quote()'s own branch
  * ====================================================================== */
@@ -456,6 +489,48 @@ asyncTest('the whole build passes the social links through', async () => {
   assert.deepStrictEqual(stub.seen.args.business.social, {
     facebook: 'https://facebook.com/acme',
   });
+});
+
+asyncTest('⚠ a demo build carries noindex all the way to the renderer', async () => {
+  /* THE WIRE, WHICH IS THE PART THAT GOES MISSING.
+   *
+   * renderSite honours `noindex`, and test-local-options-render.js proves
+   * it page by page. None of that is worth anything if the submission's
+   * answer never arrives — which is exactly what happened to the .html fix
+   * three days ago: built, tested, green, and set by nobody for a day while
+   * every site went out carrying the bug it fixed.
+   *
+   *     A FLAG IS NOT WIRED UNTIL A TEST FOLLOWS IT FROM THE BODY TO THE
+   *     THING THAT READS IT. */
+  const stub = fakeGenerate();
+
+  await runLocalOptions({
+    body: { global: goodGlobal({ noindex: 'true' }), pages: sixPages() },
+    user: fakeUser(),
+    baseDir: tmpdir('noindex-on'),
+    generate: stub.generate,
+  });
+
+  assert.strictEqual(stub.seen.args.noindex, true,
+    'the build never told the renderer to keep this demo out of Google');
+});
+
+asyncTest('AND AN ORDINARY BUILD DOES NOT', async () => {
+  /* THE HALF THAT PROTECTS EVERY PAYING CUSTOMER. Absent means indexable,
+   * because absent is every build that has ever run. A default the other
+   * way would take live sites out of Google on the next deploy, with no
+   * symptom until the traffic went. */
+  const stub = fakeGenerate();
+
+  await runLocalOptions({
+    body: { global: goodGlobal(), pages: sixPages() },
+    user: fakeUser(),
+    baseDir: tmpdir('noindex-off'),
+    generate: stub.generate,
+  });
+
+  assert.strictEqual(stub.seen.args.noindex, false,
+    'an ordinary customer site is being built noindex');
 });
 
 test('an address the gazetteer cannot place falls back to the town', () => {

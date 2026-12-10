@@ -253,20 +253,38 @@ async function vetOne(body, { user, index }) {
   const global = body.global;
   const siteMode = normalizeSiteMode(global.siteMode ?? body['global[siteMode]']);
 
-  /* ONLY THIS MODE, AND ONLY THIS DESTINATION. A batch exists because the
-   * Cloudflare door builds a fixed eleven-page site with no uploads and no
-   * page rows. Rank Fast and Rank GBPs carry a logo, service rows and
-   * location pages, none of which this route handles — so rather than
-   * half-supporting them it says so.
+  /* TWO MODES, AND ONLY THIS DESTINATION.
+   *
+   * The original rule was Local Website Options alone, and its reason was
+   * sound: a batch exists because that door builds a fixed eleven-page site
+   * with no uploads and no page rows, while Rank Fast and Rank GBPs carry a
+   * logo, service rows and location pages this route does not handle.
    *
    *     A ROUTE THAT ACCEPTS A MODE IT CANNOT BUILD IS A ROUTE THAT
-   *     FAILS LATER AND FOR A WORSE REASON. */
-  if (MODES.LOCAL_OPTIONS !== siteMode) {
+   *     FAILS LATER AND FOR A WORSE REASON.
+   *
+   * ⚠ SAMPLE JOINED ON 10 DECEMBER, and it passes that same test rather
+   * than being an exception to it. A one-page design sample has no uploads,
+   * no location pages and builds no service pages at all — runGeneration
+   * reads `Object.entries(isSample ? {} : pages)`, so the rows it is handed
+   * are a nav list and nothing else. It is a SMALLER submission than the
+   * one this route was written for, not a larger one.
+   *
+   * WHY IT IS HERE: Lead Scout demos. Edwin, on seeing the first batch come
+   * out as eleven-page sites — *"it should be one page design not the whole
+   * website spending more credit"*. A sample is 100 credits against 800,
+   * and it is the product those demos are selling.
+   *
+   * RANK FAST AND RANK GBPs ARE STILL REFUSED, for every reason the note
+   * above gives. Nothing here has learned to carry an uploaded logo. */
+  const BATCHABLE = new Set([MODES.LOCAL_OPTIONS, MODES.SAMPLE]);
+
+  if (!BATCHABLE.has(siteMode)) {
     return {
       ok: false,
       field: '',
-      message: `${where} is not a Local Website Options submission. `
-        + 'Batches are for the Cloudflare Local Automation wizard.',
+      message: `${where} is not a Local Website Options or one-page design `
+        + 'submission. Those are the two kinds a batch can build.',
     };
   }
 
@@ -297,7 +315,23 @@ async function vetOne(body, { user, index }) {
     };
   }
 
-  const addr = localAddress(global);
+  /* ⚠ THE STREET AND THE ZIP ARE REQUIRED BY THE PRODUCT, NOT BY THE
+   * ADDRESS.
+   *
+   * Local Website Options reads them as fields of their own —
+   * render/schema.js writes `streetAddress` and `postalCode` from them and
+   * five chrome.js files print them — so a site there missing one carries
+   * a PostalAddress with a hole in it.
+   *
+   * A ONE-PAGE SAMPLE READS THE ADDRESS AS ONE STRING. buildSchema.js
+   * composes the whole node from it. Nothing in that pipeline reads
+   * `street` or `zip`.
+   *
+   * SO THE TWO MODES THIS ROUTE BUILDS ANSWER DIFFERENTLY, and the answer
+   * is the mode's, not this route's opinion. THE CITY AND THE STATE ARE
+   * REQUIRED EITHER WAY, and a malformed ZIP is refused either way — see
+   * the note in utils/localOptions/address.js. */
+  const addr = localAddress(global, { readsParts: MODES.SAMPLE !== siteMode });
 
   if (!addr.ok) {
     return { ok: false, message: `${where}: ${addr.error}`, field: (addr.fields || [])[0]?.name || '' };
@@ -341,7 +375,10 @@ async function vetOne(body, { user, index }) {
 
   setGlobalDomain(body, ready.domain);
 
-  return { ok: true, tag: ready.domain };
+  /* THE MODE TRAVELS BACK OUT, because the caller prices the batch and
+   * labels the job row, and until 10 December it did both as though every
+   * batch were Local Website Options. See the note at the credit check. */
+  return { ok: true, tag: ready.domain, siteMode };
 }
 
 /**
@@ -408,6 +445,7 @@ router.post('/generate-batch', requireAuth, express.json({ limit: '2mb' }), asyn
      * both be told it is free. The loop is also what makes `seen` below
      * mean anything. */
     const seen = new Map();
+    const modes = new Set();
 
     for (let i = 0; i < sites.length; i += 1) {
       const out = await vetOne(sites[i], { user: req.user, index: i });
@@ -416,6 +454,8 @@ router.post('/generate-batch', requireAuth, express.json({ limit: '2mb' }), asyn
         return jsonValidationError(res, 400, out.message,
           out.field ? [{ name: out.field, message: out.message }] : []);
       }
+
+      modes.add(out.siteMode);
 
       /* TWO SITES IN ONE BATCH MAY NOT ASK FOR THE SAME ADDRESS.
        *
@@ -438,6 +478,23 @@ router.post('/generate-batch', requireAuth, express.json({ limit: '2mb' }), asyn
       seen.set(key, i);
     }
 
+    /* ONE BATCH, ONE MODE.
+     *
+     * Every batch is posted from a single screen, so a mixed one is either
+     * a bug upstream or a hand-made request. Refused rather than handled,
+     * because the two things below it both want ONE answer: the price (two
+     * modes would have to be summed, not multiplied) and `job.siteMode`,
+     * the column every list and support query reads, which a mixed batch
+     * would have to answer with whichever one came first.
+     *
+     *     A JOB ROW THAT NAMES ONE OF TWO MODES IS A ROW THAT LIES
+     *     ABOUT HALF THE SITES IN IT. */
+    if (modes.size > 1) {
+      return jsonValidationError(res, 400,
+        'A batch has to be all one kind of website. This one mixes '
+        + `${[...modes].join(' and ')}.`);
+    }
+
     /* THE BALANCE HAS TO COVER ALL OF THEM, NOT THE FIRST ONE.
      *
      * quote() prices this mode flat — a fixed eleven-page site — so N sites
@@ -451,7 +508,22 @@ router.post('/generate-batch', requireAuth, express.json({ limit: '2mb' }), asyn
      * charges inside the build it is charging for, which is what makes a
      * site that never built a site that was never charged for — and that
      * stays true for each site in a batch. */
-    const one = checkCredits(req.user, {}, { siteMode: MODES.LOCAL_OPTIONS });
+    /* ⚠ AND IT HAS TO BE PRICED AT THE MODE THAT WAS SUBMITTED.
+     *
+     * This line read `{ siteMode: MODES.LOCAL_OPTIONS }`, which was true of
+     * every batch while that was the only mode this route accepted. The
+     * moment `sample` joined it, a batch of thirteen one-page demos — 100
+     * credits each — was quoted at 800 each: 10,400 against 1,300, and an
+     * owner with 2,000 credits told to come back later for a batch he
+     * could afford eight times over.
+     *
+     *     THE PRICE IS A PROPERTY OF THE SUBMISSION, NOT OF THE ROUTE.
+     *
+     * ONE MODE PER BATCH, refused above. So one quote covers all of them,
+     * and `quote()` prices both of these modes FLAT — the same reason the
+     * note above gives for multiplying rather than summing. */
+    const batchMode = modes.values().next().value || MODES.LOCAL_OPTIONS;
+    const one = checkCredits(req.user, {}, { siteMode: batchMode });
     const needed = (one.totalCost || 0) * sites.length;
     const available = one.available || 0;
 
@@ -474,7 +546,7 @@ router.post('/generate-batch', requireAuth, express.json({ limit: '2mb' }), asyn
       status: 'queued',
       /* The column every list and support query reads. The builders read
        * the mode out of each site's own payload, as they always have. */
-      siteMode: MODES.LOCAL_OPTIONS,
+      siteMode: batchMode,
       payload: { sites },
       progress: {
         /* SITES, NOT PAGES. The batch owns this counter and translates the

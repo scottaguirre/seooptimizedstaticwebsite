@@ -4,7 +4,6 @@ const {
   businessShape,
   titleFor,
   servicesHeading,
-  companyWord,
   entityFor,
   trustPoints,
 } = require('./businessShape');
@@ -48,19 +47,63 @@ function createAboutUsPrompt({ globalValues, keywords}) {
   // point block below.
   const is24Hours = ['true', 'on', '1', true].includes(globalValues.is24Hours);
 
-  // "" for a law firm or a medical practice: "a local law firm company" is the
-  // sentence the old ternary produced for everything except lemon law.
-  const typeOfCompany = companyWord(businessType);
+  /* The noun phrase in "X is a local ___ in Austin".
+   *
+   * ⚠ ONE FORMULA FOR ALL FIVE SHAPES SINCE 10 DECEMBER, and it is
+   * entityFor() — the same phrase the subheading two lines down already
+   * used.
+   *
+   * HOME SERVICES USED TO BE AN EXCEPTION, pairing titleFor() with
+   * companyWord(): `${category} ${typeOfCompany}`. `category` here is
+   * titleFor(), the SEARCH phrase — "Plumber", "Fence Company", "Air
+   * Conditioning Technician" — which is right for "Plumber Near Me" and
+   * wrong for "is a local ___". It produced, across the seventeen home
+   * types:
+   *
+   *     a local Plumber company
+   *     a local Fence Company company
+   *     a local Air Conditioning Technician company
+   *     a local Appliance Repair Technician company
+   *
+   * The exception was kept so no existing customer's opening sentence would
+   * change. ⚠ THAT WAS PROTECTING NOTHING — there are no customers on those
+   * sites yet, and it was protecting a sentence that was wrong on every one
+   * of the seventeen. Edwin, 10 December, on seeing it on a demo:
+   * *"it should say 'NCI Plumbing is a local plumbing company' instead of
+   * 'plumber company'"*.
+   *
+   * THE OTHER FOUR SHAPES ARE UNTOUCHED — they already read entityFor and
+   * their sentences do not change. The registry is what decides a type's
+   * noun phrase, and now there is one place that asks it.
+   *
+   * ⚠ `category` IS STILL titleFor EVERYWHERE ELSE IN THIS FILE, and must
+   * stay that way: the keywords and the "___ Near Me" heading want the
+   * search phrase. "plumbing Near Me" is not what anybody types. */
+  const entityPhrase = entityFor(businessType);
 
-  // The noun phrase in "X is a local ___ in Austin".
-  //
-  // Home keeps its historical wording — "a local Plumber company" — so no
-  // existing customer's opening sentence changes. Everything else takes the
-  // registry's noun phrase, because "a local Dentist company" and "a local
-  // Web Designer studio" are what the old formula produces.
-  const entityPhrase = shape === 'home'
-    ? `${category}${typeOfCompany ? ` ${typeOfCompany}` : ''}`
-    : entityFor(businessType);
+  /* THE SAME NOUN PHRASE, TITLE-CASED, FOR THE SUBHEADING — 8 December.
+   *
+   * Edwin: *"The part where it says We are your local ... it should say the
+   * business category instead of the name of the business"*.
+   *
+   * It read "We Are Your Local Jeff Lemon Law Lawyer Mcallen in Mcallen,
+   * TX" — the business name where the category belongs, so the line said
+   * the firm is its own category and repeated the name three times in two
+   * lines, directly above a paragraph opening with it again.
+   *
+   * THE SAME PHRASE AS entityPhrase ABOVE, since 10 December — this line
+   * read entityFor() while the sentence below it still read titleFor() on
+   * home services, so one demo said "We Are Your Local Plumbing Company"
+   * directly above "is a local Plumber company". Both now ask the registry
+   * the same question, which is why this is title-casing entityFor rather
+   * than naming a second source.
+   *
+   * TITLE-CASED HERE RATHER THAN LEFT TO THE MODEL. The line is handed over
+   * as "use exactly this, word for word", so whatever is written here is
+   * what appears — "We Are Your Local lemon law firm" would ship with that
+   * lower-case run in the middle of a heading. */
+  const entityHeading = String(entityFor(businessType) || '')
+    .replace(/\b\w/g, c => c.toUpperCase());
 
   // Which trust points this business may claim.
   //
@@ -231,7 +274,7 @@ Use these section headings in order:
 1. 'Who is ${businessName}?'
 
     SUBHEADING — use exactly this, word for word:
-    We Are Your Local ${businessName} in ${location}
+    We Are Your Local ${entityHeading} in ${location}
 
     PARAGRAPH 1 — keep it to two or three sentences. Start with exactly this phrase:
     ${businessName} is a local ${entityPhrase} in ${location}.

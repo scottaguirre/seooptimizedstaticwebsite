@@ -19,6 +19,28 @@
 //
 //     THE NAME OF THIS FILE IS NOW SLIGHTLY WRONG. That is the cost, and it
 //     is smaller than the duplication it bought off.
+//
+//
+// ⚠ AND IT WRITES URLs, WHICH MAKES IT WRITER NUMBER FIVE — 9 December.
+//
+// The .html fix at the top of utils/pageHref.js was built around "the four
+// places that tell Google a page exists". There were more than four. This
+// file writes a link into the footer of EVERY page and, since Design 7, the
+// hero's Book Appointment button — and it did it from the string literals
+// below, past the flag entirely.
+//
+// So the first build after the fix went out with an extensionless nav and a
+// `.html` footer on every page, which is the failure the comment in
+// pageHref.js about four writers drifting describes, except that the fifth
+// never read the flag to begin with.
+//
+//     THE SLUG IS THE FILE ON DISK. THE HREF IS NOT THE SLUG.
+//
+// privacy-policy.html is still what gets written into the folder; what goes
+// in the href is whatever urlFile() says this site's URLs look like. Those
+// are two different questions and this file used one answer for both.
+
+const { urlFile } = require('./pageHref');
 
 const LEGAL_SLUGS = {
     LEGAL_PRIVACY:       'privacy-policy.html',
@@ -38,7 +60,11 @@ const LEGAL_SLUGS = {
     const isSample = globalValues.siteMode === 'sample';
 
     return Object.entries(LEGAL_SLUGS).reduce((out, [token, slug]) => {
-      const href = isSample ? './' : `${basePath}${slug}`;
+      /* basePath STAYS OUTSIDE urlFile(). It is a directory prefix — '../'
+       * from a nested page — and urlFile strips a leading './' and takes the
+       * extension off the END, so handing it the whole joined path would
+       * work today and quietly mangle the first prefix that is not './'. */
+      const href = isSample ? './' : `${basePath}${urlFile(slug, globalValues)}`;
       return out.replace(new RegExp(`{{${token}}}`, 'g'), href);
     }, html);
   }
