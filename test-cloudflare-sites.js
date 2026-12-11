@@ -2020,6 +2020,87 @@ await test('EVERY EDITABLE FIELD GETS A BOX, AND NOTHING ELSE DOES', async () =>
   assert.strictEqual(files.length, 1, 'the screen offers more than one upload');
   assert.match(files[0], /name="logo"/, 'the one upload is not the logo');
 
+  /* ⚠ AND THE UPLOAD IS POSTED BY SCRIPT, WITH THE TOKEN IN A HEADER.
+   *
+   * THE BUG THIS REPLACES SHIPPED, and the trap was already written down
+   * in this codebase before I walked into it — routes/staticBlogsRoute.js
+   * carries a note explaining that csrfProtect runs app-wide BEFORE any
+   * route and reads its token out of req.body, which for
+   * multipart/form-data nothing has parsed yet. multer runs INSIDE the
+   * handler, long after.
+   *
+   *     SO A HIDDEN _csrf ON AN enctype FORM IS INVISIBLE TO THE CHECK,
+   *     AND THE POST IS REFUSED WITH "Your session expired" — FOREVER,
+   *     however many times the page is refreshed.
+   *
+   * Edwin found it on his first upload. A header is readable whatever the
+   * body is, which is why /generate posts through spinner.js the same way.
+   *
+   * ASSERTED ON THE MARKUP, because this cannot be caught by exercising
+   * the handler: by the time a test reaches it, the middleware that
+   * refuses has already been skipped. */
+  const script = out.html.slice(out.html.indexOf('logoForm'));
+
+  assert.match(script, /X-CSRF-Token/,
+    'the logo upload does not send the token in a header — it will be refused');
+
+  /* ⚠ AND THE TOKEN COMES OUT OF THIS FORM, NOT OUT OF A meta TAG.
+   *
+   * THE SECOND HALF OF THE SAME BUG, shipped while fixing the first. The
+   * header was right and its VALUE was empty: the script read
+   * meta[name="csrf-token"], which routes/formRoute.js renders on the
+   * WIZARD page and nothing renders on this one. So the post was refused
+   * with the identical "session expired", and a fix that had landed
+   * looked like a fix that had not.
+   *
+   *     A TOKEN READ FROM SOMEWHERE THAT MIGHT NOT EXIST IS NOT A TOKEN.
+   *
+   * res.locals.csrfField renders the hidden input inside this form, so it
+   * cannot be missing while the form is there — which is the property
+   * worth depending on. */
+  assert.match(script, /input\[name="_csrf"\]/,
+    'the token is read from somewhere other than this form, which may not exist here');
+
+  assert.ok(!/meta\[name="csrf-token"\][^]{0,200}X-CSRF-Token/.test(script),
+    'the meta tag is still the primary source of the token');
+
+  /* ⚠ AND THE REPLACEMENT IS WRITTEN ONTO THE SITE, BEFORE THE REBUILD
+   * IS QUEUED.
+   *
+   * WHAT applyLogo() DOES IS TESTED WHERE IT LIVES — test-replace-logo.js
+   * calls it against a real site document and checks both the model and
+   * the recipe, which is the test that was missing while this broke three
+   * times. Here only the WIRING is asserted: that the route calls it,
+   * marks what it changed, and saves before the job row exists — or the
+   * runner can pick the job up and read a document that has not changed
+   * yet.
+   *
+   * Read out of the source because reaching this line needs multipart, a
+   * Mongo and a Cloudflare account. */
+  const SRC = require('fs').readFileSync('./routes/cloudflareSitesRoute.js', 'utf8');
+  const logoRoute = SRC.slice(SRC.indexOf("router.post('/cloudflare-sites/:id/logo'"));
+  const body = logoRoute.slice(0, logoRoute.indexOf("router.post", 10));
+
+  assert.match(body, /applyLogo\(site, out\)/,
+    'the replacement is never written onto the site');
+  assert.match(body, /markModified\(path\)/,
+    'nothing is marked modified, so mongoose saves nothing and reports success');
+
+  assert.ok(body.indexOf('await site.save()') < body.indexOf('Job.create'),
+    'the rebuild is queued before the site is saved');
+
+  /* AND THE FIELD IT READS IS ACTUALLY RENDERED. */
+  const logoForm = out.html.slice(
+    out.html.indexOf('id="logoForm"'),
+    out.html.indexOf('</form>', out.html.indexOf('id="logoForm"')));
+
+  assert.match(logoForm, /name="_csrf"/,
+    'the form renders no hidden token for the script to read');
+  assert.match(script, /new FormData\(form\)/,
+    'the logo upload is not posted by script, so its token cannot be read');
+  assert.match(script, /preventDefault/,
+    'the form still submits natively, which the CSRF check will refuse');
+
   /* The hero is not in the model's editable set either, and this is the one
    * exclusion a reader is likely to try to undo — see editableText's note. */
   assert.ok(!drawn.some(n => n.includes('::hero')), 'the hero reached the form');

@@ -101,7 +101,47 @@ const logoUpload = multer({
   limits: { fileSize: 5 * 1024 * 1024, files: 1 },
 }).single('logo');
 
-const { replaceLogo } = require('../utils/cloudflareSites/replaceLogo');
+const { replaceLogo, applyLogo, SHAPES } = require('../utils/cloudflareSites/replaceLogo');
+const { LOGO_SIZES } = require('../utils/logoSizes');
+
+/**
+ * The shape picker's options, with this site's current one selected.
+ *
+ * NAMED FROM THE SIZE TABLE rather than written out, so a shape added
+ * there appears here without anybody remembering to.
+ */
+function LOGO_SHAPE_OPTIONS(current) {
+  const LABELS = { wide: 'Wide', rect: 'Rectangular', square: 'Square' };
+  const now = String(current || 'rect').trim().toLowerCase();
+
+  /* ⚠ THE RECOMMENDED SOURCE SIZE, NOT THE PUBLISHED ONE.
+   *
+   * The build draws at twice the published size and tells the <img> the
+   * smaller number, so the logo stays sharp on a phone. Offering "250x100"
+   * here would invite a file at exactly half the resolution the wordmark
+   * beside it has — and these numbers then match what the wizard's own
+   * shape step recommends, which is the same choice in a different
+   * screen. */
+  const { SCALE } = require('../utils/wordmarkLogo');
+
+  return Object.entries(LOGO_SIZES).map(([key, box]) =>
+    `<option value="${esc(key)}"${key === now ? ' selected' : ''}>`
+    + `${esc(LABELS[key] || key)} — ${box.width * SCALE}&times;${box.height * SCALE} px`
+    + '</option>'
+  ).join('');
+}
+
+/**
+ * Did this request ask for JSON?
+ *
+ * THE SAME TEST middleware/csrf.js MAKES, and for the same reason: a fetch
+ * cannot use a rendered page, and a browser following a form cannot use
+ * JSON. One request shape per answer shape.
+ */
+function wantsJson(req) {
+  return (req.headers.accept || '').includes('application/json')
+    || (req.headers['x-requested-with'] || '').toLowerCase() === 'fetch';
+}
 const verificationHead = require('../utils/cloudflareSites/verificationHead');
 const { parseVerificationTags, MAX_TAGS } = require('../utils/blog/verificationTags');
 const currentSite = require('../utils/currentSite');
@@ -1581,15 +1621,31 @@ router.get('/cloudflare-sites/:id/edit', requireAuth, async (req, res) => {
         <h2 class="h4 mt-5 mb-3">Logo</h2>
 
         <form method="post" action="/cloudflare-sites/${site._id}/logo"
-              enctype="multipart/form-data" class="mb-5">
+              enctype="multipart/form-data" class="mb-5" id="logoForm">
           ${res.locals.csrfField || ''}
 
           <label class="form-label" for="siteLogo">Replace the logo</label>
           <input class="form-control" type="file" id="siteLogo" name="logo"
                  accept="image/png,image/jpeg,image/webp" required>
 
+          <!-- ⚠ THE SHAPE, BECAUSE THE PAGE RESERVED A SLOT FOR IT.
+               The templates write the <img> width and height from these
+               numbers, so a file that is not this size renders at its own
+               — which is how Edwin's first real logo came out twice the
+               height of its header.
+
+               DEFAULTED TO WHAT THIS SITE ALREADY USES, so the ordinary
+               case is "pick a file, press the button". -->
+          <label class="form-label mt-3" for="logoShape">Shape</label>
+          <select class="form-select" id="logoShape" name="shape">
+            ${LOGO_SHAPE_OPTIONS(((site.contentModel || {}).global || {}).logoType)}
+          </select>
+
           <div class="form-text text-white-50">
-            PNG, JPEG or WEBP, under 5MB. The tab icon is redrawn from it.
+            PNG, JPEG or WEBP, under 5MB. The same three shapes the wizard
+            offers. Your file is scaled down to fit — never stretched, and
+            never enlarged past its own size, so upload one at least as big
+            as the size shown. The tab icon is redrawn from it.
             <!-- SAID BECAUSE IT IS SURPRISING, and because somebody whose
                  logo is on white will otherwise send it, see it vanish into
                  a dark header, and conclude the upload failed. -->
@@ -1602,7 +1658,94 @@ router.get('/cloudflare-sites/:id/edit', requireAuth, async (req, res) => {
           <button class="btn btn-outline-light mt-3" type="submit">
             Upload and republish
           </button>
+
+          <div class="form-text text-danger mt-2 d-none" id="logoError"></div>
         </form>
+
+        <script>
+          (function () {
+            var form = document.getElementById('logoForm');
+            var note = document.getElementById('logoError');
+
+            if (!form) return;
+
+            form.addEventListener('submit', function (ev) {
+              /* ⚠ POSTED BY SCRIPT, AND NOT FOR POLISH.
+                 csrfProtect runs app-wide before any route and reads its
+                 token out of req.body — which for multipart/form-data
+                 nothing has parsed yet, because multer runs inside the
+                 handler. A hidden _csrf field on an enctype form is
+                 invisible to it, so the post is refused with "Your
+                 session expired" however many times the page is
+                 refreshed. A HEADER is readable whatever the body is. */
+              ev.preventDefault();
+
+              var btn = form.querySelector('button[type="submit"]');
+
+              /* ⚠ THE TOKEN OUT OF THIS FORM, NOT OUT OF A meta TAG.
+                 The first version read meta[name="csrf-token"] — which
+                 routes/formRoute.js puts on the WIZARD page and nothing
+                 puts on this one. So the header went out empty and the
+                 post was refused with the same "session expired" as
+                 before, which made a fixed bug look unfixed.
+
+                 THE HIDDEN FIELD IS RIGHT HERE. res.locals.csrfField
+                 renders it inside this form, on this page, every time —
+                 so it cannot be absent while the form is present. */
+              var field = form.querySelector('input[name="_csrf"]');
+              var token = field ? field.value : '';
+
+              if (!token) {
+                var meta = document.querySelector('meta[name="csrf-token"]');
+                token = meta ? meta.getAttribute('content') : '';
+              }
+
+              note.classList.add('d-none');
+
+              if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Uploading…';
+              }
+
+              fetch(form.action, {
+                method: 'POST',
+                headers: {
+                  'Accept': 'application/json',
+                  'X-CSRF-Token': token,
+                },
+                body: new FormData(form),
+              })
+                .then(function (r) { return r.json().catch(function () { return {}; }); })
+                .then(function (data) {
+                  if (data && data.redirect) {
+                    window.location.href = data.redirect;
+                    return;
+                  }
+
+                  /* THE SERVER'S OWN SENTENCE, not a generic one. It
+                     knows whether the file was too big, unreadable, or
+                     for a site whose images were never kept. */
+                  note.textContent = (data && data.error)
+                    || 'That logo could not be replaced.';
+                  note.classList.remove('d-none');
+
+                  if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = 'Upload and republish';
+                  }
+                })
+                .catch(function () {
+                  note.textContent = 'That upload did not reach the server.';
+                  note.classList.remove('d-none');
+
+                  if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = 'Upload and republish';
+                  }
+                });
+            });
+          }());
+        </script>
 
         <!-- SEARCH CONSOLE, AND THE FIELD TAKES WHAT IS ON THE CLIPBOARD.
              Google shows a whole <meta> element, so that is what arrives
@@ -1863,13 +2006,34 @@ router.post('/cloudflare-sites/:id/edit', requireAuth, async (req, res) => {
 router.post('/cloudflare-sites/:id/logo', requireAuth, async (req, res) => {
   const back = `/cloudflare-sites/${esc(req.params.id)}/edit`;
 
-  const refuse = (why, status = 400) => send(res, page({
-    status,
-    title: 'The logo was not changed',
-    body: `<h1 class="h3">The logo was not changed</h1>
-           <p class="lead">${esc(why)}</p>
-           <a href="${back}" class="btn btn-primary mt-3">Back</a>`,
-  }));
+  /* ⚠ THE REPLY IS JSON, BECAUSE THE FORM IS POSTED BY SCRIPT.
+   *
+   * It has to be: csrfProtect runs app-wide BEFORE any route and reads the
+   * token out of req.body, which for multipart/form-data nothing has
+   * parsed yet — multer runs inside this handler, far too late. A plain
+   * form with a hidden _csrf and an enctype is REFUSED, every time, with
+   * "Your session expired".
+   *
+   *     THE TRAP WAS ALREADY WRITTEN DOWN IN THIS CODEBASE — see the note
+   *     on the CSV box in routes/staticBlogsRoute.js, which lists exactly
+   *     this and chose not to pay it. I shipped the form anyway and Edwin
+   *     found it on the first upload.
+   *
+   * So the token goes in a HEADER, which is readable whatever the body is,
+   * and that means a fetch, and a fetch wants an answer it can read rather
+   * than a page. Same shape /generate uses through spinner.js, for the
+   * same reason. */
+  const refuse = (why, status = 400) => {
+    if (wantsJson(req)) return res.status(status).json({ error: why });
+
+    return send(res, page({
+      status,
+      title: 'The logo was not changed',
+      body: `<h1 class="h3">The logo was not changed</h1>
+             <p class="lead">${esc(why)}</p>
+             <a href="${back}" class="btn btn-primary mt-3">Back</a>`,
+    }));
+  };
 
   /* ⚠ WHOSE SITE IT IS, BEFORE A SINGLE BYTE IS ACCEPTED.
    *
@@ -1911,9 +2075,37 @@ router.post('/cloudflare-sites/:id/logo', requireAuth, async (req, res) => {
           : 'That file could not be uploaded.');
       }
 
-      const out = await replaceLogo({ site, file: req.file });
+      const out = await replaceLogo({
+        site,
+        file: req.file,
+
+        /* ⚠ VALIDATED AGAINST THE REAL LIST, not trusted. It comes off a
+         * <select>, so it is whatever was posted — and a shape the size
+         * table cannot look up falls back to `rect`, silently resizing
+         * somebody's logo to a box they did not choose. */
+        shape: SHAPES.includes(String(req.body && req.body.shape))
+          ? String(req.body.shape)
+          : '',
+      });
 
       if (!out.ok) return refuse(out.error);
+
+      /* ⚠ ONTO THE SITE, IN BOTH PLACES THAT MATTER — and in a function
+       * rather than inline, because these few lines have been wrong three
+       * times and "does the source contain this string" was the only test
+       * available for them. applyLogo() can be called; see its own note.
+       *
+       * THE MODEL seeds uploadedImages.global.logo so the rebuild does not
+       * draw a wordmark over the file. THE RECIPE is ctx.body on a
+       * rebuild, and runGeneration recomputes logoType and both
+       * dimensions from it — overwriting whatever the model says, which
+       * is why picking Square produced a logo that was not square.
+       *
+       * SAVED BEFORE THE JOB EXISTS, or the runner can pick it up and
+       * read a document that has not changed yet. */
+      for (const path of applyLogo(site, out)) site.markModified(path);
+
+      await site.save();
 
       const job = await Job.create({
         kind: 'cfedit',
@@ -1931,7 +2123,15 @@ router.post('/cloudflare-sites/:id/logo', requireAuth, async (req, res) => {
         faviconRedrawn: Boolean(out.favicon),
       });
 
-      return res.redirect(`/jobs/${job._id}`);
+      const redirect = `/jobs/${job._id}`;
+
+      /* THE REDIRECT AS DATA, for the fetch to follow. A 302 answered to a
+       * fetch is followed by the browser and the JSON of the PROGRESS PAGE
+       * comes back instead — which is not an error, and is not something
+       * the script could act on either. */
+      if (wantsJson(req)) return res.json({ ok: true, redirect });
+
+      return res.redirect(redirect);
 
     } catch (err) {
       log.error('cfSites.logo.failed', err, { requestId: req.id });
