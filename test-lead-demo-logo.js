@@ -38,6 +38,27 @@ const { prepareLogo, headerIsDark, luminance, fileFor }
 
 const { THEME_INK } = require('./utils/wordmarkLogo');
 
+/* ⚠ A PHOTOGRAPH TREE OF THIS SUITE'S OWN — 11 December.
+ *
+ * The two tests below build real demo rows, and demoEntries() refuses a
+ * lead whose business type has no photographs. Until today it could only
+ * look in the real asset folder, so both rested on
+ * src/predefined-images/plumbing/ being present and failed with
+ * "Cannot read properties of undefined" — a message about nothing — on a
+ * checkout without it. Same reasoning, and the same fixture, as the note
+ * at the top of test-lead-demo-rows.js.
+ *
+ * DIRECTORIES ONLY: that is the whole of what the gate checks. */
+const DEMO_IMAGES = fs.mkdtempSync(path.join(os.tmpdir(), 'demo-logo-images-'));
+
+for (const set of ['aboutUs', ...Array.from({ length: 10 }, (_, i) => `page${i + 1}`)]) {
+  fs.mkdirSync(path.join(DEMO_IMAGES, 'plumbing', set), { recursive: true });
+}
+
+process.on('exit', () => {
+  try { fs.rmSync(DEMO_IMAGES, { recursive: true, force: true }); } catch (err) { /* going anyway */ }
+});
+
 let passed = 0, failed = 0;
 const pending = [];
 
@@ -295,6 +316,7 @@ test('⚠ NO FILE PATH IS POSTED ANYWHERE IN A DEMO SUBMISSION', () => {
     domain: '1-1b.com',
     styleKey: 'style5',
     runId: RUN,
+    imagesRoot: DEMO_IMAGES,
   });
 
   const entry = rows[0].entry;
@@ -324,7 +346,7 @@ test('and the preview says which demos get their own logo', () => {
       address: '400 N Ervay St, Dallas, TX 75201',
       phone: '2145550101', email: 'a@b.com', logo: 'acme-logo.svg',
     }, over)],
-    domain: '1-1b.com', styleKey, runId: RUN,
+    domain: '1-1b.com', styleKey, runId: RUN, imagesRoot: DEMO_IMAGES,
   }).rows[0].logo;
 
   assert.strictEqual(one({ logoTransparent: false }, 'style5'), 'drawn',

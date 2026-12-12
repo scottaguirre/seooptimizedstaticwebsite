@@ -314,34 +314,27 @@ const BUSINESS_TYPES = [
   // Lemon law is now its own dropdown entry, so it is a choice rather than an
   // assumption, and 'Law Firm' means what it says.
   {
-    // UNLISTED until general law firm photographs exist.
-    //
-    // Before the split below, "Law Firm" MEANT lemon law — the category was
-    // hardwired to it — so the photo set is full of lemon-car imagery: "a man
-    // using his phone to take a picture under the hood of his lemon car".
-    // Now that Law Firm means a general practice, offering it in the dropdown
-    // would hand a family-law or immigration firm those photographs. It still
-    // resolves for free text, so a WordPress site typed as "law office" gets
-    // the right shape and the right copy.
-    listed: false,
     servicesLabel: 'Legal',
     label: 'Law Firm', shape: 'professional',
 
-    // POINTS AT THE LEMON LAW PHOTOS ON PURPOSE, and is written down rather
-    // than derived.
+    // `lawyer`, not the slug of the label.
     //
-    // The folder was called `law-firm` and slugify('Law Firm') found it by
-    // accident. Renamed to `lemon-law` on 30 September, because its contents
-    // are lemon-car photographs and the name should say so.
+    // This entry was UNLISTED for one reason only: there were no general law
+    // firm photographs. Before the split above, "Law Firm" MEANT lemon law,
+    // so the only legal photo set was full of lemon-car imagery ("a man using
+    // his phone to take a picture under the hood of his lemon car"), and
+    // offering Law Firm in the dropdown would have handed a family-law or
+    // immigration practice those pictures. The entry pointed at them anyway,
+    // because copyPageImage warns and skips rather than throwing, so naming
+    // no folder would have built a complete site with no photographs at all
+    // and nothing on screen to explain it — wrong pictures beat no pictures.
     //
-    // Once the name stopped matching, this entry had to name a folder or get
-    // none — and NO FOLDER IS THE WORSE OUTCOME. copyPageImage warns and
-    // skips rather than throwing, so a site typed as "law office" in
-    // WordPress would build complete and entirely without photographs, with
-    // nothing on screen to explain it. Wrong pictures beat no pictures, and
-    // this is exactly the mismatch the note above is about: when general law
-    // firm photographs exist, this line points at them and the comment goes.
-    imageFolder: 'lemon-law',
+    // `src/predefined-images/lawyer/` now exists: courthouses, courtrooms,
+    // mediation and arbitration rooms, case files, client meetings, estate
+    // planning and compliance documents. General practice imagery, nothing
+    // about cars. So the reason to hide the type is gone, and this is the
+    // moment the old note was written for.
+    imageFolder: 'lawyer',
 
     category: 'law firm', title: 'Attorney', entity: 'law firm',
     // 'legal services' is deliberately NOT here: it is the category of the
@@ -364,6 +357,18 @@ const BUSINESS_TYPES = [
     listed: false,
     servicesLabel: 'Legal',
     label: 'Legal Services', shape: 'professional',
+
+    // Unlisted, but it still BUILDS — free text from WordPress lands here —
+    // and until now it named no folder, so slugify('Legal Services') looked
+    // for `legal-services`, which has never existed. Every one of those sites
+    // came out with no photographs: copyPageImage warns and skips, the build
+    // succeeds, and the pages are blank where the pictures should be.
+    //
+    // The `lawyer` set fits what actually resolves here — paralegals, notaries,
+    // mediators, arbitrators, estate planning, title companies — better than
+    // the lemon-car set ever did, and infinitely better than nothing.
+    imageFolder: 'lawyer',
+
     category: 'legal services', title: 'Legal Professional', entity: 'legal practice',
     aliases: [
       'paralegal', 'bail bonds', 'bail bondsman', 'notary', 'notary public',
@@ -522,8 +527,11 @@ function categoryFor(businessType) {
  * The folder under src/predefined-images/ this type's photographs come from.
  *
  * Defaults to the slug of the label, which is what copyAllPredefinedImages
- * already computed for itself. Lemon Law overrides it to reuse the law firm
- * photographs rather than needing a duplicate set.
+ * already computed for itself. Types override it to share a set rather than
+ * needing a duplicate one (Law Firm and Legal Services both use `lawyer`), or
+ * because the folder is named for its contents rather than for the label
+ * (Lemon Law uses `lemon-law`, which happens to match, and says so anyway so
+ * the folder can be renamed without the label silently following).
  */
 function imageFolderFor(businessType) {
   const entry = findType(businessType);

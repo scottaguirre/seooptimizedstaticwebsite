@@ -2012,13 +2012,51 @@ await test('EVERY EDITABLE FIELD GETS A BOX, AND NOTHING ELSE DOES', async () =>
   assert.ok(!/<input[^>]*type="file"/.test(wordsForm),
     'a file input is on the words form, which will empty every word change');
 
-  /* AND EXACTLY ONE FILE INPUT ON THE SCREEN, WHICH IS THE LOGO. Written
-   * as a count because "no images" became "one image", and the way that
-   * rule rots is one more input at a time. */
+  /* ⚠ AND EXACTLY TWO FILE INPUTS, NAMED — THE LOGO AND THE HOME PAGE
+   * HERO.
+   *
+   * This said ONE, and its own note said why it was written as a count:
+   * *"'no images' became 'one image', and the way that rule rots is one
+   * more input at a time."* It then caught the second one, which is the
+   * test working rather than the test being wrong — so the list grows by
+   * a deliberate line rather than the assertion being relaxed.
+   *
+   * Edwin, 11 December: *"What can we do to give an option to upload/
+   * replace the hero section?"* Asked where it should live and answered
+   * "on a published site", which is this screen.
+   *
+   * NAMED AND SORTED, NOT COUNTED. A count of two passes just as happily
+   * when somebody adds a page-image upload and deletes the logo, and the
+   * thing being protected is WHICH images are replaceable — Edwin's
+   * "no images" narrowed twice, on purpose, and never by accident. A third
+   * upload fails here and has to be argued for in this comment. */
   const files = out.html.match(/<input[^>]*type="file"[^>]*>/g) || [];
 
-  assert.strictEqual(files.length, 1, 'the screen offers more than one upload');
-  assert.match(files[0], /name="logo"/, 'the one upload is not the logo');
+  const uploads = files
+    .map(tag => (/name="([^"]+)"/.exec(tag) || [])[1])
+    .sort();
+
+  assert.deepStrictEqual(uploads, ['hero', 'logo'],
+    `the screen's uploads are ${uploads.join(', ') || 'none'}`);
+
+  /* AND THE HERO UPLOAD DEMANDS A DESCRIPTION, IN THE SAME FORM.
+   *
+   * The alt text already on the page was written about the STOCK
+   * photograph. Replace the picture and keep the words and the page
+   * carries a confident sentence about an image that is not there — read
+   * aloud to anyone using a screen reader and read by Google as a
+   * description of what it is looking at. Missing alt text is silence;
+   * wrong alt text is a false statement.
+   *
+   * THE SERVER REFUSES IT TOO — see test-replace-hero.js. This is the
+   * half that stops somebody reaching the server without one. */
+  const heroForm = out.html.slice(
+    out.html.indexOf(`action="/cloudflare-sites/${SITE_ID}/hero"`),
+    out.html.indexOf('</form>', out.html.indexOf(`action="/cloudflare-sites/${SITE_ID}/hero"`)));
+
+  assert.ok(heroForm.length, 'the hero form is not on the screen');
+  assert.match(heroForm, /name="alt"[^>]*required|required[^>]*name="alt"/,
+    'the hero can be replaced without saying what the picture shows');
 
   /* ⚠ AND THE UPLOAD IS POSTED BY SCRIPT, WITH THE TOKEN IN A HEADER.
    *

@@ -355,7 +355,8 @@ function csvFor(leads = []) {
  * wrong argument. The one case that needs that is a real customer site,
  * which comes through the wizard and never through here.
  */
-function demoEntries({ leads = [], domain = '', styleKey = '', services = [], runId = '', limit } = {}) {
+function demoEntries({ leads = [], domain = '', styleKey = '', services = [], runId = '',
+  limit, imagesRoot = null } = {}) {
   const list = Array.isArray(leads) ? leads : [];
 
   /* THE PAIRING STILL RUNS, AND ITS ENTRY IS THEN REPLACED.
@@ -397,6 +398,45 @@ function demoEntries({ leads = [], domain = '', styleKey = '', services = [], ru
      * still refused. Absent is not the same as wrong, and nothing here
      * invents either one. */
     readsParts: false,
+
+    /* ⚠ THE OTHER PHOTOGRAPH TREE — 11 December.
+     *
+     * A sample is rendered by runGeneration, which copies its pictures from
+     * src/predefined-images/<imageFolderFor(businessType)>/. Local Website
+     * Options reads src/predefined-images/local-website-options/<trade>/
+     * instead, and expand() was checking that one for every caller.
+     *
+     * So four San Antonio law firms came back "There are no photographs for
+     * lawyer", listing twenty-four trades that are not lawyer — while
+     * src/predefined-images/lawyer/ sat there with all eighty-nine of them.
+     * The gate was reading the one folder a sample never opens.
+     *
+     * AND THE SAME WRONG LIST ATE A LEAD. looksLikeHeader() asks whether row
+     * one's trade is known, got "no" from that list, and dropped Melissa
+     * Ortiz Law Office as if it were column headings — no error, no row,
+     * nothing on screen to say a ticked lead had gone. Hence the next line
+     * as well. */
+    images: 'sample',
+
+    /* ⚠ AND THE SUITE CAN POINT THAT SOMEWHERE ELSE.
+     *
+     * Until 11 December this function read the real photograph tree and
+     * nothing else, so test-lead-demo-rows.js was quietly asserting against
+     * whatever folders happened to be on the machine running it. Every one
+     * of its fixtures is a plumber, so the whole suite rested on
+     * src/predefined-images/plumbing/ existing — and went red, thirteen
+     * tests at once, on a checkout where it did not.
+     *
+     *     A SUITE THAT DEPENDS ON THE CONTENTS OF AN ASSET FOLDER
+     *     REPORTS THE FOLDER, NOT THE CODE.
+     *
+     * Production passes nothing and gets the real tree. */
+    root: imagesRoot || null,
+
+    /* THIS CSV IS BUILT BY csvFor() ABOVE. It has never had a header and
+     * never can, so nothing here needs to guess — and a guess that can be
+     * wrong is precisely what cost the lead. */
+    hasHeader: false,
   });
 
   for (const row of out.rows) {

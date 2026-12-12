@@ -210,11 +210,31 @@ const  buildAboutUsPage =  async function (
         if(!aboutUsPageExists){
 
 
-            // === Copy hero images
-            copyPageImage(pageImageDirs.aboutHero, seoPrefix, 'hero-mobile.webp',  'heroMobile', distDir);
-            copyPageImage(pageImageDirs.aboutHero, seoPrefix, 'hero-tablet.webp',  'heroTablet', distDir);
-            copyPageImage(pageImageDirs.aboutHero, seoPrefix, 'hero-desktop.webp', 'heroDesktop', distDir);
-            copyPageImage(pageImageDirs.aboutHero, seoPrefix, 'hero-large.webp',   'heroLarge', distDir);
+            /* ⚠ AN UPLOADED HERO WINS, AND THE STOCK ONE IS NOT COPIED AT ALL.
+             *
+             * reuse.aboutHero() is non-null only when somebody replaced this
+             * page's hero through the site screen — see its note for why a
+             * stock hero deliberately comes back null.
+             *
+             * THE COPY IS SKIPPED RATHER THAN OVERWRITTEN. Copying the stock
+             * four and then pointing the markup elsewhere would leave four
+             * unreferenced photographs in assets/, shipped to Cloudflare on
+             * every publish from now on. Not broken; just bytes nobody will
+             * ever request, for ever.
+             *
+             * AND THE FILES THEMSELVES ARE ALREADY HANDLED. The uploaded ones
+             * live in the site's store, and restoreAssets() copies that folder
+             * into the build AFTER this runs — which is the whole reason
+             * replaceHero.js writes there and not into dist. */
+            const uploadedHero = reuse ? reuse.aboutHero() : null;
+
+            if (!uploadedHero) {
+                // === Copy hero images
+                copyPageImage(pageImageDirs.aboutHero, seoPrefix, 'hero-mobile.webp',  'heroMobile', distDir);
+                copyPageImage(pageImageDirs.aboutHero, seoPrefix, 'hero-tablet.webp',  'heroTablet', distDir);
+                copyPageImage(pageImageDirs.aboutHero, seoPrefix, 'hero-desktop.webp', 'heroDesktop', distDir);
+                copyPageImage(pageImageDirs.aboutHero, seoPrefix, 'hero-large.webp',   'heroLarge', distDir);
+            }
 
             // === Copy section2 images
             copyPageImage(pageImageDirs.aboutSection2, seoPrefix, 'section2-1.webp', 'section2Img1', distDir);
@@ -292,7 +312,27 @@ const  buildAboutUsPage =  async function (
 
             // Alt/title strings, resolved once so the HTML pass and the model
             // pass below cannot produce different text for the same image.
-            const heroAlt     = alt(altTexts['hero-mobile']);
+            /* ⚠ THE UPLOADED HERO'S OWN PATHS AND ITS OWN ALT TEXT.
+             *
+             * `img(field)` composes a path from the seoPrefix, which is how
+             * every stock image on this page is addressed. An uploaded hero
+             * does not live under that name — it has a stamped one of its
+             * own, for the collision reason replaceHero.js explains — so the
+             * markup has to be told, and so does the model pass below.
+             *
+             * ⚠ AND THE ALT TEXT IS THE UPLOADER'S, NOT THE STOCK LINE.
+             * altTexts comes from utils/altText/<folder>.js and describes the
+             * photograph that USED to be here. Left alone, a replaced hero
+             * ships with a confident sentence about a picture that is no
+             * longer on the page — read out to anyone using a screen reader,
+             * and indexed by Google as a description of the image. That is
+             * not a cosmetic mismatch; it is a false statement made to the
+             * two audiences least able to check it, which is why the upload
+             * form refuses to accept a file without one. */
+            const heroImg  = (field) => (uploadedHero ? uploadedHero[field] : img(field));
+            const heroAlt  = (uploadedHero && uploadedHero.alt)
+                ? uploadedHero.alt
+                : alt(altTexts['hero-mobile']);
             const section2Alt1 = alt(altTexts['section2-1']);
             const section2Alt2 = alt(altTexts['section2-2']);
             const section4Alt1 = alt(altTexts['section4-1']);
@@ -345,10 +385,10 @@ const  buildAboutUsPage =  async function (
                 .replace(/{{META_DESCRIPTION}}/g, () => (indexMeta(globalValues).description))
                 .replace(/{{BUSINESS_NAME}}/g, () => (globalValues.businessName.toUpperCase()))
                 .replace(/{{LOCATION}}/g, () => (globalValues.location))
-                .replace(/{{HERO_IMG_MOBILE}}/g, () => (img('heroMobile')))
-                .replace(/{{HERO_IMG_TABLET}}/g, () => (img('heroTablet')))
-                .replace(/{{HERO_IMG_DESKTOP}}/g, () => (img('heroDesktop')))
-                .replace(/{{HERO_IMG_LARGE}}/g, () => (img('heroLarge')))
+                .replace(/{{HERO_IMG_MOBILE}}/g, () => (heroImg('heroMobile')))
+                .replace(/{{HERO_IMG_TABLET}}/g, () => (heroImg('heroTablet')))
+                .replace(/{{HERO_IMG_DESKTOP}}/g, () => (heroImg('heroDesktop')))
+                .replace(/{{HERO_IMG_LARGE}}/g, () => (heroImg('heroLarge')))
                 .replace(/{{HERO_IMG_ALT}}/g, () => (heroAlt))
                 .replace(/{{HERO_IMG_TITLE}}/g, () => (heroAlt))
                 .replace(/{{SECTION2_IMG1}}/g, () => (img('section2Img1')))
@@ -480,12 +520,18 @@ const  buildAboutUsPage =  async function (
                 Object.assign(CM.heroSection({
                     h1: globalValues.businessName.toUpperCase(),
                     tagline: globalValues.location,
+                    /* THE SAME heroImg() AND heroAlt THE HTML USED, and the
+                     * `source` that keeps an uploaded hero uploaded. Drop the
+                     * fourth argument and the NEXT rebuild reads a model with
+                     * no marker, decides this is a stock hero, and copies the
+                     * predefined photograph back over it — the replacement
+                     * surviving exactly one publish. */
                     imageList: CM.heroImages({
-                        heroMobile:  img('heroMobile'),
-                        heroTablet:  img('heroTablet'),
-                        heroDesktop: img('heroDesktop'),
-                        heroLarge:   img('heroLarge'),
-                    }, heroAlt, heroAlt),
+                        heroMobile:  heroImg('heroMobile'),
+                        heroTablet:  heroImg('heroTablet'),
+                        heroDesktop: heroImg('heroDesktop'),
+                        heroLarge:   heroImg('heroLarge'),
+                    }, heroAlt, heroAlt, uploadedHero ? 'upload' : ''),
                 }), {
                     // Carried separately from the responsive hero images:
                     // these are fixed badges, not size variants.

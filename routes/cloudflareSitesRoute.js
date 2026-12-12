@@ -104,6 +104,26 @@ const logoUpload = multer({
 const { replaceLogo, applyLogo, SHAPES } = require('../utils/cloudflareSites/replaceLogo');
 const { LOGO_SIZES } = require('../utils/logoSizes');
 
+/* ⚠ ITS OWN multer, AND ITS OWN LIMIT.
+ *
+ * `.single('hero')` refuses a second file rather than ignoring it, the same
+ * as the logo one. The size is larger because the thing being uploaded is
+ * larger: a hero has to be at least 1400x700 to fill the widest slot
+ * without being blown up (see utils/heroSizes.js MIN_UPLOAD), and a
+ * photograph that size is routinely past the logo's 5MB.
+ *
+ * THE NUMBER IS ALSO IN replaceHero.MAX_BYTES, and both are needed. multer
+ * stops the bytes arriving; MAX_BYTES is the check that holds if anything
+ * else ever calls replaceHero directly. test-replace-hero.js pins them to
+ * each other so they cannot drift. */
+const { replaceHero, applyHero, MAX_BYTES: HERO_MAX_BYTES, MAX_ALT } =
+  require('../utils/cloudflareSites/replaceHero');
+
+const heroUpload = multer({
+  dest: path.join(os.tmpdir(), 'site-hero-uploads'),
+  limits: { fileSize: HERO_MAX_BYTES, files: 1 },
+}).single('hero');
+
 /**
  * The shape picker's options, with this site's current one selected.
  *
@@ -129,6 +149,105 @@ function LOGO_SHAPE_OPTIONS(current) {
     + `${esc(LABELS[key] || key)} — ${box.width * SCALE}&times;${box.height * SCALE} px`
     + '</option>'
   ).join('');
+}
+
+/**
+ * The script that posts an upload form, for every upload form on this page.
+ *
+ * ⚠ ONE COPY, BECAUSE THIS SCRIPT IS TWO BUGS DEEP AND BOTH WERE INVISIBLE.
+ *
+ * It exists at all because csrfProtect runs app-wide BEFORE any route and
+ * reads its token out of req.body — which for multipart/form-data nothing
+ * has parsed yet, since multer runs inside the handler. A hidden _csrf on
+ * an enctype form is invisible to it, so the post is refused with "Your
+ * session expired" however many times the page is refreshed. A HEADER is
+ * readable whatever the body is, and that means a fetch.
+ *
+ * THEN THE HEADER WENT OUT EMPTY. The first version read the token from
+ * meta[name="csrf-token"], which routes/formRoute.js puts on the WIZARD
+ * page and nothing puts on this one — so the post was refused with the
+ * same sentence as before, which made a fixed bug look unfixed. The hidden
+ * field rendered inside the form is the one thing that cannot be absent
+ * while the form is present.
+ *
+ *     A SECOND UPLOAD FORM MEANT EITHER A SECOND COPY OF THIS OR ONE
+ *     FUNCTION. A copy would have been correct on the day it was pasted
+ *     and would have carried both of those bugs forward the first time
+ *     anybody fixed only one of them.
+ *
+ * @param {string} formId   the form's id attribute
+ * @param {string} errorId  where the server's own sentence is shown
+ * @param {string} label    the button's resting text, restored on failure
+ * @param {string} fallback what to say when the server sent no sentence
+ */
+function uploadFormScript({ formId, errorId, label, fallback }) {
+  const j = (value) => JSON.stringify(String(value));
+
+  return `<script>
+          (function () {
+            var form = document.getElementById(${j(formId)});
+            var note = document.getElementById(${j(errorId)});
+
+            if (!form || !note) return;
+
+            form.addEventListener('submit', function (ev) {
+              ev.preventDefault();
+
+              var btn = form.querySelector('button[type="submit"]');
+
+              /* THE TOKEN OUT OF THIS FORM, NOT OUT OF A meta TAG — see
+                 uploadFormScript() in routes/cloudflareSitesRoute.js. */
+              var field = form.querySelector('input[name="_csrf"]');
+              var token = field ? field.value : '';
+
+              if (!token) {
+                var meta = document.querySelector('meta[name="csrf-token"]');
+                token = meta ? meta.getAttribute('content') : '';
+              }
+
+              note.classList.add('d-none');
+
+              if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Uploading…';
+              }
+
+              var done = function (message) {
+                note.textContent = message;
+                note.classList.remove('d-none');
+
+                if (btn) {
+                  btn.disabled = false;
+                  btn.textContent = ${j(label)};
+                }
+              };
+
+              fetch(form.action, {
+                method: 'POST',
+                headers: {
+                  'Accept': 'application/json',
+                  'X-CSRF-Token': token,
+                },
+                body: new FormData(form),
+              })
+                .then(function (r) { return r.json().catch(function () { return {}; }); })
+                .then(function (data) {
+                  if (data && data.redirect) {
+                    window.location.href = data.redirect;
+                    return;
+                  }
+
+                  /* THE SERVER'S OWN SENTENCE, not a generic one. It knows
+                     whether the file was too big, unreadable, too small, or
+                     for a site whose images were never kept. */
+                  done((data && data.error) || ${j(fallback)});
+                })
+                .catch(function () {
+                  done('That upload did not reach the server.');
+                });
+            });
+          }());
+        </script>`;
 }
 
 /**
@@ -1662,90 +1781,76 @@ router.get('/cloudflare-sites/:id/edit', requireAuth, async (req, res) => {
           <div class="form-text text-danger mt-2 d-none" id="logoError"></div>
         </form>
 
-        <script>
-          (function () {
-            var form = document.getElementById('logoForm');
-            var note = document.getElementById('logoError');
+        ${uploadFormScript({
+          formId: 'logoForm',
+          errorId: 'logoError',
+          label: 'Upload and republish',
+          fallback: 'That logo could not be replaced.',
+        })}
 
-            if (!form) return;
+        <!-- ⚠ THE HOME PAGE HERO, AND ONLY THAT ONE.
 
-            form.addEventListener('submit', function (ev) {
-              /* ⚠ POSTED BY SCRIPT, AND NOT FOR POLISH.
-                 csrfProtect runs app-wide before any route and reads its
-                 token out of req.body — which for multipart/form-data
-                 nothing has parsed yet, because multer runs inside the
-                 handler. A hidden _csrf field on an enctype form is
-                 invisible to it, so the post is refused with "Your
-                 session expired" however many times the page is
-                 refreshed. A HEADER is readable whatever the body is. */
-              ev.preventDefault();
+             buildAboutUsPage.js writes index.html — which is why the stock
+             pictures for it live under aboutUs/ — so this is the big
+             photograph at the top of the page anybody lands on, and on a
+             one-page design sample it is the only one there is.
 
-              var btn = form.querySelector('button[type="submit"]');
+             ITS OWN FORM, BESIDE THE LOGO'S, for the same reason the logo
+             has one: a file input on the words form would make every word
+             change post as multipart through a parser that does not read
+             it, and the words would arrive empty.
 
-              /* ⚠ THE TOKEN OUT OF THIS FORM, NOT OUT OF A meta TAG.
-                 The first version read meta[name="csrf-token"] — which
-                 routes/formRoute.js puts on the WIZARD page and nothing
-                 puts on this one. So the header went out empty and the
-                 post was refused with the same "session expired" as
-                 before, which made a fixed bug look unfixed.
+             IT REBUILDS, because the live site is a folder wrangler already
+             shipped. Free, like a word change. -->
+        <h2 class="h4 mt-5 mb-3">Home page photograph</h2>
 
-                 THE HIDDEN FIELD IS RIGHT HERE. res.locals.csrfField
-                 renders it inside this form, on this page, every time —
-                 so it cannot be absent while the form is present. */
-              var field = form.querySelector('input[name="_csrf"]');
-              var token = field ? field.value : '';
+        <form method="post" action="/cloudflare-sites/${site._id}/hero"
+              enctype="multipart/form-data" class="mb-5" id="heroForm">
+          ${res.locals.csrfField || ''}
 
-              if (!token) {
-                var meta = document.querySelector('meta[name="csrf-token"]');
-                token = meta ? meta.getAttribute('content') : '';
-              }
+          <label class="form-label" for="siteHero">Replace the hero image</label>
+          <input class="form-control" type="file" id="siteHero" name="hero"
+                 accept="image/png,image/jpeg,image/webp" required>
 
-              note.classList.add('d-none');
+          <!-- ⚠ REQUIRED, AND THE HTML "required" IS THE COURTESY
+               RATHER THAN THE RULE — replaceHero refuses an empty one on
+               the server, because this attribute is a line of HTML anybody
+               can delete in a dev console.
 
-              if (btn) {
-                btn.disabled = true;
-                btn.textContent = 'Uploading…';
-              }
+               THE REASON IT IS REQUIRED AT ALL: the alt text already on the
+               page describes the STOCK photograph, written against the
+               picture it is replacing. Left alone it becomes a confident
+               sentence about an image that is no longer there — read aloud
+               to anyone using a screen reader, and read by Google as a
+               description of what it is looking at. Missing alt text is
+               silence; wrong alt text is a false statement. -->
+          <label class="form-label mt-3" for="heroAlt">What the picture shows</label>
+          <input class="form-control" type="text" id="heroAlt" name="alt"
+                 maxlength="${MAX_ALT}" required
+                 placeholder="a lawyer sitting at his desk beside a sunlit window">
 
-              fetch(form.action, {
-                method: 'POST',
-                headers: {
-                  'Accept': 'application/json',
-                  'X-CSRF-Token': token,
-                },
-                body: new FormData(form),
-              })
-                .then(function (r) { return r.json().catch(function () { return {}; }); })
-                .then(function (data) {
-                  if (data && data.redirect) {
-                    window.location.href = data.redirect;
-                    return;
-                  }
+          <div class="form-text text-white-50">
+            PNG, JPEG or WEBP, at least 1400&times;700 and under
+            ${HERO_MAX_BYTES / 1024 / 1024}MB. It is cropped to fill four
+            sizes — phone, tablet, laptop and wide — so keep what matters
+            near the middle.
+            <strong>This rebuilds and republishes ${esc(site.siteUrl)}</strong>,
+            which costs no credits.
+          </div>
 
-                  /* THE SERVER'S OWN SENTENCE, not a generic one. It
-                     knows whether the file was too big, unreadable, or
-                     for a site whose images were never kept. */
-                  note.textContent = (data && data.error)
-                    || 'That logo could not be replaced.';
-                  note.classList.remove('d-none');
+          <button class="btn btn-outline-light mt-3" type="submit">
+            Upload and republish
+          </button>
 
-                  if (btn) {
-                    btn.disabled = false;
-                    btn.textContent = 'Upload and republish';
-                  }
-                })
-                .catch(function () {
-                  note.textContent = 'That upload did not reach the server.';
-                  note.classList.remove('d-none');
+          <div class="form-text text-danger mt-2 d-none" id="heroError"></div>
+        </form>
 
-                  if (btn) {
-                    btn.disabled = false;
-                    btn.textContent = 'Upload and republish';
-                  }
-                });
-            });
-          }());
-        </script>
+        ${uploadFormScript({
+          formId: 'heroForm',
+          errorId: 'heroError',
+          label: 'Upload and republish',
+          fallback: 'That picture could not be replaced.',
+        })}
 
         <!-- SEARCH CONSOLE, AND THE FIELD TAKES WHAT IS ON THE CLIPBOARD.
              Google shows a whole <meta> element, so that is what arrives
@@ -1987,6 +2092,121 @@ router.post('/cloudflare-sites/:id/edit', requireAuth, async (req, res) => {
     }));
   }
 });
+
+/**
+ * Replace the home page photograph on a live website, and put it back up.
+ *
+ * ⚠ THE SAME SHAPE AS THE LOGO ROUTE BELOW, AND FOR THE SAME REASONS —
+ * ownership before a single byte, multer inside the handler, a JSON answer
+ * because the form is posted by script. Read that one's notes; they are not
+ * repeated here, because two copies of a reason is one copy that goes stale.
+ *
+ * WHAT IS DIFFERENT IS THE ALT TEXT, AND IT IS NOT A FIELD AMONG FIELDS.
+ * The words on the page describe the photograph being replaced, so a file
+ * accepted without a new description publishes a sentence that is false
+ * about the picture beside it. replaceHero refuses it; this route does not
+ * need to know why.
+ */
+router.post('/cloudflare-sites/:id/hero', requireAuth, async (req, res) => {
+  const back = `/cloudflare-sites/${esc(req.params.id)}/edit`;
+
+  const refuse = (why, status = 400) => {
+    if (wantsJson(req)) return res.status(status).json({ error: why });
+
+    return send(res, page({
+      status,
+      title: 'The picture was not changed',
+      body: `<h1 class="h3">The picture was not changed</h1>
+             <p class="lead">${esc(why)}</p>
+             <a href="${back}" class="btn btn-primary mt-3">Back</a>`,
+    }));
+  };
+
+  /* ⚠ WHOSE SITE IT IS, BEFORE A SINGLE BYTE IS ACCEPTED. The logo route
+   * ran multer first once and wrote a stranger's file to disk on the way to
+   * refusing them. It is also what lets this answer the test that walks
+   * every :id route asserting a 404 with no request body. */
+  let site;
+
+  try {
+    site = await ownedSite(req);
+  } catch (err) {
+    log.error('cfSites.hero.failed', err, { requestId: req.id });
+    return refuse('We could not replace that picture.', 500);
+  }
+
+  if (!site) return notFound(res);
+
+  /* THE SAME GATE THE WORDS FORM USES. A site that cannot be re-rendered
+   * cannot have its hero replaced either — the new files would sit in the
+   * store and never reach the internet. */
+  const why = whyNotEditable(site);
+  if (why) return refuse(why);
+
+  heroUpload(req, res, async (uploadErr) => {
+    try {
+      if (uploadErr) {
+        return refuse('LIMIT_FILE_SIZE' === uploadErr.code
+          ? `That file is over ${HERO_MAX_BYTES / 1024 / 1024}MB. A hero image has to be smaller than that.`
+          : 'That file could not be uploaded.');
+      }
+
+      const out = await replaceHero({
+        site,
+        file: req.file,
+        alt: req.body && req.body.alt,
+      });
+
+      if (!out.ok) return refuse(out.error);
+
+      /* ONTO THE SITE, IN A FUNCTION rather than inline — applyHero()'s own
+       * note says why. ONE place for a hero, not the logo's two: nothing
+       * recomputes a hero from the build recipe.
+       *
+       * SAVED BEFORE THE JOB EXISTS, or the runner can pick it up and read
+       * a document that has not changed yet. */
+      for (const touched of applyHero(site, out)) site.markModified(touched);
+
+      await site.save();
+
+      const job = await Job.create({
+        kind: 'cfedit',
+        user: req.user._id,
+        status: 'queued',
+        payload: { siteId: String(site._id) },
+        progress: { total: 0, done: 0, stage: 'queued' },
+      });
+
+      log.info('cfSites.hero.replaced', {
+        requestId: req.id,
+        siteId: String(site._id),
+        jobId: String(job._id),
+        name: out.heroLarge,
+      });
+
+      const redirect = `/jobs/${job._id}`;
+
+      if (wantsJson(req)) return res.json({ ok: true, redirect });
+
+      return res.redirect(redirect);
+
+    } catch (err) {
+      log.error('cfSites.hero.failed', err, { requestId: req.id });
+
+      return refuse('We could not replace that picture. The website was not '
+        + 'changed.', 500);
+    } finally {
+      /* ⚠ THE TEMP FILE, WHATEVER HAPPENED. multer writes the upload to
+       * os.tmpdir() and nothing else removes it, so every refused hero —
+       * too small, no description, unreadable — would leave a megabyte
+       * behind on the server for ever. */
+      if (req.file && req.file.path) {
+        require('fs/promises').rm(req.file.path, { force: true }).catch(() => {});
+      }
+    }
+  });
+});
+
 
 /**
  * Replace the logo on a live website, and put it back up.

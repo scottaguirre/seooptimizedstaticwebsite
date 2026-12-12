@@ -700,6 +700,175 @@ test('AND THAT NUMBER IS THE ROUTE\'S OWN', () => {
 
 /* ===================================================================== */
 
+section('⚠ TWO PHOTOGRAPH LIBRARIES, AND THE RIGHT ONE PER CALLER');
+
+/* A wizard-shaped tree: a folder per business type holding aboutUs and
+ * page1..page10, which is what a sample copies from. Nothing like the
+ * set-N tree imagesRoot() above builds for Local Website Options. */
+function sampleRoot(folders = ['lawyer']) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'csvsample-'));
+  temps.push(root);
+
+  const sets = ['aboutUs', ...Array.from({ length: 10 }, (_, i) => `page${i + 1}`)];
+
+  for (const folder of folders) {
+    for (const set of sets) fs.mkdirSync(path.join(root, folder, set), { recursive: true });
+  }
+
+  return root;
+}
+
+test('⚠ A SAMPLE IS CHECKED AGAINST THE TREE A SAMPLE READS', () => {
+  /* 11 December. Four San Antonio law firms were ticked on the Lead Scout
+   * demo screen and three came back:
+   *
+   *     There are no photographs for "lawyer". This builder can make
+   *     air-conditioning, appliance-repair, chiropractor, ...
+   *
+   * src/predefined-images/lawyer/ had been added that morning with all
+   * eighty-nine photographs. The list in the refusal is the Local Website
+   * Options tree — the one folder a sample never opens — because expand()
+   * knew about one library and was now serving two products.
+   *
+   * THE REFUSAL WAS TRUE OF A TREE NOBODY HAD ASKED ABOUT. */
+  const out = B.expand({
+    csv: file(row({ trade: 'lawyer', businessName: 'Ortiz Law' })),
+    domains: DOMAINS,
+    designs: DESIGNS,
+    images: 'sample',
+    root: sampleRoot(),
+  });
+
+  assert.deepStrictEqual(out.errors, [], 'a lawyer was refused by the sample door');
+  assert.strictEqual(out.rows.length, 1);
+});
+
+test('AND THE LOCAL OPTIONS DOOR STILL READS ITS OWN', () => {
+  /* THE OTHER HALF, because the fix is a switch and a switch can be thrown
+   * the wrong way for everybody. Local Website Options has no `lawyer`
+   * folder and must go on saying so. */
+  const out = run(file(row({ trade: 'lawyer' })));
+
+  assert.ok(line(out, 1), 'Local Options accepted a trade it has no set-N folders for');
+  assert.match(line(out, 1).reason, /no photographs for "lawyer"/);
+});
+
+test('AND A REFUSAL LISTS THE TREE THAT REFUSED IT', () => {
+  /* The message and the check come off one object for this reason: a list
+   * from the other library is a sentence that sends somebody to fix a file
+   * that was never wrong. */
+  const out = B.expand({
+    csv: file(row({ trade: 'welder' })),
+    domains: DOMAINS,
+    designs: DESIGNS,
+    images: 'sample',
+    root: sampleRoot(['lawyer']),
+  });
+
+  const reason = line(out, 1).reason;
+
+  assert.match(reason, /no photographs for "welder"/);
+  assert.match(reason, /Law Firm/, 'the sample door offered the Local Options trade list');
+  assert.ok(!/air-conditioning/.test(reason), 'a set-N trade was offered by the sample door');
+});
+
+test('⚠ AND AN INCOMPLETE FOLDER IS NOT A BUSINESS TYPE', () => {
+  /* copyAllPredefinedImages cycles page1..page10 and buildAboutUsPage wants
+   * aboutUs. A folder missing one of them builds ten good pages and one
+   * blank — which is the quiet half-failure this door exists to refuse
+   * before the credits go, not after. */
+  const root = sampleRoot(['lawyer']);
+
+  fs.rmSync(path.join(root, 'lawyer', 'page7'), { recursive: true, force: true });
+
+  const out = B.expand({
+    csv: file(row({ trade: 'lawyer' })),
+    domains: DOMAINS,
+    designs: DESIGNS,
+    images: 'sample',
+    root,
+  });
+
+  assert.ok(line(out, 1), 'a folder with ten of its eleven sets passed as complete');
+});
+
+test('AND AN ALIAS RESOLVES, BECAUSE THE TRADE IS FREE TEXT', () => {
+  /* lead.trade is whatever was typed into the Lead Scout search box. The
+   * sample door goes through imageFolderFor(), so "attorney" and "law
+   * office" find the Law Firm folder — slugifying would have accepted
+   * "lawyer" and refused "attorney" with nothing on screen to say why. */
+  for (const typed of ['attorney', 'law office', 'Law Firm']) {
+    const out = B.expand({
+      csv: file(row({ trade: typed })),
+      domains: DOMAINS,
+      designs: DESIGNS,
+      images: 'sample',
+      root: sampleRoot(),
+    });
+
+    assert.deepStrictEqual(out.errors, [], `"${typed}" was refused`);
+  }
+});
+
+section('⚠ THE HEADER GUESS, AND WHO IS ALLOWED TO SKIP IT');
+
+test('⚠ A WRONG TRADE LIST EATS THE FIRST ROW WITH NO ERROR', () => {
+  /* THE SECOND, QUIETER HALF OF THE SAME BUG. looksLikeHeader() reasons
+   * that a column name is not a buildable trade — so the moment the list of
+   * buildable trades is the wrong list, row one is taken for headings and
+   * dropped. On 11 December that lost Melissa Ortiz Law Office: four leads
+   * ticked, three refused with a reason, one simply gone.
+   *
+   * THIS TEST IS THAT SHAPE, NOT A REGRESSION OF IT. The heuristic is still
+   * right for a file somebody pasted; what it must never do is swallow a
+   * row in silence for a caller that knows there is no header. */
+  const csv = file(row({ trade: 'lawyer' }), row({ trade: 'lawyer', businessName: 'Torres Law' }));
+
+  const guessed = run(csv);                       // Local Options: lawyer unknown
+
+  assert.strictEqual(guessed.header, true, 'the heuristic no longer reads row one as headings');
+  assert.strictEqual(guessed.rows.length + guessed.errors.length, 1,
+    'both rows survived, so this test is no longer about anything');
+});
+
+test('AND A CALLER THAT BUILT THE CSV SAYS SO INSTEAD OF GUESSING', () => {
+  /* demoRows.js generates its CSV line by line and passes hasHeader: false.
+   * A fact beats a heuristic, and this is the line that makes the lost lead
+   * impossible rather than merely unlikely. */
+  const csv = file(row({ trade: 'lawyer' }), row({ trade: 'lawyer', businessName: 'Torres Law' }));
+
+  const told = B.expand({
+    csv,
+    domains: DOMAINS,
+    designs: DESIGNS,
+    root: imagesRoot(),
+    hasHeader: false,
+  });
+
+  assert.strictEqual(told.header, false);
+  assert.strictEqual(told.errors.length, 2,
+    'a row went missing instead of being reported');
+  assert.ok(told.errors.every(e => /no photographs/.test(e.reason)));
+});
+
+test('AND hasHeader: true SKIPS ONE EVEN WHEN IT LOOKS BUILDABLE', () => {
+  /* The other direction. Not a case anything uses today, and it is here so
+   * the flag means what it says rather than "false or guess". */
+  const out = B.expand({
+    csv: file(row(), row({ businessName: 'Second Plumbing' })),
+    domains: DOMAINS,
+    designs: DESIGNS,
+    root: imagesRoot(),
+    hasHeader: true,
+  });
+
+  assert.strictEqual(out.header, true);
+  assert.strictEqual(out.rows.length, 1, 'the declared header was still parsed as a business');
+  assert.strictEqual(out.rows[0].businessName, 'Second Plumbing');
+});
+
+/* ===================================================================== */
+
 for (const dir of temps) {
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* best effort */ }
 }

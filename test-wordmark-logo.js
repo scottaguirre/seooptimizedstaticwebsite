@@ -881,6 +881,51 @@ test('EVERY TRADE THE WIZARD OFFERS HAS A MARK', () => {
     `these trades have no mark: ${missing.join(', ')}`);
 });
 
+test('⚠ AND EVERY TRADE IS LOOKED UP BY BOTH NAMES IT TRAVELS UNDER', () => {
+  /* markKeyFor() IS CALLED WITH TWO DIFFERENT THINGS, and the test above
+   * exercises only one of them:
+   *
+   *   utils/runGeneration.js    trade: global.businessType   the LABEL
+   *   utils/runLocalOptions.js  trade: opts.businessType     the FOLDER slug
+   *
+   * For every type but one those slugify to the same string, so the
+   * distinction was invisible and FOR_TRADE needed a single key. Law Firm is
+   * the first type where they differ — `law-firm` from the label, `lawyer`
+   * from imageFolderFor() — and a map carrying only one of them loses the
+   * mark in whichever mode passes the other.
+   *
+   * NEITHER MISS FAILS. markPlacement() falls back to the wordmark by
+   * design, so the result is one logo quietly missing its mark while the
+   * build reports success.
+   *
+   * MUTATION CHECK: drop either `lawyer` or `law-firm` from FOR_TRADE and
+   * this goes red naming the one that went. */
+  const { imageFolderFor } = require('./utils/businessShape');
+  const src = fs.readFileSync(
+    path.join(__dirname, 'public', 'js', 'generateDinamycForm.js'), 'utf8');
+
+  const list = /var BUSINESS_TYPE_LABELS = \[([\s\S]*?)\];/.exec(src);
+
+  assert.ok(list, 'the wizard no longer carries a list of business types');
+
+  const labels = [...list[1].matchAll(/"([^"]+)"/g)].map(m => m[1]);
+  const broken = [];
+
+  for (const label of labels) {
+    const folder = imageFolderFor(label);
+    const byLabel = markKeyFor(label);
+    const byFolder = markKeyFor(folder);
+
+    if (!byLabel) broken.push(`${label} has no mark under its own label`);
+    if (!byFolder) broken.push(`${label} has no mark under its folder "${folder}"`);
+    if (byLabel && byFolder && byLabel !== byFolder) {
+      broken.push(`${label} draws ${byLabel} from the label and ${byFolder} from the folder`);
+    }
+  }
+
+  assert.deepStrictEqual(broken, [], broken.join('; '));
+});
+
 test('AND EVERY MAPPED MARK EXISTS, AND EVERY DRAWN MARK RENDERS', () => {
   /* A FOR_TRADE row naming a mark that is not in MARKS resolves to '' and
    * draws nothing — the same outcome as a trade nobody mapped, reached by a

@@ -193,6 +193,7 @@ NODE_SUITES=( \
   test-blog-domains.js \
   test-cloudflare-sites.js \
   test-replace-logo.js \
+  test-replace-hero.js \
   test-template-placeholders.js \
   test-reuse-model.js \
   test-reuse-generation.js \

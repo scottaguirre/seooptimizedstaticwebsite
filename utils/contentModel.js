@@ -57,9 +57,10 @@ const PAGE_TYPES = {
  * One image. `role` is the stable identifier the WordPress media picker
  * binds to, so it must not change between builds.
  */
-function image({ role, src, alt = '', title = '', width = null, height = null }) {
+function image({ role, src, alt = '', title = '', width = null, height = null, source = '' }) {
   if (!src) return null;
-  return {
+
+  const out = {
     role,
     src: String(src).replace(/^\.?\//, ''),
     alt: String(alt || ''),
@@ -68,6 +69,26 @@ function image({ role, src, alt = '', title = '', width = null, height = null })
     height,
     swappable: true,
   };
+
+  /* ⚠ `source` MARKS A PICTURE SOMEBODY CHOSE, and only then.
+   *
+   * Every image in a generated site comes out of src/predefined-images/,
+   * and a rebuild copies it from there again — which is right, and is what
+   * lets a site's photographs follow its business type.
+   *
+   * It is also what made replacing one impossible. An uploaded hero written
+   * into this model was copied straight over on the next rebuild by a stock
+   * photograph, because nothing in the model said "not this one". The same
+   * shape as the logo bug, where a re-render redrew a wordmark over a real
+   * logo until `global.logoSource` existed to say otherwise.
+   *
+   * OMITTED WHEN EMPTY, so every stock image in every model already stored
+   * keeps exactly the shape it has today and the WordPress exporter sees no
+   * new field. A reader asks `img.source === 'upload'`, which is false for
+   * an absent one. */
+  if (source) out.source = String(source);
+
+  return out;
 }
 
 /** Drop nulls so a missing image never becomes an empty media slot. */
@@ -120,13 +141,30 @@ function heroSection({ h1, tagline, imageList = [] }) {
  * Build the four hero image variants from a src map.
  * srcMap: { heroMobile, heroTablet, heroDesktop, heroLarge }
  */
-function heroImages(srcMap = {}, alt = '', title = '') {
-  return images([
-    image({ role: 'hero-mobile',  src: srcMap.heroMobile,  alt, title, width: 600,  height: 350 }),
-    image({ role: 'hero-tablet',  src: srcMap.heroTablet,  alt, title, width: 750,  height: 400 }),
-    image({ role: 'hero-desktop', src: srcMap.heroDesktop, alt, title, width: 1250, height: 700 }),
-    image({ role: 'hero-large',   src: srcMap.heroLarge,   alt, title, width: 1400, height: 700 }),
-  ]);
+function heroImages(srcMap = {}, alt = '', title = '', source = '') {
+  /* ⚠ THE SIZES COME FROM utils/heroSizes.js, NOT FROM FOUR PAIRS OF
+   * NUMBERS TYPED HERE.
+   *
+   * They used to be typed here, and that is how they came to be typed again
+   * by hand in the WordPress theme generators — add_image_size() and the
+   * width/height attributes in newPageLayoutPhp.js. Three copies of a number
+   * that the browser uses to reserve space, with nothing checking that they
+   * agree. test-hero-sizes.js now pins the PHP ones to this table. */
+  const { HERO_FIELDS, ROLE_FOR, heroSize } = require('./heroSizes');
+
+  return images(HERO_FIELDS.map((field) => {
+    const box = heroSize(field);
+
+    return image({
+      role: ROLE_FOR[field],
+      src: srcMap[field],
+      alt,
+      title,
+      width: box.width,
+      height: box.height,
+      source,
+    });
+  }));
 }
 
 

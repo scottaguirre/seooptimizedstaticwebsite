@@ -658,11 +658,49 @@ test('Lemon Law gets the alt text for the images it actually uses', () => {
   const { buildAltText } = require('./utils/buildAltText');
 
   const lemon = buildAltText(GLOBALS('Lemon Law', { siteMode: 'rankfast' }), 'aboutIndex');
-  const law = buildAltText(GLOBALS('Law Firm', { siteMode: 'rankfast' }), 'aboutIndex');
 
   assert.ok(Object.keys(lemon).length > 0,
     'every image on a Lemon Law site ships with alt="" — altText/lemon-law.js does not exist');
-  assert.deepStrictEqual(lemon, law, 'the two disagree despite sharing photographs');
+});
+
+test('⚠ AND LAW FIRM GETS DIFFERENT ALT TEXT, BECAUSE IT HAS DIFFERENT PHOTOGRAPHS', () => {
+  /* THIS TEST USED TO ASSERT THE OPPOSITE, and was right to.
+   *
+   * Until 11 December, Law Firm borrowed the lemon law photographs, so the
+   * two types HAD to describe the same pictures with the same words — any
+   * difference meant the alt text had stopped following the images.
+   *
+   * src/predefined-images/lawyer/ now exists, Law Firm points at it, and
+   * utils/altText/lawyer.js describes it. So the two sets must now DIFFER,
+   * and for the same underlying reason: alt text follows the photographs. If
+   * these came back equal it would mean Law Firm had fallen back to the
+   * lemon-car descriptions — the exact mismatch the old test was guarding,
+   * reached from the other side.
+   *
+   * SO THE INVARIANT NEVER CHANGED. What changed is which folder Law Firm
+   * uses, and this test is the same assertion re-aimed.
+   *
+   * It checks the alt text is NON-EMPTY first. `{}` differs from the lemon
+   * law set too, and that is what buildAltText returns when the descriptions
+   * file is missing — so inequality alone would pass with every image on
+   * every law firm site shipping alt="". */
+  const { buildAltText } = require('./utils/buildAltText');
+
+  const lemon = buildAltText(GLOBALS('Lemon Law', { siteMode: 'rankfast' }), 'aboutIndex');
+  const law = buildAltText(GLOBALS('Law Firm', { siteMode: 'rankfast' }), 'aboutIndex');
+
+  assert.ok(Object.keys(law).length > 0,
+    'every image on a Law Firm site ships with alt="" — altText/lawyer.js does not exist');
+  assert.notDeepStrictEqual(law, lemon,
+    'Law Firm is still describing the lemon-car photographs');
+
+  /* AND THE WORDS ARE ABOUT WHAT IS IN THE PICTURES. The lawyer folder has
+   * no cars in it, so a line mentioning one means the file was copied rather
+   * than written. */
+  for (const text of Object.values(law)) {
+    assert.ok(!/\b(lemon|car|vehicle|dealership)\b/i.test(text),
+      `a Law Firm image is described as "${text}"`);
+  }
 });
 
 test('alt text and photographs come from the same folder', () => {
@@ -675,13 +713,27 @@ test('alt text and photographs come from the same folder', () => {
     'the About page still builds its image paths from slugify() — Lemon Law finds no hero images');
 });
 
-test('Law Firm is unlisted until it has photographs of its own', () => {
-  // src/predefined-images/lemon-law/ is lemon-car imagery, from when "Law
-  // Firm" meant lemon law — which is why the folder now carries that name.
-  // Offering the split-out general practice in the dropdown would hand it
-  // those photos.
+test('Law Firm is selectable now that it has photographs of its own', () => {
+  /* THE TEST THIS REPLACES asserted `listed === false`, with the reason in
+   * its name: "unlisted until it has photographs of its own". The folder is
+   * there, so the condition is met and the assertion flips.
+   *
+   * ⚠ THE FLIP IS ONLY HALF OF IT. `listed: true` with no photographs builds
+   * a complete site with nothing on it — copyPageImage warns and skips — so
+   * what makes this safe is not the flag but the folder, and the folder is
+   * checked by 'EVERYTHING KEYED BY THE IMAGE FOLDER NAME EXISTS ON DISK'
+   * further down, which covers every dropdown type including this one.
+   *
+   * And the alias still has to resolve. That was the whole point of keeping
+   * the entry while it was hidden: free text typed as "law office" into
+   * WordPress's business_type field had to find the professional shape
+   * rather than fall through to generic. */
   const entry = BUSINESS_TYPES.find(t => t.label === 'Law Firm');
-  assert.strictEqual(entry.listed, false, 'Law Firm is selectable but has lemon law photographs');
+
+  assert.notStrictEqual(entry.listed, false,
+    'Law Firm is hidden, but src/predefined-images/lawyer/ exists — nothing is waiting on');
+  assert.strictEqual(imageFolderFor('Law Firm'), 'lawyer',
+    'Law Firm is selectable and pointed at somebody else\'s photographs');
   assert.strictEqual(businessShape('law office'), 'professional', 'it must still resolve');
 });
 
@@ -1351,32 +1403,109 @@ console.log('\nThe wizard and the server agree');
 const WIZARD = path.join(__dirname, 'public', 'js', 'generateDinamycForm.js');
 const wizardSrc = fs.readFileSync(WIZARD, 'utf8');
 
-function extractVar(name) {
-  const start = wizardSrc.indexOf(`var ${name} = `);
+function extractVar(name, src = wizardSrc) {
+  const start = src.indexOf(`var ${name} = `);
   assert.ok(start > -1, `${name} is missing from generateDinamycForm.js`);
 
-  const open = wizardSrc.indexOf(wizardSrc[wizardSrc.indexOf('=', start) + 2] === '[' ? '[' : '{', start);
-  const openCh = wizardSrc[open];
+  const open = src.indexOf(src[src.indexOf('=', start) + 2] === '[' ? '[' : '{', start);
+  const openCh = src[open];
   const closeCh = openCh === '[' ? ']' : '}';
 
   let depth = 0;
   let inStr = null;
-  for (let i = open; i < wizardSrc.length; i++) {
-    const ch = wizardSrc[i];
+  let inComment = null;   // '//' or '/*'
+
+  for (let i = open; i < src.length; i++) {
+    const ch = src[i];
+    const next = src[i + 1];
+
+    /* ⚠ COMMENTS ARE SKIPPED, AND THAT IS NOT A REFINEMENT.
+     *
+     * This scanner used to track strings only. The tables it reads are
+     * commented — several entries carry a note explaining why they are where
+     * they are — and the moment one of those notes contained an APOSTROPHE
+     * ("the server's registry"), the ' was read as the start of a string
+     * literal. Everything after it counted as string content, including the
+     * ] that closes the array, so the slice ran on into the next declaration
+     * and the suite died on:
+     *
+     *     SyntaxError: Unexpected token ';'   at new Script (node:vm)
+     *
+     * WHICH POINTS AT NOTHING. The message names vm, not this function and
+     * not the comment that caused it; the line number is a line of a string
+     * built here, which exists in no file. Ten minutes of looking at the
+     * wizard file, which was correct.
+     *
+     *     A TEST THAT BREAKS ON AN APOSTROPHE IN A COMMENT
+     *     PUNISHES WRITING THE COMMENT.
+     *
+     * And this file is full of instructions to write them. The next person
+     * to explain an entry in that table would have hit the same wall, with
+     * the same unreadable error, and the cheap way out is to drop the
+     * apostrophe — paying for the harness with the prose. So the harness
+     * learns about comments instead. */
+    if (inComment) {
+      if (inComment === '//' && ch === '\n') inComment = null;
+      else if (inComment === '/*' && ch === '*' && next === '/') { inComment = null; i++; }
+      continue;
+    }
+
     if (inStr) {
       if (ch === '\\') i++;
       else if (ch === inStr) inStr = null;
       continue;
     }
+
+    if (ch === '/' && (next === '/' || next === '*')) {
+      inComment = ch + next;
+      i++;
+      continue;
+    }
+
     if (ch === '"' || ch === "'") { inStr = ch; continue; }
     if (ch === openCh) depth++;
     else if (ch === closeCh) {
       depth--;
-      if (depth === 0) return wizardSrc.slice(open, i + 1);
+      if (depth === 0) return src.slice(open, i + 1);
     }
   }
   throw new Error(`could not find the end of ${name}`);
 }
+
+test('⚠ THE EXTRACTOR READS PAST A COMMENT, APOSTROPHES AND ALL', () => {
+  /* The bug above, pinned. Each of these is a table entry with a note beside
+   * it, and the note is the hostile part: an apostrophe, a bracket and a
+   * quote mark, which are exactly what a scanner that only knows about
+   * strings gets wrong.
+   *
+   * MUTATION CHECK: delete the comment branch in extractVar and the first
+   * case throws SyntaxError rather than failing an assertion. */
+  const cases = [
+    ['// the server\'s registry\n', 'an apostrophe in a line comment'],
+    ['/* a ] bracket and a "quote" */\n', 'a block comment with a bracket in it'],
+    ['// trailing ] at the end of the line\n', 'a bracket in a line comment'],
+  ];
+
+  /* SPREAD, NOT THE ARRAY ITSELF. vm.runInNewContext builds it against that
+   * context's own Array.prototype, and deepStrictEqual compares prototypes —
+   * so an array with the right contents fails against a plain [], printing a
+   * diff of two lists that look identical. `[...wizard.labels]` below is
+   * spread for this same reason; this is the note that says why. */
+  const read = src => [...vm.runInNewContext(`(${extractVar('T', src)})`)];
+
+  for (const [note, what] of cases) {
+    const src = `  var T = [\n    "a",\n    ${note}    "b"\n  ];\n\n  var AFTER = 1;\n`;
+
+    assert.deepStrictEqual(read(src), ['a', 'b'], what);
+  }
+
+  /* AND A STRING IS STILL A STRING. The comment branch must not swallow a
+   * slash inside quotes — "and/or" is not the start of a comment, and a
+   * scanner that thought so would run off the end of the table. */
+  assert.deepStrictEqual(
+    read('  var T = [\n    "and/or",\n    "a//b"\n  ];\n'), ['and/or', 'a//b'],
+    'a slash inside a string was read as a comment');
+});
 
 const sandbox = {};
 vm.createContext(sandbox);
@@ -1448,20 +1577,35 @@ test('every selectable type maps to a photo folder', () => {
     const folder = imageFolderFor(entry.label);
     assert.ok(folder && /^[a-z0-9-]+$/.test(folder), `${entry.label} -> "${folder}"`);
   }
-  /* The folder is `lemon-law` — renamed from `law-firm` on 30 September,
-   * because its contents are lemon-car photographs and the name should say so.
+  /* THE THREE LEGAL ENTRIES ARE PINNED, because every one of them names a
+   * folder explicitly rather than finding one through slugify(), and an
+   * `imageFolder` line that goes missing fails silently: copyPageImage warns
+   * and skips, so the site builds complete and entirely without photographs,
+   * with nothing on screen to say why.
    *
-   * BOTH ENTRIES ARE PINNED, and the second is the one that matters. Law Firm
-   * used to find the folder by accident, through slugify('Law Firm'); once the
-   * name changed, only an explicit `imageFolder` keeps it pointing anywhere at
-   * all. Drop that line and copyPageImage warns and skips — so a WordPress
-   * site typed as "law office" builds complete and entirely without
-   * photographs, with nothing on screen to say why. */
+   *   Lemon Law       -> lemon-law   the lemon-car set. Renamed from
+   *                                  `law-firm` on 30 September, because
+   *                                  that is what is in it.
+   *   Law Firm        -> lawyer      general practice, 11 December.
+   *   Legal Services  -> lawyer      shares them. Unlisted, but it BUILDS
+   *                                  from free text, and before 11 December
+   *                                  it named no folder at all — so
+   *                                  slugify() looked for `legal-services`,
+   *                                  which has never existed, and every one
+   *                                  of those sites came out blank.
+   *
+   * THE SECOND AND THIRD ARE THE ONES THAT MATTER. Law Firm points at the
+   * lawyer set and must not drift back to the cars; Legal Services is the
+   * only entry here whose folder was wrong rather than merely implicit. */
   assert.strictEqual(imageFolderFor('Lemon Law'), 'lemon-law');
-  assert.strictEqual(imageFolderFor('Law Firm'), 'lemon-law',
-    'Law Firm no longer names a photo folder — free-text legal sites build with no images');
-  assert.strictEqual(imageFolderFor('law office'), 'lemon-law',
+  assert.strictEqual(imageFolderFor('Law Firm'), 'lawyer',
+    'Law Firm is back on the lemon-car photographs, or names no folder at all');
+  assert.strictEqual(imageFolderFor('law office'), 'lawyer',
     'the alias path lost its photographs');
+  assert.strictEqual(imageFolderFor('Legal Services'), 'lawyer',
+    'Legal Services names legal-services, which does not exist — those sites build blank');
+  assert.strictEqual(imageFolderFor('notary public'), 'lawyer',
+    'a Legal Services alias lost its photographs');
 });
 
 test('EVERYTHING KEYED BY THE IMAGE FOLDER NAME EXISTS ON DISK', () => {
@@ -1488,7 +1632,11 @@ test('EVERYTHING KEYED BY THE IMAGE FOLDER NAME EXISTS ON DISK', () => {
   const alts = path.join(__dirname, 'utils', 'altText');
   const named = [
     ...DROPDOWN_TYPES.map(t => t.label),
+    /* Law Firm is a dropdown type since 11 December, so it arrives in the
+     * spread above; its aliases do not, and they are what WordPress sends.
+     * Legal Services is still unlisted and still builds. */
     'Law Firm', 'law office', 'lawyer', 'attorney',
+    'Legal Services', 'notary public', 'paralegal', 'estate planning',
   ];
 
   /* ALT TEXT HAS PRE-EXISTING GAPS, and this test refuses to pretend

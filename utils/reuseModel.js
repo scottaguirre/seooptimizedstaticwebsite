@@ -237,6 +237,62 @@ function reuseFrom(model) {
       return slug ? pageContent(slug) : null;
     },
 
+    /**
+     * An UPLOADED hero on a stored page, or null.
+     *
+     * ⚠ NULL FOR A STOCK HERO, AND THAT IS THE WHOLE JOB.
+     *
+     * Every page in every stored model has four hero images in it. Returning
+     * them all would mean a rebuild reusing the last build's copy of a stock
+     * photograph for ever — so a site whose business type changed, or one
+     * whose stock set Edwin replaced in src/predefined-images/, would never
+     * show the new pictures again. The photographs are MEANT to follow the
+     * type; that is not the thing being overridden here.
+     *
+     * So this answers a narrower question: did somebody upload one. The
+     * marker is `source: 'upload'`, written by contentModel.image() and by
+     * nothing else — see the note beside it.
+     *
+     * ⚠ ALL FOUR OR NONE. The variants are served through <picture>, so
+     * three uploaded sizes and one stock one is a page showing the new hero
+     * on a phone and the old one on a laptop. Nobody would reproduce that,
+     * because whoever uploaded it is looking at one screen. An incomplete
+     * set returns null and the rebuild uses the stock four — wrong in a way
+     * that is at least visible.
+     *
+     * @returns {{heroMobile,heroTablet,heroDesktop,heroLarge,alt}|null}
+     */
+    heroOf(slug) {
+      const { HERO_FIELDS, FIELD_FOR } = require('./heroSizes');
+
+      const section = sectionOf(slug, 'hero');
+      const list = (section && Array.isArray(section.images)) ? section.images : [];
+
+      const out = {};
+      let alt = '';
+
+      for (const img of list) {
+        if (!img || 'upload' !== img.source) continue;
+
+        const field = FIELD_FOR[String(img.role || '')];
+
+        if (!field || !img.src) continue;
+
+        out[field] = String(img.src);
+        if (!alt && img.alt) alt = String(img.alt);
+      }
+
+      if (!HERO_FIELDS.every(field => out[field])) return null;
+
+      return { ...out, alt };
+    },
+
+    /** The uploaded hero on the About page, which is this site's index. */
+    aboutHero() {
+      const slug = firstOfType('about');
+      return slug ? this.heroOf(slug) : null;
+    },
+
     /** generateContactContent's `{heading, paragraphs}`. */
     contactIntro() {
       const slug = firstOfType('contact');

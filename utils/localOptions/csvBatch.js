@@ -185,6 +185,127 @@ function tradesWithImages(root = IMAGES_ROOT) {
     .sort();
 }
 
+/* ======================================================================
+ * THE SECOND PHOTOGRAPH LIBRARY — 11 December
+ *
+ * THIS FILE KNEW ABOUT ONE TREE, AND expand() NOW SERVES TWO PRODUCTS.
+ *
+ *   src/predefined-images/local-website-options/<trade>/set-N/
+ *       Local Website Options. Numbered sets per trade, so two sites in
+ *       one trade do not share photographs. tradesWithImages() above.
+ *
+ *   src/predefined-images/<folder>/{aboutUs,page1..page10}/
+ *       The wizard, Rank Fast, and the Lead Scout one-page samples. One
+ *       folder per business type, resolved through imageFolderFor().
+ *
+ * WHAT IT COST TO LEARN THAT. The Lead Scout demo screen reuses expand()
+ * — deliberately; the note in demoRows.js explains why — so it was also
+ * reusing the Local Options trade gate. Four San Antonio law firms were
+ * ticked on 11 December and the screen said:
+ *
+ *     3 leads cannot be built
+ *     Lead 2: There are no photographs for "lawyer". This builder can
+ *     make air-conditioning, appliance-repair, chiropractor, ...
+ *
+ * EVERY WORD OF WHICH WAS TRUE OF THE WRONG TREE. src/predefined-images/
+ * lawyer/ had been added that morning with all eighty-nine photographs,
+ * and a sample would have built correctly from it. The gate was reading
+ * the one folder the sample never opens.
+ *
+ * AND THE FOURTH LEAD GOT NO ERROR AT ALL. looksLikeHeader() asks whether
+ * the first row's trade is a known trade, and "lawyer" was not one — by
+ * this same wrong list — so row one was taken for column headings and
+ * dropped. Four ticked, three refused, one silently gone.
+ *
+ *     A LIST THAT ANSWERS BOTH "IS THIS BUILDABLE" AND "IS THIS A
+ *     HEADER" TURNS ONE WRONG ANSWER INTO TWO SYMPTOMS, AND ONLY
+ *     ONE OF THEM IS VISIBLE.
+ *
+ * So the library is chosen by the caller, exactly as `readsParts` is, and
+ * both questions are asked of the same one.
+ * ==================================================================== */
+
+/** Where the per-business-type photograph folders live. */
+const SAMPLE_IMAGES_ROOT = path.join(__dirname, '..', '..', 'src', 'predefined-images');
+
+/* The folders copyAllPredefinedImages and buildAboutUsPage go looking for.
+ * ALL ELEVEN, because the page index cycles 0-9 over page1..page10 and the
+ * About page is its own set — a type with ten of them builds ten good pages
+ * and one blank, which is the outcome this file exists to refuse before the
+ * credits are spent rather than after. */
+const SAMPLE_SETS = ['aboutUs', ...Array.from({ length: 10 }, (_, i) => `page${i + 1}`)];
+
+/**
+ * The folder a typed trade resolves to, if its photographs are all there.
+ *
+ * THROUGH imageFolderFor(), NOT slugify(). The trade is free text Edwin
+ * typed into the Lead Scout form — "lawyer", "eye doctor", "law office" —
+ * and businessShape.js is already the thing that knows those are aliases of
+ * Law Firm and Eye Doctor. Slugifying here would refuse "attorney" while
+ * "lawyer" worked, for no reason visible from the screen.
+ *
+ * Returns '' for a type that resolves to no folder OR to an incomplete one,
+ * so the caller has one thing to test rather than two.
+ */
+function sampleFolderFor(trade, root = SAMPLE_IMAGES_ROOT) {
+  const { imageFolderFor } = require('../businessShape');
+
+  const folder = imageFolderFor(String(trade == null ? '' : trade).trim());
+
+  if (!folder) return '';
+
+  const complete = SAMPLE_SETS.every((set) => {
+    try { return fs.statSync(path.join(root, folder, set)).isDirectory(); }
+    catch (err) { return false; }
+  });
+
+  return complete ? folder : '';
+}
+
+/**
+ * The business types a sample can be built for, as a person would say them.
+ *
+ * THE DROPDOWN LABELS, NOT THE FOLDER SLUGS. This list goes into a refusal
+ * a human reads, and "Dentist, Eye Doctor, Law Firm" is an answer while
+ * "dentist, eye-doctor, law-firm" is a directory listing. The Local Options
+ * message prints slugs because over there the slug IS what goes in the cell.
+ */
+function tradesWithSampleImages(root = SAMPLE_IMAGES_ROOT) {
+  const { DROPDOWN_TYPES } = require('../businessShape');
+
+  return DROPDOWN_TYPES
+    .map(entry => entry.label)
+    .filter(label => sampleFolderFor(label, root))
+    .sort();
+}
+
+/**
+ * Which photographs a row is checked against.
+ *
+ * ONE OBJECT ANSWERING BOTH QUESTIONS — is this trade buildable, and what
+ * do we say when it is not — so a refusal can never describe a different
+ * tree from the one that refused it.
+ */
+function libraryFor(which, root) {
+  if ('sample' === which) {
+    const names = tradesWithSampleImages(root || SAMPLE_IMAGES_ROOT);
+
+    return {
+      knows: trade => !!sampleFolderFor(trade, root || SAMPLE_IMAGES_ROOT),
+      refuse: trade => `There are no photographs for "${trade}". `
+        + `This builder can make ${names.join(', ')}.`,
+    };
+  }
+
+  const names = tradesWithImages(root || IMAGES_ROOT);
+
+  return {
+    knows: trade => names.includes(String(trade || '').trim().toLowerCase()),
+    refuse: trade => `There are no photographs for "${trade}". `
+      + `This builder can make ${names.join(', ')}.`,
+  };
+}
+
 /**
  * A CSV into rows of cells.
  *
@@ -297,13 +418,30 @@ function prefixFrom(businessName) {
  * build. So a first row whose trade cell is not a known trade is a header —
  * and a one-row file whose trade is unknown is a bad row, which the caller
  * reports as such rather than silently swallowing as a heading.
+ *
+ * ⚠ THAT REASONING HOLDS FOR A FILE SOMEBODY PASTED AND FOR NOTHING ELSE.
+ * It rests on "a column name is not a buildable trade", so the moment the
+ * list of buildable trades is the WRONG list, a real business becomes a
+ * heading and vanishes with no error at all — which is what happened to the
+ * first of four law firms on 11 December. A caller that GENERATES the CSV
+ * itself knows there is no header and says so outright: expand() takes
+ * `hasHeader`, and demoRows.js passes false rather than letting a heuristic
+ * decide something it already knows.
+ *
+ * `known` IS AN ARRAY OF TRADE SLUGS OR A PREDICATE. The predicate is how
+ * the sample library asks the question, since it resolves aliases through
+ * imageFolderFor() rather than matching a folder name exactly.
  */
-function looksLikeHeader(rows, trades) {
+function looksLikeHeader(rows, known) {
   if (!rows.length) return false;
 
-  const first = clean(rows[0][0]).toLowerCase();
+  const first = clean(rows[0][0]);
 
-  if (trades.includes(first)) return false;
+  const knows = 'function' === typeof known
+    ? known
+    : trade => (known || []).includes(String(trade || '').trim().toLowerCase());
+
+  if (knows(first)) return false;
 
   /* ONLY WHEN THERE IS SOMETHING UNDERNEATH IT. A single unknown row is a
    * mistake worth reporting, not a header with no body — and treating it as
@@ -495,8 +633,9 @@ function entryFor(row, { noindex = false } = {}) {
  * stated here because it is the reason this returns both lists rather than
  * throwing on the first problem.
  */
-function expand({ csv, domains = [], designs = [], root = IMAGES_ROOT, limit,
-  noindex = false, readsParts = true } = {}) {
+function expand({ csv, domains = [], designs = [], root = null, limit,
+  noindex = false, readsParts = true, images = 'localOptions',
+  hasHeader = null } = {}) {
   /* THE DOOR'S OWN CAP, NEVER ABOVE THE ROUTE'S — 20 November.
    *
    * Two screens now share this parser: one that says seven and one that
@@ -514,9 +653,20 @@ function expand({ csv, domains = [], designs = [], root = IMAGES_ROOT, limit,
   const asked = Number(limit);
   const cap = Number.isFinite(asked) && asked > 0 ? Math.min(asked, MAX_ROWS) : MAX_ROWS;
 
-  const trades = tradesWithImages(root);
+  /* WHICH PHOTOGRAPHS, AND THEN EVERY QUESTION ASKED OF THAT ONE ANSWER.
+   * See THE SECOND PHOTOGRAPH LIBRARY above: the gate and the header
+   * heuristic reading different lists is how a lead disappeared. */
+  const library = libraryFor(images, root);
+
   const parsed = parseRows(csv);
-  const header = looksLikeHeader(parsed, trades);
+
+  /* A CALLER THAT BUILT THE CSV SAYS SO. `hasHeader: false` is not an
+   * optimisation — it is the difference between a fact and a guess, and the
+   * guess is only as good as the trade list behind it. */
+  const header = null === hasHeader
+    ? looksLikeHeader(parsed, library.knows)
+    : !!hasHeader;
+
   const body = header ? parsed.slice(1) : parsed;
 
   const rows = [];
@@ -556,12 +706,13 @@ function expand({ csv, domains = [], designs = [], root = IMAGES_ROOT, limit,
 
     if (!trade) { fault('No trade in the first column.'); continue; }
 
-    if (!trades.includes(trade.toLowerCase())) {
+    if (!library.knows(trade)) {
       /* NAMED, AND THE ALTERNATIVES LISTED. "Unknown trade" sends somebody
        * looking for a spelling mistake when the real answer is that this
-       * mode has photographs for three trades and theirs is not one. */
-      fault(`There are no photographs for "${trade}". `
-        + `This builder can make ${trades.join(', ')}.`);
+       * mode has photographs for some trades and theirs is not one. The
+       * library writes its own refusal so the list cannot come from a
+       * different tree than the check did. */
+      fault(library.refuse(trade));
       continue;
     }
 
@@ -688,6 +839,13 @@ module.exports = {
   prefixFrom,
   looksLikeHeader,
   tradesWithImages,
+
+  /* THE SAMPLE LIBRARY — see THE SECOND PHOTOGRAPH LIBRARY above. Exported
+   * so the suite can check the two trees apart, and so the demo screen can
+   * say what it is able to build without asking this module to build it. */
+  tradesWithSampleImages,
+  sampleFolderFor,
+  libraryFor,
   splitPlace,
   entryFor,
 

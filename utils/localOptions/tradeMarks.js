@@ -750,6 +750,43 @@ const FOR_TRADE = {
   'air-conditioning': 'hvac',
   painter: 'painter',
   'lemon-law': 'lawyer',
+
+  /* ⚠ TWO KEYS, ONE TRADE — 11 December, with src/predefined-images/lawyer/.
+   *
+   * THE COMMENT ON `recording-studio` BELOW IS NOT THE WHOLE TRUTH. It says
+   * the key is what imageFolderFor() returns, "rather than the dropdown
+   * label" — and that was never tested, because until today EVERY dropdown
+   * type slugified to its own folder name. The two forms coincided, so one
+   * key served both and nobody could tell which one was being looked up.
+   *
+   * LAW FIRM IS THE FIRST TYPE WHERE THEY DIFFER. The label slugifies to
+   * `law-firm`; the photographs live in `lawyer`. And markKeyFor() is called
+   * with BOTH, from different modes:
+   *
+   *   utils/runGeneration.js:625   trade: global.businessType   -> "Law Firm"
+   *                                the wizard and Rank Fast pass the LABEL
+   *   utils/runLocalOptions.js     trade: opts.businessType     -> "lemon-law"
+   *                                Local Options passes the FOLDER slug
+   *
+   * ONE KEY WOULD HAVE COVERED ONE MODE. With only `lawyer`, every law firm
+   * built through the wizard loses the gavel and draws two letters instead;
+   * with only `law-firm`, the same happens to anything passing the folder.
+   * Neither fails — markKeyFor() returns '' and markPlacement() falls back to
+   * the wordmark on purpose — so the logo is simply the one in twenty-seven
+   * that looks different, and nothing says so.
+   *
+   * The note at the top of this map already said a gavel covers every legal
+   * trade rather than lemon law alone. These two lines are what make it true.
+   *
+   * A LOGO MARK, NOT A CLAIM ABOUT PHOTOGRAPHS. tools/trade-images.js reads
+   * these keys to report which trades still want local-website-options sets,
+   * so both will show there as missing — correctly: that mode has no lawyer
+   * folder. Nothing breaks from it, because csvBatch checks the disk rather
+   * than this map, and refuses a trade it has no pictures for by name instead
+   * of building a site whose every photograph 404s. */
+  lawyer: 'lawyer',
+  'law-firm': 'lawyer',
+
   chiropractor: 'chiropractor',
   'physical-therapy': 'physicaltherapy',
   doctor: 'doctor',

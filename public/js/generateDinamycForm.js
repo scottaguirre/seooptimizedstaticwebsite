@@ -1316,6 +1316,12 @@
     "Chiropractor",
     "Physical Therapy",
     "Eye Doctor",
+    // Law Firm sits BEFORE Lemon Law, because the server's registry has it
+    // there and test-business-shape.js compares the two arrays in order, not
+    // as sets — a correct label in the wrong slot fails the same as a missing
+    // one. It was unlisted until 11 December for want of photographs of its
+    // own; src/predefined-images/lawyer/ is those photographs.
+    "Law Firm",
     "Lemon Law",
     "Web Design",
     "Coding",
@@ -1345,6 +1351,7 @@
     "Chiropractor": "medical",
     "Physical Therapy": "medical",
     "Eye Doctor": "medical",
+    "Law Firm": "professional",
     "Lemon Law": "professional",
     "Web Design": "project",
     "Coding": "project",

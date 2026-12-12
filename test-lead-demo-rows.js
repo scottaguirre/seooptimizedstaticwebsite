@@ -28,9 +28,62 @@
 
 const assert = require('assert');
 
-const { demoEntries, csvFor, addressParts, zipFrom, streetFrom, placeFrom, phoneFrom }
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const { demoEntries: buildEntries, csvFor, addressParts, zipFrom, streetFrom, placeFrom, phoneFrom }
   = require('./utils/leadScout/demoRows');
 const { expand, COLUMNS } = require('./utils/localOptions/csvBatch');
+
+/* ======================================================================
+ * ⚠ A PHOTOGRAPH TREE OF THIS SUITE'S OWN — 11 December
+ *
+ * THIS FILE USED TO ASSERT AGAINST WHATEVER WAS IN src/predefined-images/.
+ *
+ * demoEntries() refuses a lead whose business type has no photographs, and
+ * until today it could only ever look in the real asset folder. Every
+ * fixture here is a plumber, so thirteen of these tests were resting on
+ * src/predefined-images/plumbing/ being present — and all thirteen went red
+ * at once on a checkout where the assets had not been copied.
+ *
+ *     A SUITE THAT READS AN ASSET FOLDER IS REPORTING THE FOLDER.
+ *     RED MEANS "THE PICTURES ARE ELSEWHERE", WHICH IS THE ONE
+ *     ANSWER NOBODY WANTS FROM A TEST RUN.
+ *
+ * And the failure is the worst shape: not one test about photographs, but
+ * every test in the file that happens to build a row, each reporting
+ * something else — a missing domain, an undefined entry, a lost phone
+ * number. Thirteen wrong diagnoses of one absent directory.
+ *
+ * DIRECTORIES, NOT IMAGES. sampleFolderFor() asks exactly one question —
+ * are aboutUs and page1..page10 all there — so that is what this builds.
+ * Whether the .webp files inside are right is copyAllPredefinedImages's
+ * business and test-business-shape.js checks the real tree for it.
+ *
+ * THROWN AWAY AT THE END OF THE RUN, not per test. A per-test cleanup
+ * already raced a file stream once in this codebase and threw an unhandled
+ * ENOENT; there is nothing to be gained by taking that again.
+ * ==================================================================== */
+
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'demo-rows-'));
+
+const SETS = ['aboutUs', ...Array.from({ length: 10 }, (_, i) => `page${i + 1}`)];
+
+for (const folder of ['plumbing', 'lawyer']) {
+  for (const set of SETS) {
+    fs.mkdirSync(path.join(TMP, folder, set), { recursive: true });
+  }
+}
+
+process.on('exit', () => {
+  try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (err) { /* going anyway */ }
+});
+
+/* EVERY CALL IN THIS FILE GETS THE FIXTURE TREE, and a test that wants a
+ * different one passes `imagesRoot` itself — the spread below leaves that
+ * open rather than overriding it. */
+const demoEntries = (opts = {}) => buildEntries({ imagesRoot: TMP, ...opts });
 
 let passed = 0, failed = 0;
 
@@ -823,6 +876,87 @@ test('AND A DEMO STILL COSTS 100 CREDITS, NOT 800', () => {
 
   assert.strictEqual(quoted.totalCost, 100,
     `a demo is being priced at ${quoted.totalCost}`);
+});
+
+/* ===================================================================== */
+
+section('⚠ THE FOUR SAN ANTONIO LAW FIRMS');
+
+/* 11 December. Four leads ticked, and the screen said:
+ *
+ *     3 leads cannot be built
+ *     Lead 2: There are no photographs for "lawyer". This builder can make
+ *     air-conditioning, appliance-repair, chiropractor, ...
+ *
+ * src/predefined-images/lawyer/ had been added that morning with all
+ * eighty-nine photographs in it. Two faults, one cause:
+ *
+ *   1  expand() checked the Local Website Options tree, which a sample
+ *      never reads, and listed its trades in the refusal.
+ *   2  looksLikeHeader() asked the same wrong list whether "lawyer" was a
+ *      trade, got no, and dropped lead 1 as column headings — no error,
+ *      no row, nothing on screen to say a ticked lead had gone.
+ *
+ * FOUR TICKED, THREE REFUSED, ONE SILENTLY MISSING. The arithmetic on the
+ * screen was the only sign of the second one. */
+
+const LAW_FIRMS = [
+  { business: 'Melissa Ortiz Law Office', address: '814 W Hildebrand Ave, San Antonio, TX 78212' },
+  { business: 'Paul A. Torres - Torres Law Firm', address: '408 Dwyer Ave, San Antonio, TX 78204' },
+  { business: 'Mark Stevens Law Offices', address: '106 S St Marys St Ste 430, San Antonio, TX 78205' },
+  { business: 'Khattar Law, PC.', address: '1616 San Pedro Ave, San Antonio, TX 78212' },
+].map(one => lead({ ...one, trade: 'lawyer' }));
+
+test('⚠ ALL FOUR BUILD, AND NONE OF THEM IS EATEN AS A HEADER', () => {
+  const { rows, errors } = demoEntries({
+    leads: LAW_FIRMS,
+    domain: '1-1b.com',
+    styleKey: 'style4',
+  });
+
+  assert.deepStrictEqual(errors, [], 'a law firm was refused');
+
+  /* ⚠ THE COUNT IS THE POINT. A suite that only checked `errors` would have
+   * passed on the day this broke, because the lost lead produced none. */
+  assert.strictEqual(rows.length, 4,
+    `${LAW_FIRMS.length} leads ticked and ${rows.length} rows came back`);
+
+  assert.deepStrictEqual(
+    rows.map(r => r.businessName),
+    LAW_FIRMS.map(l => l.business),
+    'the rows are not the leads, in order');
+});
+
+test('AND THE FIRST LEAD SURVIVES EVEN WHEN ITS TRADE IS UNBUILDABLE', () => {
+  /* The general shape, not the one trade. A lead whose business type has no
+   * photographs must be REPORTED against its line — never swallowed — or
+   * the screen's own count is the only clue anything went missing. */
+  const unbuildable = LAW_FIRMS.map(l => ({ ...l, trade: 'welder' }));
+
+  const { rows, errors } = demoEntries({
+    leads: unbuildable,
+    domain: '1-1b.com',
+    styleKey: 'style4',
+  });
+
+  assert.strictEqual(rows.length, 0);
+  assert.strictEqual(errors.length, 4,
+    'a ticked lead disappeared instead of being refused with a reason');
+  assert.ok(errors.some(e => 1 === e.line), 'lead 1 produced no error of its own');
+});
+
+test('AND THE REFUSAL NAMES TYPES A PERSON WOULD RECOGNISE', () => {
+  /* The old message listed folder slugs from the other tree. What somebody
+   * reading this screen needs is the business types this builder can make,
+   * spelled the way the wizard spells them. */
+  const { errors } = demoEntries({
+    leads: [lead({ trade: 'welder' })],
+    domain: '1-1b.com',
+    styleKey: 'style4',
+  });
+
+  assert.match(errors[0].reason, /no photographs for "welder"/);
+  assert.ok(!/local-website-options/.test(errors[0].reason));
 });
 
 /* ===================================================================== */

@@ -365,7 +365,7 @@ function lead(extra = {}) {
 
 /* ⚠ A LEAD THE DEMO BUILD CAN ACTUALLY USE.
  *
- * lead() carries no  and no  — the results screen never needed
+ * lead() carries no trade and no city — the results screen never needed
  * them, so the fixture never had them. demoEntries() needs both: the trade
  * has to be one with photographs on disk, and the place has to read as
  * "City, ST" because splitPlace() takes the state off the last comma.
@@ -373,22 +373,48 @@ function lead(extra = {}) {
  * WRITTEN OUT HERE RATHER THAN ADDED TO lead(), so the forty tests above
  * keep the fixture they were written against.
  *
- * AND READ OFF THE DISK, not typed. "plumbing" is a folder in
- * src/predefined-images today; a suite that hardcoded a trade would go red
- * the day somebody reorganised those, for a reason that has nothing to do
- * with what it tests. */
+ * AND READ OFF THE DISK, not typed. A suite that hardcoded a trade would go
+ * red the day somebody reorganised the asset folders, for a reason that has
+ * nothing to do with what it tests.
+ *
+ * ⚠ OFF THE RIGHT DISK, SINCE 11 December. This listed
+ * src/predefined-images/local-website-options/ — the Local Website Options
+ * tree — while its own comment said "a folder in src/predefined-images".
+ * The comment was describing the intent and the code was reading the
+ * neighbour, and the two agreed only because most trades have a folder of
+ * the same name in both.
+ *
+ * A SAMPLE DOES NOT READ THAT TREE AT ALL. The moment the two lists
+ * diverged, this helper started handing demoEntries() a trade the sample
+ * builder cannot use, and five tests about domains, menus and designs went
+ * red saying nothing about domains, menus or designs.
+ *
+ * tradesWithSampleImages() IS THE LIST THE GATE ITSELF USES, so there is
+ * now one answer to "what can a sample be built for" rather than this
+ * file's impression of it. */
 function buildableLead(extra = {}) {
-  const trades = fs.readdirSync(path.join(__dirname, 'src', 'predefined-images', 'local-website-options'))
-    .filter(name => !name.startsWith('.'))
-    .sort();
+  const { tradesWithSampleImages } = require('./utils/localOptions/csvBatch');
 
-  assert.ok(trades.length, 'there are no trade image sets, so nothing can be built');
+  const trades = tradesWithSampleImages();
+
+  assert.ok(trades.length,
+    'no business type has a complete photograph set, so no sample can be built');
+
+  /* LOWERCASED, BECAUSE A LEAD'S TRADE IS WHAT A PERSON TYPED. The list
+   * above is dropdown LABELS — "Law Firm", "Eye Doctor" — and no lead ever
+   * carries one of those. lead.trade is the Lead Scout search box, which is
+   * free text in whatever case Edwin used, and findType() resolves it
+   * either way. A fixture in Title Case would be a claim about the data
+   * that the data does not make, and the cache key downstream lowercases,
+   * so the difference shows up two files away as a trade that mismatches
+   * itself. */
 
     /* THE CITY AS THE FORM TELLS PEOPLE TO TYPE IT, which is the format a
    * real lead carries. The first version of this helper said 'Houston, TX'
    * — the shape the batch wants, not the shape the data has — and a suite
    * written against it proves nothing about a real run. */
-  return lead(Object.assign({ trade: trades[0], city: 'Houston,Texas,United States' }, extra));
+  return lead(Object.assign(
+    { trade: trades[0].toLowerCase(), city: 'Houston,Texas,United States' }, extra));
 }
 
 (async () => {
