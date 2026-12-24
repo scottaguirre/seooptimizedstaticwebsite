@@ -2,8 +2,13 @@ const fs = require('fs');
 const path = require('path');
 const { createLocationPagesPrompt } = require('./createLocationPagesPrompt');
 const { parseModelJson } = require('./parseModelJson');
+/* ⚠ ONE COPY OF THE SHAPE RULE, shared with the other generator.
+ * See utils/sectionShape.js: the bug this fixes was itself a rule
+ * written twice, where both copies were half a rule. */
+const { badSection } = require('./sectionShape');
 const { OpenAI } = require('openai');
 const openai = new OpenAI();
+
 
 async function generateLocationPagesContent(globalForLoc, pagesInterlinks, locationIndex = 0, attempt = 1) {
 
@@ -50,6 +55,14 @@ async function generateLocationPagesContent(globalForLoc, pagesInterlinks, locat
     ) {
       throw new Error('Missing section1 content');
     }
+
+    /* ⚠ AND EVERY OTHER SECTION, since 24 December — see badSection(). The
+     * throw lands in the catch below, which retries once before giving up,
+     * and that retry is the whole value of checking here rather than
+     * letting the renderer find it. */
+    const bad = badSection(parsed);
+
+    if (bad) throw new Error(`Malformed section: ${bad}`);
 
     return parsed;
 

@@ -91,6 +91,7 @@ NODE_SUITES=( \
   test-reviews-section.js \
   test-wp-video-slot.js \
   test-location-pages.js \
+  test-section-guards.js \
   test-phone.js \
   test-app-header.js \
   test-auth-pages.js \
@@ -190,6 +191,9 @@ NODE_SUITES=( \
   test-verification-tags.js \
   test-secret-box.js \
   test-cloudflare-accounts.js \
+  test-google-business.js \
+  test-google-reviews.js \
+  test-review-replies.js \
   test-blog-domains.js \
   test-cloudflare-sites.js \
   test-replace-logo.js \

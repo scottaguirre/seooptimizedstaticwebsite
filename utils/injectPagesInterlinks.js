@@ -36,7 +36,21 @@ function contactTailFor(businessType) {
 }
 
 function stripMarkdownLinks(paragraph) {
-  return paragraph.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+  /* ⚠ COERCED, BECAUSE THE INPUT IS WHATEVER THE MODEL RETURNED.
+   *
+   * This was `paragraph.replace(...)` on the bare argument, and a paragraph
+   * that came back null or undefined threw
+   *
+   *     Cannot read properties of undefined (reading 'replace')
+   *
+   * from inside the page loop, with nothing above it to catch it — so one
+   * malformed entry in one section of one page killed an entire build after
+   * the credits had been taken.
+   *
+   * THE SAME SHAPE AS THE 'map' CRASH BELOW, AND FOUND LOOKING FOR IT.
+   * Both come from this file trusting a structure no one validated. */
+  return String(paragraph == null ? '' : paragraph)
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
 }
 
 /** Escape a string for use inside a RegExp. */
@@ -189,6 +203,40 @@ function injectPagesInterlinks(
 
   for (const key in sections) {
     const section = sections[key];
+
+    /* ⚠ A SECTION THE MODEL SENT BACK WRONG IS SKIPPED, NOT FATAL —
+     * 24 December.
+     *
+     * This read `section.paragraphs.map(...)` on whatever was under the key,
+     * and on 24 December a location page came back with a section that had
+     * no `paragraphs` array at all:
+     *
+     *     TypeError: Cannot read properties of undefined (reading 'map')
+     *         at injectPagesInterlinks (injectPagesInterlinks.js:193)
+     *         at buildLocationPages (buildLocationPages.js:318)
+     *
+     * Six minutes in, 15 of 22 pages written, whole build lost.
+     *
+     * ⚠ THE VALIDATOR LET IT THROUGH ON PURPOSE-ISH. generateLocationPages-
+     * Content checks `section1` has a heading and paragraphs, and checks
+     * nothing about section2 onward. Its own closing comment already records
+     * half of this lesson — "An empty object looks like success to the
+     * caller, which then dereferences sections that are not there and
+     * crashes the entire generation — one bad location page took the whole
+     * site with it" — and it guarded the whole-object case while leaving the
+     * per-section one open.
+     *
+     *     THE VALIDATOR IS TIGHTENED TOO, SO A BAD SECTION IS CAUGHT WHERE
+     *     THERE IS A RETRY. This guard is the second line: a pure text
+     *     transform should not be able to end a build, whatever it is
+     *     handed. One of the two would have been enough to stop the crash;
+     *     both is what stops the NEXT shape of malformed section.
+     *
+     * SKIPPED, NOT DEFAULTED TO EMPTY. Writing `[]` back would replace a
+     * section that may still have a usable heading with a blank one. Leaving
+     * it exactly as it came lets the renderer decide, which is the half of
+     * this it already knows how to do. */
+    if (!section || !Array.isArray(section.paragraphs)) continue;
 
     section.paragraphs = section.paragraphs.map((paragraph, i) => {
       if (totalLinksInjected >= MAX_BACKLINKS) return stripMarkdownLinks(paragraph);
