@@ -1503,6 +1503,48 @@ await atest('AND ANOTHER ACCOUNT CANNOT PREVIEW A RUN', async () => {
   assert.deepStrictEqual(out.body.rows, []);
 });
 
+test('⚠ A BATCH-LEVEL FAULT IS NOT PRINTED AS "Lead 0"', () => {
+  /* THE SCREENSHOT THIS COMES FROM. Edwin ticked fifteen law firms on
+   * 13 December and the preview said:
+   *
+   *     1 lead cannot be built
+   *     Lead 0: A batch can hold up to 13 websites. That file has 15.
+   *
+   * There is no lead 0. expand() reports a fault against the line it came
+   * from and uses 0 for the ones about the BATCH rather than about any
+   * row — too many of them, none of them — and this list printed every
+   * error the same way.
+   *
+   *     THE LIST IS ONE-BASED, SO ZERO CAN ONLY MEAN "ALL OF THESE".
+   *     A NUMBER THAT CANNOT BE RIGHT IS WORSE THAN NO NUMBER: IT SENDS
+   *     SOMEBODY LOOKING THROUGH THEIR LIST FOR A ROW THAT IS NOT THERE.
+   *
+   * ⚠ A SOURCE-READING TEST, AND IT SAYS SO. The list is built by a
+   * browser script inside this route, so the real proof is a rendered
+   * page in a browser. What can be checked here is that the number is
+   * guarded at all — which is the whole of the fix, and which a mutation
+   * test showed nothing else was holding. */
+  const src = fs.readFileSync(path.join(__dirname, 'routes', 'leadScoutRoute.js'), 'utf8');
+
+  /* ⚠ THE ANCHOR IS A SUBSTRING OF A LONGER LITERAL, and the first
+   * version of this test searched for `' cannot be built'` WITH the
+   * closing quote — which is not in the source, because the sentence
+   * continues into the markup. indexOf returned -1, slice(-1) handed back
+   * the last character of the file, and the test failed with a message
+   * about the fix rather than about the typo. */
+  const at = src.indexOf(' cannot be built');
+
+  assert.ok(at > -1, 'the refusal list is no longer built here');
+
+  const list = src.slice(at, at + 1200);
+
+  assert.ok(!/html \+= '<li>Lead ' \+ e\.line/.test(list),
+    'every error is printed as "Lead <n>" again, so a batch fault says Lead 0');
+
+  assert.match(list, /e\.line \? 'Lead ' \+ e\.line \+ ': ' : ''/,
+    'the line number is printed without asking whether there is one');
+});
+
 test('AND EMAILING IS STILL NOT WIRED, WHICH IS DELIBERATE', () => {
   /* ⚠ THIS TEST USED TO SAY "the demo build is not wired yet", and its own
    * comment said it would fail the day that landed, and that somebody

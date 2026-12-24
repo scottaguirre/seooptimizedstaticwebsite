@@ -53,18 +53,34 @@
 // page and nothing else, so this covers a sample completely.
 //
 //
-// ⚠ AND THE ALT TEXT IS NOT OPTIONAL
+// ⚠ THE REPLACED HERO SHIPS WITH alt="", AND THAT IS THE POINT
 //
-// The stock alt line describes the stock photograph. Replace the picture and
-// leave the line, and the page carries a confident sentence about an image
-// that is not there — spoken to anyone using a screen reader, and read by
-// Google as a description of what it is looking at.
+// THE ONE THING IT MUST NOT DO IS KEEP THE OLD LINE. The alt text on the
+// page comes from utils/altText/<folder>.js and was written about the STOCK
+// photograph — "a lawyer sitting at his desk beside a sunlit window". Leave
+// it in place over a new picture and the page states, confidently, what is
+// in an image that is not there: spoken to anyone using a screen reader,
+// and read by Google as a description of what it is looking at.
 //
 //     A WRONG ALT IS NOT A MISSING ALT. Missing is silence; wrong is a
 //     false statement, made to the two audiences least able to check it.
 //
-// Edwin chose "required" when asked. So this refuses a file with no
-// description, in the same breath as it refuses one sharp cannot read.
+// THIS ASKED FOR A DESCRIPTION UNTIL 12 DECEMBER, and Edwin removed it:
+// *"we are working only on a one-page example to send as a proposal. They
+// don't need alt text and i feel that would be an extra step"*. He is right
+// about this product. Every page a demo builds carries noindex and no
+// sitemap is written, so the search argument is worth nothing here, and the
+// hero sits directly beneath an <h1> carrying the business name — a
+// decorative image above the text that names it, which is the textbook case
+// for an empty alt rather than a repeated one.
+//
+// SO THE FIELD WENT AND THE EMPTY STRING STAYED. What was removed is the
+// typing, not the correctness: buildAboutUsPage writes alt="" for an
+// uploaded hero instead of falling back to the stock sentence.
+//
+//     IF THESE EVER BECOME REAL CLIENT SITES THAT INDEX, the box comes
+//     back — the plumbing for it is all still here, and it is one input
+//     and one argument.
 //
 //
 // ⚠ FOUR CROPS, NOT ONE RESIZE
@@ -159,19 +175,13 @@ async function replaceHero({ site, file, alt = '' } = {}) {
     return { ok: false, error: 'No file was uploaded.' };
   }
 
+  /* ⚠ OPTIONAL, AND EMPTY IS A REAL ANSWER — see the header.
+   *
+   * Nothing in the app passes this today: the form's box was removed on
+   * 12 December. The argument stays because the only thing that would be
+   * WRONG is keeping the stock sentence, and a caller that has a real
+   * description should be able to give one without this file changing. */
   const described = String(alt || '').replace(/\s+/g, ' ').trim();
-
-  if (!described) {
-    /* ⚠ REFUSED BEFORE ANY WORK, and refused at all — see the header.
-     * The old alt line describes the old photograph, so accepting a file
-     * without a new one publishes a false description rather than none. */
-    return {
-      ok: false,
-      error: 'Say what the picture shows, in a few words. It is read aloud '
-        + 'to people using screen readers and by Google, and the words '
-        + 'already on the page describe the photograph you are replacing.',
-    };
-  }
 
   if (Number(file.size || 0) > MAX_BYTES) {
     return {

@@ -116,7 +116,7 @@ const { LOGO_SIZES } = require('../utils/logoSizes');
  * stops the bytes arriving; MAX_BYTES is the check that holds if anything
  * else ever calls replaceHero directly. test-replace-hero.js pins them to
  * each other so they cannot drift. */
-const { replaceHero, applyHero, MAX_BYTES: HERO_MAX_BYTES, MAX_ALT } =
+const { replaceHero, applyHero, MAX_BYTES: HERO_MAX_BYTES } =
   require('../utils/cloudflareSites/replaceHero');
 
 const heroUpload = multer({
@@ -1812,22 +1812,25 @@ router.get('/cloudflare-sites/:id/edit', requireAuth, async (req, res) => {
           <input class="form-control" type="file" id="siteHero" name="hero"
                  accept="image/png,image/jpeg,image/webp" required>
 
-          <!-- ⚠ REQUIRED, AND THE HTML "required" IS THE COURTESY
-               RATHER THAN THE RULE — replaceHero refuses an empty one on
-               the server, because this attribute is a line of HTML anybody
-               can delete in a dev console.
+          <!-- ⚠ NO DESCRIPTION BOX, AND THE PICTURE STILL DOES NOT KEEP
+               THE OLD ONE.
 
-               THE REASON IT IS REQUIRED AT ALL: the alt text already on the
-               page describes the STOCK photograph, written against the
-               picture it is replacing. Left alone it becomes a confident
-               sentence about an image that is no longer there — read aloud
-               to anyone using a screen reader, and read by Google as a
-               description of what it is looking at. Missing alt text is
-               silence; wrong alt text is a false statement. -->
-          <label class="form-label mt-3" for="heroAlt">What the picture shows</label>
-          <input class="form-control" type="text" id="heroAlt" name="alt"
-                 maxlength="${MAX_ALT}" required
-                 placeholder="a lawyer sitting at his desk beside a sunlit window">
+               There was a required "what the picture shows" field here.
+               Edwin, 12 December: *"remove the alt text option... we are
+               working only on a one-page example to send as a proposal.
+               They don't need alt text and i feel that would be an extra
+               step"*. Right for this product: every demo page carries
+               noindex and writes no sitemap, so there is no search value to
+               lose, and the hero sits directly under an <h1> that names the
+               business — a decorative image above the words that describe
+               it.
+
+               WHAT WOULD HAVE BEEN WRONG is keeping the sentence that is
+               already there. It comes from utils/altText/<folder>.js and was
+               written about the STOCK photograph, so over a new picture it
+               is a confident false statement to screen readers and to
+               Google. buildAboutUsPage writes alt="" for an uploaded hero
+               instead — silence, not a lie. -->
 
           <div class="form-text text-white-50">
             PNG, JPEG or WEBP, at least 1400&times;700 and under
@@ -2151,11 +2154,12 @@ router.post('/cloudflare-sites/:id/hero', requireAuth, async (req, res) => {
           : 'That file could not be uploaded.');
       }
 
-      const out = await replaceHero({
-        site,
-        file: req.file,
-        alt: req.body && req.body.alt,
-      });
+      /* ⚠ NO alt PASSED, SO THE HERO SHIPS WITH alt="". The form's box
+       * was removed on 12 December; replaceHero still TAKES one, because
+       * the only thing that would be wrong is keeping the stock sentence,
+       * and a future caller with a real description should not need that
+       * file to change. Nothing posts it today. */
+      const out = await replaceHero({ site, file: req.file });
 
       if (!out.ok) return refuse(out.error);
 

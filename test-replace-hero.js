@@ -291,36 +291,105 @@ await test('AND A REFUSAL LEAVES THE STORE EXACTLY AS IT WAS', async () => {
   const dir = storeFor(site);
   const before = fs.readdirSync(dir).sort();
 
+  /* ⚠ TWO REAL REFUSALS. This used to pass an empty alt as one of them,
+   * which stopped being a refusal when the description box was removed on
+   * 12 December — so the test was asserting that a SUCCESSFUL upload
+   * changed nothing, and it rightly went red. */
   await H.replaceHero({ site, file: await photo(800, 400), alt: 'too small' });
-  await H.replaceHero({ site, file: await photo(), alt: '' });
+
+  const junk = path.join(tmp('hero-junk2-'), 'not-an-image.png');
+  fs.writeFileSync(junk, 'this is not a picture');
+
+  await H.replaceHero({ site, file: { path: junk, size: 21 }, alt: 'unreadable' });
 
   assert.deepStrictEqual(fs.readdirSync(dir).sort(), before,
     'a refused upload changed the store');
 });
 
-section('⚠ THE ALT TEXT, WHICH IS WHY THIS IS NOT JUST A FILE INPUT');
+section('⚠ THE ALT TEXT, WHICH IS EMPTY AND MUST NOT BE THE OLD ONE');
 
-await test('⚠ A FILE WITH NO DESCRIPTION IS REFUSED', async () => {
-  /* The line on the page describes the photograph being replaced. Accept a
-   * file without a new one and the site states, confidently, what is in an
-   * image that is no longer there — to a screen reader and to Google.
+await test('⚠ A FILE WITH NO DESCRIPTION IS ACCEPTED, AND SHIPS alt=""', async () => {
+  /* ⚠ THIS TEST ASSERTED THE OPPOSITE UNTIL 12 DECEMBER.
+   *
+   * A description was compulsory, because the words already on the page
+   * were written about the photograph being replaced. Edwin removed the
+   * box: *"we are working only on a one-page example to send as a
+   * proposal. They don't need alt text and i feel that would be an extra
+   * step"*. Right for this product — every demo page carries noindex and
+   * writes no sitemap, so there is no search value to lose, and the hero
+   * sits under an <h1> naming the business.
+   *
+   * SO THE REQUIREMENT WENT AND THE CORRECTNESS DID NOT. Empty is the
+   * answer; the stock sentence is not.
    *
    *     MISSING ALT TEXT IS SILENCE. WRONG ALT TEXT IS A FALSE
-   *     STATEMENT, MADE TO THE TWO AUDIENCES LEAST ABLE TO CHECK IT.
-   *
-   * Edwin was asked and chose required. */
+   *     STATEMENT, MADE TO THE TWO AUDIENCES LEAST ABLE TO CHECK IT. */
   const site = siteWith();
   storeFor(site);
 
   for (const alt of ['', '   ', null, undefined]) {
     const out = await H.replaceHero({ site, file: await photo(), alt });
 
-    assert.ok(!out.ok, `alt ${JSON.stringify(alt)} was accepted`);
-    assert.match(out.error, /screen reader|what the picture shows|few words/i);
+    assert.ok(out.ok, `alt ${JSON.stringify(alt)} was refused: ${out.error}`);
+    assert.strictEqual(out.alt, '', `alt ${JSON.stringify(alt)} became ${JSON.stringify(out.alt)}`);
   }
 });
 
-await test('AND THE DESCRIPTION REACHES EVERY VARIANT', async () => {
+await test('⚠ AND THE BUILD DOES NOT FALL BACK TO THE STOCK SENTENCE', () => {
+  /* ⚠ THE BUG REMOVING THE FORM FIELD WOULD HAVE CAUSED, caught while
+   * removing it.
+   *
+   * buildAboutUsPage read:
+   *
+   *     const heroAlt = (uploadedHero && uploadedHero.alt)
+   *         ? uploadedHero.alt
+   *         : alt(altTexts['hero-mobile']);
+   *
+   * Correct only while a description was compulsory. With the box gone
+   * every upload arrives with an empty one, so that `&&` sends EVERY
+   * replaced hero back to the line in utils/altText/<folder>.js — written
+   * about a photograph that is no longer on the page.
+   *
+   *     DELETING A FORM FIELD WOULD HAVE REINTRODUCED A FALSE
+   *     DESCRIPTION, SILENTLY, ON EVERY SITE.
+   *
+   * A SOURCE-READING TEST, and it says so: the real proof is a full build,
+   * which this suite cannot run. What it can do is insist the condition
+   * asks WHETHER the hero was replaced, not whether somebody also typed. */
+  const raw = fs.readFileSync(path.join(__dirname, 'utils', 'buildAboutUsPage.js'), 'utf8');
+
+  /* ⚠ COMMENTS STRIPPED BEFORE THE NEGATIVE CHECK, AND THIS TEST FAILED
+   * UNTIL THEY WERE.
+   *
+   * The note beside that line QUOTES the expression it replaced, because a
+   * comment explaining a bug is worth more when it shows the bug. A
+   * source-reading test that greps the whole file then finds the quotation
+   * and reports the defect it was written to catch — passing when the code
+   * is broken is the usual failure of these tests; failing when it is
+   * correct is the other one, and both come from treating prose as code.
+   *
+   * A full parse would be the thorough answer. Stripping block comments is
+   * the cheap one and it is enough here: the quotation lives in a block
+   * comment, and so does every other piece of prose in that file. */
+  const src = raw.replace(/\/\*[^]*?\*\//g, '');
+
+  assert.ok(!/\(uploadedHero && uploadedHero\.alt\)/.test(src),
+    'an uploaded hero with no description falls back to the stock alt text');
+
+  assert.match(src, /const heroAlt\s+= uploadedHero\s*\n?\s*\? String\(uploadedHero\.alt \|\| ''\)/,
+    'the empty description is no longer carried through as an empty one');
+
+  /* AND THE STOCK PATH IS UNTOUCHED. A hero nobody replaced still gets the
+   * line that was written about it. */
+  assert.match(src, /: alt\(altTexts\['hero-mobile'\]\)/,
+    'a stock hero lost its alt text as well');
+});
+
+await test('AND A DESCRIPTION, WHEN ONE IS GIVEN, REACHES EVERY VARIANT', async () => {
+  /* Nothing in the app passes one today. The argument stays because the
+   * only thing that would be WRONG is keeping the stock sentence, and if
+   * these ever become indexed client sites the box comes back to one input
+   * and one argument rather than a rewrite. */
   const site = siteWith();
   storeFor(site);
 

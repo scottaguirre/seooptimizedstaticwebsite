@@ -88,7 +88,6 @@ const {
     buildAltText,
     normalizeText,
     smartTitleCase,
-    generateReview,
     formatCityState,
     generateMetadata,
     buildAboutUsPage,
@@ -203,9 +202,11 @@ async function runGeneration(ctx) {
    * rendering a shell — and reuseFrom() returns null for a model version it
    * does not understand, for the same reason.
    *
-   * WHAT IT DOES NOT COVER: generateReview, which produces the JSON-LD review
-   * and is not recorded in the model. It still runs, once per service page.
-   * So a re-render is CHEAPER, NOT FREE, and no screen should say otherwise.
+   * ⚠ A RE-RENDER IS NOW ACTUALLY FREE, which it was not until 15 December.
+   * The one thing this did not cover was generateReview — a model call per
+   * service page, unrecorded in the model, so a re-render still cost real
+   * money even when it cost the customer no credits. That call is gone (see
+   * the note at the schema below), so the caveat goes with it.
    */
   const reuse = ctx.reuse ? reuseFrom(ctx.reuse) : null;
 
@@ -376,11 +377,12 @@ async function runGeneration(ctx) {
    *     A CHECK THAT REFUSES MORE THAN THE CHARGE TAKES IS A CHECK FOR A
    *     DIFFERENT FEATURE. One condition, written once, read twice.
    *
-   * NOT FREE IN REAL TERMS, and the distinction is worth keeping straight:
-   * generateReview still makes one model call per service page, so a
-   * re-render costs the business money even though it costs the customer no
-   * credits. If that is ever to be charged for, it is a price to add here —
-   * not a refusal to leave in place and hope nobody notices. */
+   * AND NOW FREE IN REAL TERMS TOO. This said a re-render still cost the
+   * business one model call per service page, through generateReview. That
+   * call was removed on 15 December, so the gap between "costs the customer
+   * nothing" and "costs us nothing" has closed. Worth keeping in mind if
+   * anything is ever added back into this loop: the honest answer then is a
+   * price here, not a caveat in a comment. */
   if (!reuse && !credit.ok) {
     throw new Error(
       `Not enough credits: this build needs ${credit.totalCost}, you have ${credit.available}.`
@@ -913,10 +915,38 @@ async function runGeneration(ctx) {
 
 
 
-      // Building Schema
+      /* ⚠ NO `review` IN THE SCHEMA — 15 December, and it was two faults.
+       *
+       * generateReview() ran here once per service page and its result went
+       * straight into the page's JSON-LD as `review`. Two things wrong with
+       * that, and the first is the one that got it removed:
+       *
+       *   IT CRASHED BUILDS. The prompt asked for `Name: "text"` and parsed
+       *   the reply with `raw.split(/:(.+)/)`. A reply without a colon gives
+       *   one part, so `reviewText` was undefined and generateReview.js:34
+       *   threw `Cannot read properties of undefined (reading 'replace')` —
+       *   unguarded, inside this loop, so ONE malformed reply out of twelve
+       *   killed the whole build. Edwin lost a twelve-page site at page two
+       *   on 15 December, 95 seconds in, after the credits were taken. It is
+       *   luck of the draw, so a retry usually worked, which is exactly why
+       *   it kept coming back.
+       *
+       *   AND IT WAS INVENTED. The model was asked for "a realistic reviewer
+       *   name" and a five-star rating, and the result was published as
+       *   structured data describing a real business — a review nobody
+       *   wrote, on a client's page, in the markup Google reads. There was
+       *   no checkbox for it and nothing on screen ever showed it, which is
+       *   why it ran on every site built for months without being noticed.
+       *
+       * `review` IS SIMPLY ABSENT NOW. buildSchema ends in JSON.stringify,
+       * which drops an undefined value rather than writing `"review": null`,
+       * so passing one argument fewer is the whole change.
+       *
+       * THE VISIBLE REVIEWS ARE A DIFFERENT THING and are untouched: four
+       * example reviews on the home page, behind their own checkbox and
+       * labelled as samples. See the note at `showReviews` below. */
       const coordinates = await getCoordinatesFromAddress(globalValues.address);
-      const reviews     = await generateReview(globalValues.businessName);
-      const jsonLdString = buildSchema(globalValues, uploadedImages, index, coordinates, reviews);
+      const jsonLdString = buildSchema(globalValues, uploadedImages, index, coordinates);
       globalValues['jsonLdString'] = jsonLdString;
 
 
@@ -1751,8 +1781,9 @@ async function runGeneration(ctx) {
      * Testing the raw input here would hand out free sites on a corrupt
      * file, which is the expensive direction to be wrong in.
      *
-     * NOT FREE, THOUGH. generateReview still runs once per service page; it
-     * is simply not something utils/pricing.js itemises. */
+     * AND NOTHING IS SPENT BEHIND THE SCENES EITHER, since 15 December.
+     * generateReview used to run once per service page without appearing in
+     * utils/pricing.js; it has been removed. */
     let remaining = null;
 
     /* THE NUMBER REPORTED IS THE NUMBER TAKEN, computed once here and used

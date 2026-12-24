@@ -101,6 +101,9 @@ function run(csv, over = {}) {
 
 const line = (out, n) => out.errors.find(e => e.line === n);
 
+/** n copies of one value, for the domain and layout pools. */
+const supplyOf = (n, value) => Array.from({ length: n }, () => value);
+
 /* ===================================================================== */
 
 section('THE TRADE COLUMN, WHICH IS THE WHOLE REASON FOR THE PREVIEW');
@@ -687,15 +690,124 @@ test('AND THAT NUMBER IS THE ROUTE\'S OWN', () => {
   /* NOT IMPORTED FROM IT — that module pulls in Express, the Job model and
    * a Mongo connection, and this suite runs in a tenth of a second. So the
    * two are asserted to agree instead, which is the cheap half of the same
-   * guarantee. */
+   * guarantee.
+   *
+   * ⚠ BOTH NUMBERS NOW, because there are two caps — 13 December. A design
+   * sample is one page and 100 credits, so it gets 25; a Local Website
+   * Options build is eleven pages and 800, so it keeps 13. EITHER of them
+   * drifting is the same defect it always was: a screen that accepts a
+   * batch the route then refuses, which is somebody told their batch is
+   * fine on one page and impossible on the next. */
   const route = fs.readFileSync(
     path.join(__dirname, 'routes', 'generateBatchRoute.js'), 'utf8');
 
-  const found = /const MAX_SITES = (\d+);/.exec(route);
+  const sites = /const MAX_SITES = (\d+);/.exec(route);
+  const samples = /const MAX_SAMPLES = (\d+);/.exec(route);
 
-  assert.ok(found, 'generateBatchRoute no longer declares MAX_SITES');
-  assert.strictEqual(Number(found[1]), B.MAX_ROWS,
+  assert.ok(sites, 'generateBatchRoute no longer declares MAX_SITES');
+  assert.strictEqual(Number(sites[1]), B.MAX_ROWS,
     'the CSV screen and the route disagree about how many sites a batch holds');
+
+  assert.ok(samples, 'generateBatchRoute no longer declares MAX_SAMPLES');
+  assert.strictEqual(Number(samples[1]), B.MAX_SAMPLE_ROWS,
+    'the demo screen and the route disagree about how many samples a batch holds');
+
+  /* AND THE SAMPLE CAP IS THE LARGER ONE. If it ever stops being, the
+   * reasoning in both files is wrong rather than the numbers. */
+  assert.ok(B.MAX_SAMPLE_ROWS > B.MAX_ROWS,
+    'samples are capped no higher than full sites, which is not why this exists');
+});
+
+test('⚠ A DEMO BATCH GETS THE SAMPLE CAP, NOT THE CSV ONE', () => {
+  /* THE BUG THIS FIXES. Edwin ticked fifteen law firms on the Lead Scout
+   * demo screen and was refused:
+   *
+   *     Lead 0: A batch can hold up to 13 websites. That file has 15.
+   *
+   * Thirteen was sized against hour-long Local Website Options runs, and
+   * the demo door inherited it because expand() had one ceiling for every
+   * caller. */
+  const fifteen = Array.from({ length: 15 },
+    (_, i) => row({ trade: 'lawyer', businessName: `Firm ${i}` }));
+
+  const asSample = B.expand({
+    csv: file(...fifteen),
+    domains: supplyOf(15, 'd.com'),
+    designs: supplyOf(15, 'style'),
+    images: 'sample',
+    root: sampleRoot(),
+    hasHeader: false,
+  });
+
+  assert.deepStrictEqual(asSample.errors, [], 'fifteen samples were refused');
+  assert.strictEqual(asSample.rows.length, 15);
+
+  /* AND THE CSV DOOR STILL STOPS AT THIRTEEN. The fix is a second ceiling,
+   * not a raised one — the guard on the heavy product is the whole reason
+   * any of this exists. */
+  const asCsv = B.expand({
+    csv: file(...Array.from({ length: 15 }, (_, i) => row({ businessName: `Firm ${i}` }))),
+    domains: supplyOf(15, 'd.com'),
+    designs: supplyOf(15, 'style'),
+    root: imagesRoot(),
+    hasHeader: false,
+  });
+
+  assert.ok(asCsv.errors.length, 'the CSV door accepted fifteen full sites');
+  assert.match(asCsv.errors[0].reason, new RegExp(`up to ${B.MAX_ROWS}`));
+});
+
+test('⚠ AND A BATCH-LEVEL FAULT SAYS WHAT THE SCREEN IS LOOKING AT', () => {
+  /* "That file has 15" on a screen with no file. Edwin ticked leads; the
+   * sentence sent him looking for a spreadsheet he never had.
+   *
+   *     A MESSAGE THAT NAMES THE WRONG THING IS WORSE THAN A VAGUE ONE.
+   *     IT IS CONFIDENT, AND IT IS ABOUT SOMETHING THAT DOES NOT EXIST. */
+  const tooMany = n => Array.from({ length: n },
+    (_, i) => row({ trade: 'lawyer', businessName: `Firm ${i}` }));
+
+  const sampleOut = B.expand({
+    csv: file(...tooMany(B.MAX_SAMPLE_ROWS + 1)),
+    domains: supplyOf(40, 'd.com'),
+    designs: supplyOf(40, 'style'),
+    images: 'sample',
+    root: sampleRoot(),
+    hasHeader: false,
+  });
+
+  assert.match(sampleOut.errors[0].reason, /You ticked \d+ leads\./);
+  assert.ok(!/file/i.test(sampleOut.errors[0].reason),
+    'the demo door still talks about a file');
+
+  const csvOut = B.expand({
+    csv: file(...Array.from({ length: B.MAX_ROWS + 1 }, (_, i) => row({ businessName: `F${i}` }))),
+    domains: supplyOf(40, 'd.com'),
+    designs: supplyOf(40, 'style'),
+    root: imagesRoot(),
+    hasHeader: false,
+  });
+
+  assert.match(csvOut.errors[0].reason, /That file has \d+\./,
+    'the CSV door stopped talking about a file');
+
+  /* BOTH CARRY LINE 0, which is what tells a caller this is about the
+   * batch and not about a row. The Lead Scout screen printed it as
+   * "Lead 0" until 13 December, and there is no lead 0. */
+  assert.strictEqual(sampleOut.errors[0].line, 0);
+  assert.strictEqual(csvOut.errors[0].line, 0);
+});
+
+test('AND AN EMPTY DEMO BATCH DOES NOT MENTION A FILE EITHER', () => {
+  const out = B.expand({
+    csv: '',
+    domains: supplyOf(5, 'd.com'),
+    designs: supplyOf(5, 'style'),
+    images: 'sample',
+    root: sampleRoot(),
+    hasHeader: false,
+  });
+
+  assert.match(out.errors[0].reason, /No leads were ticked\./);
 });
 
 /* ===================================================================== */

@@ -80,6 +80,59 @@ const router = express.Router();
 const MAX_SITES = 13;
 
 /**
+ * And the most SAMPLES one submission may carry.
+ *
+ * ⚠ THIRTEEN WAS SIZED FOR A DIFFERENT PRODUCT, AND THE DEMO SCREEN
+ * INHERITED IT.
+ *
+ * Every word of the note above is about Local Website Options: 800 credits
+ * a site, 10,400 a run, *"roughly an hour of building — measured from the
+ * seven, which took 27 minutes"*. A design sample is none of that. It is
+ * 100 credits and ONE page, and isSample skips the service-page loop, the
+ * FAQ, the People Also Ask lookup, pricing, the case study, the location
+ * pages, contact and all three legal pages. Thirteen samples is not
+ * thirteen sites in time or in spend; it is not close.
+ *
+ * Edwin ticked fifteen law firms on 13 December and the screen said
+ *
+ *     1 lead cannot be built
+ *     Lead 0: A batch can hold up to 13 websites. That file has 15.
+ *
+ * — a cap sized against an hour-long job refusing a job of a few minutes,
+ * in the words of a CSV door he was not using. The note above anticipated
+ * exactly this:
+ *
+ *     THE MOMENT IT STARTS REFUSING SOMETHING THE PRODUCT OFFERS IT IS
+ *     DOING THE OPPOSITE OF ITS JOB.
+ *
+ * ⚠ THE CAP IS STILL A CAP. It is not a product limit, it is the guard
+ * against a hand-crafted POST queueing a thousand builds against one
+ * credit check — so samples get a BIGGER number, not no number.
+ *
+ * AND LYING ABOUT THE MODE BUYS NOTHING. The cap is taken from the mode
+ * vetOne() read off each submission, which is the same mode checkCredits
+ * prices and the same mode the builder builds. A POST claiming `sample` to
+ * get twenty-five slots is charged for samples and gets samples.
+ */
+const MAX_SAMPLES = 25;
+
+/**
+ * How many sites a batch of this mode may hold.
+ *
+ * ONE FUNCTION RATHER THAN TWO CONSTANTS READ IN THREE PLACES. The door in
+ * utils/localOptions/csvBatch.js has to answer the same question before
+ * the user gets here, and test-csv-batch.js pins the two together — a
+ * screen that accepts a batch the route then refuses is a file somebody
+ * was told was fine twice and built never.
+ */
+function capFor(siteMode) {
+  return MODES.SAMPLE === siteMode ? MAX_SAMPLES : MAX_SITES;
+}
+
+/** The largest cap any mode gets, for a check made before the mode is known. */
+const MAX_ANY = Math.max(MAX_SITES, MAX_SAMPLES);
+
+/**
  * One `global` object, whichever shape the submission arrived in.
  *
  * A multipart post reaches Express as `body.global.city`. A batch entry is
@@ -398,9 +451,18 @@ router.post('/generate-batch', requireAuth, express.json({ limit: '2mb' }), asyn
       return jsonValidationError(res, 400, 'Add at least one website to the batch.');
     }
 
-    if (sites.length > MAX_SITES) {
+    /* ⚠ THE LOOSE CHECK FIRST, THE REAL ONE AFTER THE VET.
+     *
+     * The cap depends on the mode and the mode is a property of each
+     * submission, which vetOne() is what reads honestly — so the only
+     * number available here is the largest any mode gets. That is enough
+     * for what this check is FOR: bounding the work before the loop asks
+     * Cloudflare once per site. The authoritative cap is enforced below,
+     * once `batchMode` exists, and it is the one whose number the owner
+     * sees. */
+    if (sites.length > MAX_ANY) {
       return jsonValidationError(res, 400,
-        `A batch can hold up to ${MAX_SITES} websites. This one has ${sites.length}.`);
+        `A batch can hold up to ${MAX_ANY} websites. This one has ${sites.length}.`);
     }
 
     /* ONE BUILD FOLDER PER USER, SO ONE JOB THAT TOUCHES IT AT A TIME.
@@ -523,6 +585,18 @@ router.post('/generate-batch', requireAuth, express.json({ limit: '2mb' }), asyn
      * and `quote()` prices both of these modes FLAT — the same reason the
      * note above gives for multiplying rather than summing. */
     const batchMode = modes.values().next().value || MODES.LOCAL_OPTIONS;
+
+    /* ⚠ THE CAP THIS BATCH ACTUALLY GETS, now that the mode is known and
+     * was read off the submissions rather than asserted by the caller.
+     * Checked before the credit quote, because being told the batch is too
+     * big is more useful than being told what it would have cost. */
+    const cap = capFor(batchMode);
+
+    if (sites.length > cap) {
+      return jsonValidationError(res, 400,
+        `A batch can hold up to ${cap} websites. This one has ${sites.length}.`);
+    }
+
     const one = checkCredits(req.user, {}, { siteMode: batchMode });
     const needed = (one.totalCost || 0) * sites.length;
     const available = one.available || 0;
@@ -592,4 +666,13 @@ module.exports = router;
  * route around it needs express, an authenticated user and a Mongo. */
 module.exports.vetOne = vetOne;
 module.exports.MAX_SITES = MAX_SITES;
+
+/* ⚠ EXPORTED SO THE DOOR CAN ASK RATHER THAN REMEMBER. csvBatch.js has to
+ * answer "how many may this batch hold" before the user ever reaches this
+ * route, and a second copy of the number is a screen that accepts a batch
+ * the route then refuses. It does not IMPORT this — that module is a pure
+ * function and this one pulls in Express, Mongo and the Job model — so
+ * test-csv-batch.js asserts the two agree. */
+module.exports.MAX_SAMPLES = MAX_SAMPLES;
+module.exports.capFor = capFor;
 module.exports.globalOf = globalOf;

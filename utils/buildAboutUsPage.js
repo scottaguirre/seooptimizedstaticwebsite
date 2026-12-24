@@ -330,8 +330,32 @@ const  buildAboutUsPage =  async function (
              * two audiences least able to check it, which is why the upload
              * form refuses to accept a file without one. */
             const heroImg  = (field) => (uploadedHero ? uploadedHero[field] : img(field));
-            const heroAlt  = (uploadedHero && uploadedHero.alt)
-                ? uploadedHero.alt
+
+            /* ⚠ AN UPLOADED HERO NEVER FALLS BACK TO THE STOCK SENTENCE,
+             * AND THIS LINE USED TO.
+             *
+             * It read `(uploadedHero && uploadedHero.alt) ? ... : alt(...)`,
+             * which was correct only while a description was compulsory. The
+             * box was removed on 12 December — Edwin: *"They don't need alt
+             * text and i feel that would be an extra step"* — so every
+             * upload now arrives with an empty one, and that `&&` would have
+             * sent every single replaced hero straight back to
+             *
+             *     "a lawyer sitting at his desk beside a sunlit window"
+             *
+             * written in utils/altText/lawyer.js about a photograph that is
+             * no longer on the page. Removing a form field would have
+             * reintroduced a false description, silently, on every site.
+             *
+             *     EMPTY IS AN ANSWER. `uploadedHero ? ... : ...` asks
+             *     WHETHER somebody replaced the picture, not whether they
+             *     also typed something — so no description means alt="",
+             *     which is silence rather than a wrong statement.
+             *
+             * The stock path is unchanged: a hero nobody replaced still gets
+             * the line written about it. */
+            const heroAlt  = uploadedHero
+                ? String(uploadedHero.alt || '')
                 : alt(altTexts['hero-mobile']);
             const section2Alt1 = alt(altTexts['section2-1']);
             const section2Alt2 = alt(altTexts['section2-2']);

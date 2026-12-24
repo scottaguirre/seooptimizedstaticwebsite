@@ -72,6 +72,22 @@ const IMAGES_ROOT = path.join(
 const MAX_ROWS = 13;
 
 /**
+ * And the most a batch of design samples may carry.
+ *
+ * ⚠ MIRRORS generateBatchRoute.MAX_SAMPLES, for the reason the note above
+ * gives about MAX_ROWS: a screen that accepts fifteen and a route that
+ * refuses them is a batch somebody is told is fine and can never build.
+ * test-csv-batch.js asserts the two numbers agree.
+ *
+ * BIGGER THAN THIRTEEN BECAUSE A SAMPLE IS ONE PAGE. The thirteen was
+ * sized against full Local Website Options builds — 800 credits and about
+ * an hour for a run of them. A sample is 100 credits and skips the service
+ * pages, the FAQ, pricing, the case study, the location pages, contact and
+ * the legal pages. The route's own note carries the full reasoning.
+ */
+const MAX_SAMPLE_ROWS = 25;
+
+/**
  * The seven columns, in order.
  *
  * Edwin gave five on 19 November — "category/trade, business name, address,
@@ -650,8 +666,16 @@ function expand({ csv, domains = [], designs = [], root = null, limit,
    * ever allowed to be stricter than the route behind it. A missing,
    * nonsense or oversized `limit` falls back to MAX_ROWS rather than
    * refusing — this is a cap, not a required argument. */
+  /* ⚠ THE CEILING DEPENDS ON WHAT IS BEING BUILT — 13 December.
+   *
+   * It was MAX_ROWS for every caller, so the demo screen inherited a cap
+   * sized for hour-long Local Website Options runs and refused fifteen
+   * one-page samples. A caller may still ask for FEWER and never for more;
+   * what changed is which "more" applies to it. */
+  const ceiling = 'sample' === images ? MAX_SAMPLE_ROWS : MAX_ROWS;
+
   const asked = Number(limit);
-  const cap = Number.isFinite(asked) && asked > 0 ? Math.min(asked, MAX_ROWS) : MAX_ROWS;
+  const cap = Number.isFinite(asked) && asked > 0 ? Math.min(asked, ceiling) : ceiling;
 
   /* WHICH PHOTOGRAPHS, AND THEN EVERY QUESTION ASKED OF THAT ONE ANSWER.
    * See THE SECOND PHOTOGRAPH LIBRARY above: the gate and the header
@@ -673,15 +697,36 @@ function expand({ csv, domains = [], designs = [], root = null, limit,
   const errors = [];
   const taken = new Map();
 
+  /* ⚠ THE WORDS DEPEND ON THE DOOR, BECAUSE ONE OF THEM HAS NO FILE.
+   *
+   * These two sentences said "That file" to everybody. On the CSV screen
+   * that is exactly right — somebody pasted or uploaded one. On the Lead
+   * Scout demo screen there is no file at all: Edwin ticked fifteen leads
+   * and was told *"That file has 15"*, which sends somebody looking for a
+   * spreadsheet they never had.
+   *
+   *     A MESSAGE THAT NAMES THE WRONG THING IS WORSE THAN A VAGUE ONE.
+   *     IT IS CONFIDENT, AND IT IS ABOUT SOMETHING THAT DOES NOT EXIST.
+   *
+   * `images` already says which product is asking — it is the same switch
+   * that picks the photograph library — so it picks the nouns too rather
+   * than a second flag meaning nearly the same thing. */
+  const sample = 'sample' === images;
+
   if (!body.length) {
-    errors.push({ line: 0, reason: 'That file has no rows in it.' });
+    errors.push({
+      line: 0,
+      reason: sample ? 'No leads were ticked.' : 'That file has no rows in it.',
+    });
     return { rows, errors, header };
   }
 
   if (body.length > cap) {
     errors.push({
       line: 0,
-      reason: `A batch can hold up to ${cap} websites. That file has ${body.length}.`,
+      reason: `A batch can hold up to ${cap} websites. `
+        + `${sample ? 'You ticked' : 'That file has'} ${body.length}`
+        + `${sample ? ' leads.' : '.'}`,
     });
     return { rows, errors, header };
   }
@@ -835,6 +880,7 @@ function expand({ csv, domains = [], designs = [], root = null, limit,
 
 module.exports = {
   expand,
+  MAX_SAMPLE_ROWS,
   parseRows,
   prefixFrom,
   looksLikeHeader,

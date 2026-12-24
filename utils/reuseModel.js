@@ -31,21 +31,28 @@
 // side and not the other fails there rather than on a customer's page.
 //
 //
-// WHAT IT DELIBERATELY DOES NOT COVER: generateReview
+// WHAT IT USED TO LEAVE UNCOVERED: generateReview — AND THAT CALL IS GONE
 //
-// That one makes a model call per service page and returns an invented
-// reviewer with a fabricated five-star rating, which goes into the page's
-// JSON-LD. Nothing records it in content.json, so there is nothing here to
-// return — and a re-render therefore still calls it.
+// It made a model call per service page and returned an invented reviewer
+// with a fabricated five-star rating, which went into the page's JSON-LD.
+// Nothing recorded it in content.json, so there was nothing here to return
+// and a re-render called it again every time. This file carried the caveat:
 //
-//     SO A RE-RENDER IS NOT FREE. It is one model call per service page,
-//     not eleven kinds across the site. Anything that tells a customer
-//     "nothing is charged" is wrong by that much, and the screens that
-//     say so should say this instead.
+//     SO A RE-RENDER IS NOT FREE. It is one model call per service page.
 //
-// Edwin, 7 November, asked for it to be left as it is for now. It is named
-// here so the next person reading this file knows the gap is known rather
-// than missed.
+// Edwin asked on 7 November for it to be left alone, and it was.
+//
+// ⚠ IT WAS REMOVED ON 15 DECEMBER, after it crashed a twelve-page build at
+// page two: the reply came back without the colon its parser split on, so
+// generateReview.js:34 called .replace() on undefined, inside the page loop
+// and unguarded. The second reason is the one that settled it — the review
+// was invented, unlabelled, and published as structured data about a real
+// business, with no checkbox and nothing on screen to show it existed.
+//
+// SO THE CAVEAT IS RETIRED: a re-render is now free in real terms as well
+// as in credits. The paragraph is kept rather than deleted because "what
+// this does not cover" is the question somebody will ask again, and the
+// answer today is "nothing" — which is worth being able to read.
 //
 //
 // INTERLINKS ARE ALREADY IN THE TEXT

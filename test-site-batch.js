@@ -428,7 +428,7 @@ await test('and the tag is the address, falling back to the position', async () 
 
 section('THE ROUTE REFUSES WHAT THE BUILDER CANNOT BUILD');
 
-const { vetOne, MAX_SITES, globalOf } = require('./routes/generateBatchRoute');
+const { vetOne, MAX_SITES, MAX_SAMPLES, capFor, globalOf } = require('./routes/generateBatchRoute');
 
 const user = { _id: 'user-1' };
 
@@ -588,6 +588,65 @@ await test('THE CAP EXISTS, OR ONE POST QUEUES A THOUSAND BUILDS', async () => {
    * queues a thousand against one credit check. */
   assert.ok(Number.isInteger(MAX_SITES) && MAX_SITES > 3 && MAX_SITES <= 25,
     `MAX_SITES is ${MAX_SITES}`);
+});
+
+await test('⚠ AND A DESIGN SAMPLE GETS A BIGGER ONE, BECAUSE IT IS ONE PAGE', async () => {
+  /* THE CAP WAS SIZED FOR THE WRONG PRODUCT, and the demo screen inherited
+   * it. Thirteen came from Local Website Options: 800 credits a site,
+   * 10,400 a run, about an hour of building. A sample is 100 credits and
+   * ONE page — it skips the service-page loop, the FAQ, the People Also
+   * Ask lookup, pricing, the case study, the location pages, contact and
+   * all three legal pages.
+   *
+   * Edwin ticked fifteen law firms on 13 December and was refused by a
+   * number that had nothing to do with what he was building.
+   *
+   * ⚠ STILL A CAP, AND STILL FINITE. It is the guard against a
+   * hand-crafted POST queueing a thousand builds against one credit check,
+   * so samples get a bigger number rather than no number. */
+  const { MODES } = require('./utils/seoPresets');
+
+  assert.ok(Number.isInteger(MAX_SAMPLES) && MAX_SAMPLES > MAX_SITES && MAX_SAMPLES <= 60,
+    `MAX_SAMPLES is ${MAX_SAMPLES}`);
+
+  assert.strictEqual(capFor(MODES.SAMPLE), MAX_SAMPLES);
+  assert.strictEqual(capFor(MODES.LOCAL_OPTIONS), MAX_SITES);
+  assert.strictEqual(capFor(MODES.LEAD), MAX_SITES);
+
+  /* AN UNKNOWN MODE GETS THE SMALL CAP. A typo, a renamed mode or a
+   * hand-crafted value must not be the way to the larger allowance. */
+  assert.strictEqual(capFor('whatever'), MAX_SITES);
+  assert.strictEqual(capFor(undefined), MAX_SITES);
+});
+
+await test('⚠ AND THE REAL CAP IS CHECKED AFTER THE MODE IS KNOWN', async () => {
+  /* ⚠ THE ONE WAY THIS COULD HAVE BEEN AN ESCALATION.
+   *
+   * The length check runs before any site is vetted, so the mode is not
+   * known yet and the only number available there is the largest any mode
+   * gets. If that were the ONLY check, a POST of twenty-five full Local
+   * Website Options builds would sail through a door meant for samples —
+   * 20,000 credits and hours of building, through a cap that exists to
+   * stop exactly that.
+   *
+   * So the loose check bounds the work and the authoritative one runs
+   * after vetOne() has read the mode off each submission. This asserts the
+   * second one exists and comes before the credit quote: being told a
+   * batch is too big is more use than being told what it would cost. */
+  /* `require('fs')` INLINE, which is how every other source-reading test
+   * in this file does it — there is no `fs` or `path` at the top. */
+  const src = require('fs').readFileSync('./routes/generateBatchRoute.js', 'utf8');
+
+  const handler = src.slice(src.indexOf("router.post('/generate-batch'"));
+
+  const atCap = handler.indexOf('const cap = capFor(batchMode)');
+  const atQuote = handler.indexOf('checkCredits(req.user');
+  const atLoose = handler.indexOf('sites.length > MAX_ANY');
+
+  assert.ok(atLoose > -1, 'the pre-vet length check is gone, so the vet loop is unbounded');
+  assert.ok(atCap > -1, 'the authoritative cap is never applied, so any mode gets the biggest one');
+  assert.ok(atCap < atQuote, 'the batch is priced before it is told it is too big');
+  assert.ok(atLoose < atCap, 'the loose check no longer runs first, so the loop is unbounded');
 });
 
 await test('AND THE ROUTE RUNS THE SAME CHECKS IN THE SAME ORDER', async () => {

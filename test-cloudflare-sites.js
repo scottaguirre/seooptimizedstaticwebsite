@@ -2039,24 +2039,37 @@ await test('EVERY EDITABLE FIELD GETS A BOX, AND NOTHING ELSE DOES', async () =>
   assert.deepStrictEqual(uploads, ['hero', 'logo'],
     `the screen's uploads are ${uploads.join(', ') || 'none'}`);
 
-  /* AND THE HERO UPLOAD DEMANDS A DESCRIPTION, IN THE SAME FORM.
+  /* ⚠ AND THE HERO FORM ASKS FOR THE FILE AND NOTHING ELSE.
    *
-   * The alt text already on the page was written about the STOCK
-   * photograph. Replace the picture and keep the words and the page
-   * carries a confident sentence about an image that is not there — read
-   * aloud to anyone using a screen reader and read by Google as a
-   * description of what it is looking at. Missing alt text is silence;
-   * wrong alt text is a false statement.
+   * This asserted the opposite for one day. There was a required "what the
+   * picture shows" box, because the alt text on the page was written about
+   * the photograph being replaced and keeping it would be a confident
+   * false statement to screen readers and to Google.
    *
-   * THE SERVER REFUSES IT TOO — see test-replace-hero.js. This is the
-   * half that stops somebody reaching the server without one. */
+   * Edwin, 12 December: *"remove the alt text option... we are working
+   * only on a one-page example to send as a proposal. They don't need alt
+   * text and i feel that would be an extra step"*. Right for this product
+   * — every demo page carries noindex and writes no sitemap, so there is
+   * nothing to lose in search, and the hero sits under an <h1> naming the
+   * business.
+   *
+   * SO THE BOX WENT AND THE CORRECTNESS DID NOT, and this test is now
+   * about the second half: the picture ships with alt="" rather than
+   * inheriting the stock sentence. That is asserted where it lives, in
+   * test-replace-hero.js. Here it is only that the extra step is gone. */
   const heroForm = out.html.slice(
     out.html.indexOf(`action="/cloudflare-sites/${SITE_ID}/hero"`),
     out.html.indexOf('</form>', out.html.indexOf(`action="/cloudflare-sites/${SITE_ID}/hero"`)));
 
   assert.ok(heroForm.length, 'the hero form is not on the screen');
-  assert.match(heroForm, /name="alt"[^>]*required|required[^>]*name="alt"/,
-    'the hero can be replaced without saying what the picture shows');
+
+  const heroInputs = (heroForm.match(/<input[^>]*name="([^"]+)"/g) || [])
+    .map(tag => (/name="([^"]+)"/.exec(tag) || [])[1])
+    .filter(name => '_csrf' !== name)
+    .sort();
+
+  assert.deepStrictEqual(heroInputs, ['hero'],
+    `the hero form asks for ${heroInputs.join(', ')} — it should want the file alone`);
 
   /* ⚠ AND THE UPLOAD IS POSTED BY SCRIPT, WITH THE TOKEN IN A HEADER.
    *
@@ -2447,9 +2460,16 @@ await test('A DEPLOY THAT FAILS KEEPS ITS OWN MESSAGE', async () => {
 });
 
 await test('AND THE RUNNER IS TOLD WHAT IT COST', async () => {
-  /* Not zero in general: generateReview still costs one model call per
-   * service page. The runner copies this onto the job and the progress page
-   * shows it, so a rebuild that silently charged would be invisible. */
+  /* THE FIGURE IS WHATEVER THE BUILD REPORTS, and the fixture sets it to 4.
+   *
+   * This said "not zero in general: generateReview still costs one model
+   * call per service page" — true until 15 December, when that call was
+   * removed. A re-render now costs nothing in credits and nothing behind
+   * the scenes either.
+   *
+   * THE TEST IS UNCHANGED BECAUSE IT NEVER TESTED THAT. What it checks is
+   * that the runner COPIES the number onto the job, whatever it is, so a
+   * rebuild that silently charged would be visible on the progress page. */
   install({ accounts: [ACCOUNT], sites: [editableSite()], build_result: { creditsCharged: 4 } });
 
   const out = await rebuildForJob(editJob());

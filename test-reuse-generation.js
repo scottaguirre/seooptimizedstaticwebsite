@@ -455,19 +455,59 @@ test('A REUSED TOWN STILL DECLARES ITS QUESTIONS', () => {
 /* ===================================================================== */
 section('WHAT THE RE-RENDER STILL COSTS, SAID IN THE SOURCE');
 
-test('generateReview IS STILL CALLED, AND THE SOURCE SAYS WHY', () => {
-  /* It fabricates the JSON-LD review per service page and nothing records it
-   * in content.json, so there is nothing to reuse. That makes a re-render
-   * CHEAPER, NOT FREE.
+test('⚠ generateReview IS GONE, AND A RE-RENDER IS NOW ACTUALLY FREE', () => {
+  /* ⚠ THIS TEST ASSERTED THE OPPOSITE, AND ASKED TO BE READ AGAIN.
    *
-   * ASSERTED SO THAT THE DAY SOMEBODY MAKES IT REUSABLE, THEY FIND THIS
-   * NOTE — and so that "nothing is charged" never reaches a screen while it
-   * is still untrue. */
-  assert.ok(/await generateReview\(/.test(SRC),
-    'generateReview is gone — if it is now reusable, update reuseModel.js and this test');
+   * It said `generateReview IS STILL CALLED, AND THE SOURCE SAYS WHY`, and
+   * its own failure message was the instruction: *"generateReview is gone —
+   * if it is now reusable, update reuseModel.js and this test"*. It is gone,
+   * for a better reason than reusability, so both have been updated.
+   *
+   * REMOVED 15 DECEMBER, after two faults in one function:
+   *
+   *   IT CRASHED BUILDS. generateReview.js parsed the model's reply with
+   *   `raw.split(/:(.+)/)` and called .replace() on the second part. A reply
+   *   with no colon made that undefined, and the throw was unguarded inside
+   *   runGeneration's page loop — so one bad reply out of twelve took down a
+   *   whole site at page two, after the credits had been charged.
+   *
+   *   AND THE REVIEW WAS INVENTED. A fabricated name and a five-star rating,
+   *   published as structured data about a real business, with no checkbox
+   *   and nothing on screen to show it was there.
+   *
+   * SO THE ASSERTION FLIPS RATHER THAN DISAPPEARING. A test deleted when its
+   * subject is removed leaves nothing to stop the call coming back, and this
+   * one is also what keeps "a re-render is free" honest in both directions —
+   * credits AND the model calls nobody itemises. */
+  assert.ok(!/await generateReview\(/.test(SRC),
+    'generateReview is being called again — it fabricates a review and it throws on a reply with no colon');
 
-  assert.ok(/CHEAPER, NOT FREE/.test(SRC),
-    'the note saying a re-render still costs a model call per service page is gone');
+  assert.ok(!/generateReview,/.test(SRC),
+    'generateReview is imported again, so something is about to call it');
+
+  /* AND THE SCHEMA TAKES ONE ARGUMENT FEWER. buildSchema's last parameter is
+   * the review list; passing anything there is passing a review. */
+  assert.ok(/buildSchema\(globalValues, uploadedImages, index, coordinates\)/.test(SRC),
+    'buildSchema is being handed a review argument again');
+});
+
+test('AND THE NOTES THAT SAID OTHERWISE WENT WITH IT', () => {
+  /* The claim "a re-render is CHEAPER, NOT FREE" was true for as long as
+   * generateReview ran, and is false now. Three comments in runGeneration.js
+   * and one in reuseModel.js carried it.
+   *
+   * ⚠ A STALE COMMENT IS WORSE HERE THAN NO COMMENT. These particular ones
+   * exist to stop a screen telling a customer "nothing is charged" while
+   * something is — so a reader who finds them still saying it will either
+   * act on something untrue or stop trusting the file. */
+  const reuseSrc = fs.readFileSync(
+    path.join(__dirname, 'utils', 'reuseModel.js'), 'utf8');
+
+  assert.ok(!/SO A RE-RENDER IS NOT FREE\. It is one model call per service page,\n\/\/     not eleven/.test(reuseSrc),
+    'reuseModel.js still states the caveat as current');
+
+  assert.ok(/IT WAS REMOVED ON 15 DECEMBER/.test(reuseSrc),
+    'reuseModel.js no longer records why the gap it names was closed');
 });
 
 test('A MODEL THAT WAS OFFERED AND REFUSED IS LOGGED', () => {

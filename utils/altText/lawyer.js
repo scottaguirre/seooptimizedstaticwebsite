@@ -41,18 +41,25 @@ module.exports = [
   // 0 — About Us
   {
     /* ⚠ THE HERO AND section8-1 ARE BOTH "A LAWYER AT HIS DESK", AND BOTH
-     * ARE ON THE ABOUT PAGE — 11 December, when these three were replaced.
+     * ARE ON THE ABOUT PAGE — noted 11 December, still true on the 13th
+     * after the hero was replaced a second time.
      *
-     * The new hero is a wide shot of an attorney at his desk with the
-     * window beside him; section8-1 is a close portrait of a different
-     * attorney in much the same pose. Describing them the same way would
-     * put one sentence on the page twice, which to a screen reader sounds
-     * like the page repeating itself and to Google reads as boilerplate.
+     * Both are a smiling attorney seated at a desk with his hands clasped
+     * and law books behind him. Describing them the same way would put one
+     * sentence on the page twice, which to a screen reader sounds like the
+     * page repeating itself and to Google reads as boilerplate.
      *
-     * So each line leans on what is actually different in its own frame:
-     * the window and the desk for the one, the portrait for the other.
-     * Neither invents anything to achieve it. */
-    'hero-mobile': 'a lawyer sitting at his desk beside a sunlit window, with law books and scales of justice on the shelves behind him',
+     * SO EACH LINE LEANS ON WHAT IS ACTUALLY IN ITS OWN FRAME. The hero has
+     * the city skyline through a floor-to-ceiling window and the scales and
+     * gavel on the credenza behind him; section8-1 is a close portrait with
+     * a bookshelf and no window at all. Neither invents anything to achieve
+     * the difference — which is the only way this file is worth having.
+     *
+     * ⚠ THE PREVIOUS TWO HEROES ARE STILL ON DISK, in aboutUs/hero-1/ and
+     * aboutUs/hero-2/. Nothing reads them: the build opens aboutUs/hero/ by
+     * exact name. They are kept copies, not alternatives, and this line
+     * describes aboutUs/hero/ alone. */
+    'hero-mobile': 'a smiling lawyer sitting at his desk with the city skyline through the window behind him, beside brass scales of justice and a gavel',
     'section2-1': 'three lawyers standing together with their arms folded in a glass-walled office',
     'section2-2': 'a lawyer going through a document with a couple seated across his desk',
     'section4-1': 'a sunlit courthouse corridor with a courtroom door and a US flag',

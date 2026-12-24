@@ -923,7 +923,20 @@ function demoScreen({ run, leads, domains, designs, cost, csrf }) {
               + errors.length + ' lead' + (1 === errors.length ? '' : 's')
               + ' cannot be built</strong><ul class="small mb-0 mt-1">';
             errors.forEach(function (e) {
-              html += '<li>Lead ' + e.line + ': ' + esc(e.reason) + '</li>';
+              /* ⚠ LINE 0 IS NOT A LEAD — 13 December.
+                 expand() reports a fault against the line it came from,
+                 and uses 0 for the ones that are about the BATCH rather
+                 than about any row: too many of them, none of them. This
+                 printed every error the same way, so Edwin got
+
+                     Lead 0: A batch can hold up to 13 websites.
+
+                 and there is no lead 0. The list is one-based, so zero can
+                 only ever mean "all of these", and it is written without a
+                 number instead of with a wrong one. */
+              html += '<li>'
+                + (e.line ? 'Lead ' + e.line + ': ' : '')
+                + esc(e.reason) + '</li>';
             });
             html += '</ul></div>';
           }
