@@ -38,6 +38,7 @@ const {
 } = require('./middleware/rateLimits');
 const generateRoute = require('./routes/generateRoute');
 const generateBatchRoute = require('./routes/generateBatchRoute');
+const legalRoute = require('./routes/legalRoute');
 const productionRoute = require('./routes/productionRoute');
 const downloadZipRoute = require('./routes/downloadZipRoute');
 const exportWpThemeRoute = require('./routes/exportWpThemeRoute');
@@ -440,6 +441,16 @@ app.use('/', blogTopicsRoute);   // /api/blog/suggest|enrich
 
 
 // ===== AUTH UNPROTECTED ROUTES FIRST =====
+
+/* ⚠ MUST STAY ABOVE THE requireAuth BLOCK.
+ *
+ * `app.use('/', requireAuth, route)` runs requireAuth for every path under
+ * '/', not just that router's paths, and it redirects anyone without a
+ * session to /login. Moved below, these pages stop being public — and
+ * Google cannot read a privacy policy it is redirected away from, which is
+ * what blocks the OAuth app from leaving Testing. */
+app.use('/', legalRoute);        // /privacy-policy, /terms — public, no session
+
 app.use('/', authRoute);
 // login, signup, logout
 // these must come before requireAuth middleware

@@ -7,6 +7,8 @@
 //   node answer-reviews.js --location locations/123 one profile only
 //   node answer-reviews.js --limit 5                stop after 5
 //   node answer-reviews.js --min-stars 5            only 5-star reviews
+//   node answer-reviews.js --max-age-days 0         include reviews of any age
+//   node answer-reviews.js --draft-low              also draft the low-star ones
 //
 //
 // ⚠ IT DOES NOT POST UNLESS YOU TYPE --post
@@ -23,10 +25,25 @@
 //
 // ⚠ LOW RATINGS ARE NEVER POSTED AUTOMATICALLY
 //
-// --min-stars defaults to 4. One- to three-star reviews are drafted and
-// listed for you to handle yourself. An angry customer answered by a machine
+// --min-stars defaults to 4. One- to three-star reviews are listed for you
+// and nothing else happens to them. An angry customer answered by a machine
 // is the single most likely way this ends up somewhere embarrassing, and no
 // prompt is reliable enough to take that risk unattended.
+//
+// They are not even drafted, because a draft nobody posts is an OpenAI call
+// repeated on every run for ever. --draft-low asks for one when you want
+// something to edit.
+//
+//
+// ⚠ IT ONLY ANSWERS RECENT REVIEWS UNLESS TOLD OTHERWISE
+//
+// --max-age-days defaults to 30. Profiles are discovered fresh every run,
+// so a client added today arrives with their whole history looking
+// unanswered — and without this the scheduled job would work through four
+// years of it, emailing people who reviewed them in 2022.
+//
+// Clearing a backlog is a decision; answering this week's reviews is the
+// job. Pass --max-age-days 0 when you have actually made that decision.
 //
 //
 // ⚠ WHY IT NEEDS NO DATABASE
@@ -41,7 +58,7 @@
 require('dotenv').config();
 
 const { listAccounts, listLocations, locationId } = require('./utils/googleBusiness/profiles');
-const { listReviews, unanswered, stars, hasReply } = require('./utils/googleBusiness/reviews');
+const { listReviews, unanswered, stars, hasReply, withinDays, reviewAgeDays } = require('./utils/googleBusiness/reviews');
 const { draftReply } = require('./utils/googleBusiness/draftReply');
 const { postReply } = require('./utils/googleBusiness/postReply');
 
@@ -58,9 +75,18 @@ function options(argv) {
 
   return {
     post: has('--post'),
+    draftLow: has('--draft-low'),
     location: value('--location', ''),
     limit: Number(value('--limit', '10')) || 10,
     minStars: Number(value('--min-stars', '4')) || 4,
+
+    /* 0 is meaningful here — "no age limit" — so `|| 30` would silently
+     * turn it back into 30 and make the flag impossible to switch off. */
+    maxAgeDays: (() => {
+      const raw = value('--max-age-days', '30');
+      const n = Number(raw);
+      return Number.isFinite(n) && n >= 0 ? n : 30;
+    })(),
   };
 }
 
@@ -122,6 +148,9 @@ async function main() {
     : '\nDRY RUN — nothing will be posted. Add --post to publish.\n');
 
   console.log(`Auto-posting ${opts.minStars}★ and above. Lower ratings are listed for you.`);
+  console.log(opts.maxAgeDays > 0
+    ? `Only reviews from the last ${opts.maxAgeDays} days.`
+    : 'Reviews of ANY age — this will answer back catalogues.');
   console.log(`Stopping after ${opts.limit}.\n`);
 
   const places = await targets(opts.location);
@@ -132,7 +161,16 @@ async function main() {
     return;
   }
 
-  let done = 0, posted = 0, held = 0, refused = 0, failed = 0;
+  let done = 0, posted = 0, held = 0, refused = 0, failed = 0, skippedOld = 0;
+
+  /* ⚠ ONE SET FOR THE WHOLE RUN, NOT PER PROFILE.
+   *
+   * Repetition is only visible across replies, and a reader scrolling one
+   * profile sees them in a column. Resetting this per profile would let the
+   * same stock opening reappear on every profile — eighteen identical-looking
+   * replies is exactly what this exists to stop, and it does not become
+   * acceptable by being spread over two businesses. */
+  const usedOpenings = new Set();
 
   for (const place of places) {
     if (done >= opts.limit) break;
@@ -147,10 +185,15 @@ async function main() {
       continue;
     }
 
-    const waiting = unanswered(listed.reviews);
+    const allWaiting = unanswered(listed.reviews);
+    const waiting = allWaiting.filter(r => withinDays(r, opts.maxAgeDays));
+    const tooOld = allWaiting.length - waiting.length;
+
+    if (tooOld) skippedOld += tooOld;
     if (!waiting.length) continue;
 
-    console.log(`\n${place.title} — ${waiting.length} waiting`);
+    console.log(`\n${place.title} — ${waiting.length} waiting`
+      + (tooOld ? ` (${tooOld} older than ${opts.maxAgeDays} days, left alone)` : ''));
     console.log('─'.repeat(60));
 
     for (const review of waiting) {
@@ -166,11 +209,30 @@ async function main() {
       console.log(`\n  ${'★'.repeat(Math.max(0, rating))}${'☆'.repeat(Math.max(0, 5 - rating))}  ${who}`);
       console.log(`  "${said}"`);
 
+      /* ⚠ THE RATING IS CHECKED BEFORE ANYTHING IS DRAFTED.
+       *
+       * It used to draft first and hold afterwards, which meant every
+       * low-star review was rewritten on every single run — nine of them,
+       * every four hours, for ever — paying OpenAI each time for text
+       * nobody was going to post. Nothing records that you have already
+       * seen one, so there was no point at which it stopped.
+       *
+       * Pass --draft-low when you actually want a starting point to edit. */
+      if (rating < opts.minStars) {
+        console.log(`  ⏸  held — ${rating}★ is below ${opts.minStars}★, write this one yourself`);
+
+        if (!opts.draftLow) {
+          held++;
+          continue;
+        }
+      }
+
       const draft = await draftReply({
         review,
         businessName: place.title,
         businessType: place.trade,
         city: place.city,
+        usedOpenings,
       });
 
       if (!draft.ok) {
@@ -184,7 +246,8 @@ async function main() {
       console.log(`  ↳ ${draft.text}`);
 
       if (rating < opts.minStars) {
-        console.log(`  ⏸  held — ${rating}★ is below ${opts.minStars}★, post this one yourself`);
+        /* Only reachable with --draft-low: the draft is printed for you to
+         * copy, and still never posted. */
         held++;
         continue;
       }
@@ -216,8 +279,22 @@ async function main() {
   console.log('\n────────');
   console.log(`${done} reviews looked at.`);
   if (opts.post) console.log(`${posted} posted.`);
-  if (held) console.log(`${held} held for you — low ratings.`);
+  if (held) {
+    console.log(`${held} held for you — low ratings.`);
+    if (!opts.draftLow) console.log('   Add --draft-low if you want a draft to work from.');
+  }
   if (refused) console.log(`${refused} drafts refused by the safety checks.`);
+
+  if (skippedOld) {
+    console.log(`${skippedOld} older than ${opts.maxAgeDays} days — left alone.`);
+    console.log('   Use --max-age-days 0 to work through those deliberately.');
+  }
+  /* Every accepted draft adds exactly one opening to the set, and the set
+   * rejects duplicates — so this count equals the number of usable drafts,
+   * and seeing it match is the evidence that no two shared an opening. */
+  if (usedOpenings.size) {
+    console.log(`${usedOpenings.size} replies, ${usedOpenings.size} different openings.`);
+  }
   if (failed) console.log(`${failed} failed.`);
 
   if (!opts.post && done) {

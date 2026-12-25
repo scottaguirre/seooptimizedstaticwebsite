@@ -182,6 +182,54 @@ async function reviewSummary(location) {
 }
 
 /**
+ * How many days ago was this review left?
+ *
+ * @returns {number|null} null when the review carries no usable date
+ */
+function reviewAgeDays(review, now = Date.now()) {
+  const raw = review?.createTime || review?.updateTime || '';
+  const at = Date.parse(String(raw));
+
+  if (!Number.isFinite(at)) return null;
+
+  return (now - at) / 86400000;
+}
+
+/**
+ * Is this review recent enough to answer automatically?
+ *
+ * ⚠ THE GUARD AGAINST A NEW CLIENT'S BACK CATALOGUE GOING OUT AT ONCE.
+ *
+ * Every profile this account manages is discovered fresh on each run, which
+ * is what makes adding a client require no configuration. It also means a
+ * profile added today arrives with its ENTIRE history looking unanswered —
+ * eighty reviews from four years ago, which the scheduled job would work
+ * through forty at a time, emailing eighty of that client's past customers
+ * nobody asked it to contact.
+ *
+ * Clearing a backlog is a decision a person makes. Answering this week's
+ * reviews is the job. `days` of 0 means no limit, for when the decision has
+ * actually been made.
+ *
+ * ⚠ A REVIEW WITH NO DATE IS TREATED AS TOO OLD.
+ *
+ * Google always sends createTime, so a missing one is already something
+ * unexpected — and the safe direction to be wrong in is leaving a review for
+ * a person to look at, not posting to a client's public profile on a guess.
+ */
+function withinDays(review, days, now = Date.now()) {
+  const limit = Number(days);
+
+  if (!Number.isFinite(limit) || limit <= 0) return true;
+
+  const age = reviewAgeDays(review, now);
+
+  if (null === age) return false;
+
+  return age <= limit;
+}
+
+/**
  * Does this look like an unverified location rather than an unreviewed one?
  *
  * Both produce zeroes. This cannot tell them apart — nothing in the API can —
@@ -215,6 +263,8 @@ module.exports = {
   hasReply,
   replyState,
   stars,
+  reviewAgeDays,
+  withinDays,
   looksUnverified,
   replyPath,
   REVIEWS_API,

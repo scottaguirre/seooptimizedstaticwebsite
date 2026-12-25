@@ -194,6 +194,8 @@ NODE_SUITES=( \
   test-google-business.js \
   test-google-reviews.js \
   test-review-replies.js \
+  test-legal-pages.js \
+  test-review-watch.js \
   test-blog-domains.js \
   test-cloudflare-sites.js \
   test-replace-logo.js \

@@ -333,6 +333,71 @@ test('any review at all means it is not that', () => {
   assert.strictEqual(reviews.looksUnverified({ totalSize: 2, reviewCount: 0 }), false);
 });
 
+
+/* ===================================================================== */
+section('HOW OLD IS IT');
+
+test('the age comes from createTime', () => {
+  const now = Date.parse('2026-12-25T00:00:00Z');
+
+  assert.strictEqual(
+    Math.round(reviews.reviewAgeDays({ createTime: '2026-12-15T00:00:00Z' }, now)), 10);
+});
+
+test('updateTime is used when there is no createTime', () => {
+  const now = Date.parse('2026-12-25T00:00:00Z');
+
+  assert.strictEqual(
+    Math.round(reviews.reviewAgeDays({ updateTime: '2026-12-20T00:00:00Z' }, now)), 5);
+});
+
+test('a review with no usable date has no age', () => {
+  assert.strictEqual(reviews.reviewAgeDays({}), null);
+  assert.strictEqual(reviews.reviewAgeDays({ createTime: 'not a date' }), null);
+  assert.strictEqual(reviews.reviewAgeDays(null), null);
+});
+
+test('recent reviews are in, old ones are out', () => {
+  /* ⚠ THE GUARD AGAINST A NEW CLIENT'S BACK CATALOGUE.
+   *
+   * Profiles are discovered fresh each run, so a client added today arrives
+   * with four years of reviews all looking unanswered. Without this the
+   * scheduled job would answer the lot, emailing people who reviewed them
+   * in 2022. */
+  const now = Date.parse('2026-12-25T00:00:00Z');
+
+  assert.strictEqual(reviews.withinDays({ createTime: '2026-12-20T00:00:00Z' }, 30, now), true);
+  assert.strictEqual(reviews.withinDays({ createTime: '2022-07-09T00:00:00Z' }, 30, now), false);
+});
+
+test('0 days means no limit at all', () => {
+  /* The deliberate backlog run. 0 must not be treated as "nothing qualifies"
+   * and must not fall back to the default. */
+  const now = Date.parse('2026-12-25T00:00:00Z');
+
+  assert.strictEqual(reviews.withinDays({ createTime: '2019-01-01T00:00:00Z' }, 0, now), true);
+  assert.strictEqual(reviews.withinDays({ createTime: '2019-01-01T00:00:00Z' }, null, now), true);
+});
+
+test('a dateless review is treated as too old, not as recent', () => {
+  /* ⚠ The safe direction to be wrong in is leaving it for a person, not
+   * posting to a client's public profile on a guess. */
+  const now = Date.parse('2026-12-25T00:00:00Z');
+
+  assert.strictEqual(reviews.withinDays({}, 30, now), false);
+  assert.strictEqual(reviews.withinDays({ createTime: 'rubbish' }, 30, now), false);
+
+  /* ...but with no limit set, nothing is being filtered, so it is in. */
+  assert.strictEqual(reviews.withinDays({}, 0, now), true);
+});
+
+test('the boundary is inclusive', () => {
+  const now = Date.parse('2026-12-25T00:00:00Z');
+
+  assert.strictEqual(reviews.withinDays({ createTime: '2026-11-25T00:00:00Z' }, 30, now), true);
+  assert.strictEqual(reviews.withinDays({ createTime: '2026-11-24T00:00:00Z' }, 30, now), false);
+});
+
 /* ===================================================================== */
 section('THE REPLY PATH');
 
